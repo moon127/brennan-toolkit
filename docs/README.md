@@ -32,6 +32,7 @@ For people working on Brennan Toolkit itself, not for using it.
 | [Code and docs review](dev/REVIEW.md) | The two-agent review every change gets |
 | [Live tests](dev/LIVE-TESTS.md) | Checks that need a real JB7 or real drives, run by hand |
 | [Releasing](dev/RELEASING.md) | Versions, releases and edge builds |
+| [Our ffmpeg build](dev/FFMPEG.md) | The audio-only, LGPL-only ffmpeg we build and ship, and how to update it |
 
 The requirements, design decisions and project status are in [`plan.md`](../plan.md).
 The working rules for contributors are in [`CLAUDE.md`](../CLAUDE.md).

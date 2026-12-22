@@ -170,6 +170,76 @@ expect 1 "publish files: leaves notes alone" logged "release edit"
 expect 1 "publish files: leaves the tag alone" logged "git/refs/tags/edge"
 expect 2 "publish: bad mode rejected" scripts/publish-edge.sh nope "$tmp/assets"
 
+# --- ffmpeg/build.sh (the builds themselves run in the ffmpeg workflow) ---
+ffv() { [[ "$(ffmpeg/build.sh version)" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; }
+expect 0 "ffmpeg build: prints its pinned version" ffv
+expect 2 "ffmpeg build: no arguments is a usage error" ffmpeg/build.sh
+# An empty cache: an unknown target must be refused before anything is downloaded.
+expect 2 "ffmpeg build: unknown target rejected" env FFMPEG_CACHE="$tmp/ffcache-empty" ffmpeg/build.sh nope "$tmp/ffout"
+expect 1 "ffmpeg build: ...without downloading" test -e "$tmp/ffcache-empty/ffmpeg-$(ffmpeg/build.sh version).tar.xz"
+mkdir -p "$tmp/ffcache-bad"
+echo "not the real source" >"$tmp/ffcache-bad/ffmpeg-$(ffmpeg/build.sh version).tar.xz"
+badsum() {
+  local out
+  out=$(FFMPEG_CACHE="$tmp/ffcache-bad" ffmpeg/build.sh fetch 2>&1) && return 1
+  grep -q "checksum mismatch" <<<"$out"
+}
+expect 0 "ffmpeg build: a tampered source is refused" badsum
+kept() { test -e "$tmp/ffcache-bad/ffmpeg-$(ffmpeg/build.sh version).tar.xz"; }
+expect 1 "ffmpeg build: ...and deleted, so a retry downloads it again" kept
+
+# The smoke test must fail, not pass vacuously, when the programs can't run.
+mkdir -p "$tmp/ffbroken"
+printf '#!/bin/sh\nexit 127\n' >"$tmp/ffbroken/ffmpeg"
+cp "$tmp/ffbroken/ffmpeg" "$tmp/ffbroken/ffprobe"
+chmod +x "$tmp/ffbroken/ffmpeg" "$tmp/ffbroken/ffprobe"
+brokensmoke() {
+  local out
+  out=$(ffmpeg/smoke-test.sh "$tmp/ffbroken" 2>&1) && return 1
+  grep -q "FAIL: configured without GPL, nonfree or version3" <<<"$out" &&
+    grep -q "FAIL: no video encoders" <<<"$out"
+}
+expect 0 "ffmpeg smoke test: fails its guards when ffmpeg can't run" brokensmoke
+
+# check-linkage.sh against canned objdump/otool output.
+fakebin="$tmp/fakelink"
+mkdir -p "$fakebin/bin"
+touch "$fakebin/bin/ffmpeg" "$fakebin/bin/ffprobe" "$fakebin/bin/ffmpeg.exe" "$fakebin/bin/ffprobe.exe"
+cat >"$fakebin/objdump" <<'FAKE'
+#!/bin/sh
+# FAKE_LINK picks the canned answer.
+case "$1:$FAKE_LINK" in
+-p:win-ok) printf '\tDLL Name: KERNEL32.dll\n\tDLL Name: msvcrt.dll\n\tDLL Name: bcrypt.dll\n' ;;
+-p:win-bad) printf '\tDLL Name: KERNEL32.dll\n\tDLL Name: libwinpthread-1.dll\n' ;;
+-p:linux-extra) printf '  NEEDED               libz.so.1\n' ;;
+-p:linux-*) printf '  NEEDED               libm.so.6\n  NEEDED               libc.so.6\n' ;;
+-T:linux-extra) printf '0 DF *UND* 0 (GLIBC_2.17) a\n' ;;
+-T:linux-ok) printf '0 DF *UND* 0 (GLIBC_2.17) a\n0 DF *UND* 0 (GLIBC_2.34) b\n' ;;
+-T:linux-new) printf '0 DF *UND* 0 (GLIBC_2.38) a\n' ;;
+esac
+FAKE
+chmod +x "$fakebin/objdump"
+cat >"$fakebin/otool" <<'FAKE'
+#!/bin/sh
+echo "$2 (architecture x86_64):"
+printf '\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n'
+[ "$FAKE_LINK" = mac-bad ] && printf '\t/opt/homebrew/lib/libmp3lame.0.dylib (compatibility version 1.0.0)\n'
+echo "$2 (architecture arm64):"
+printf '\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (x)\n'
+FAKE
+chmod +x "$fakebin/otool"
+maclink() { FAKE_LINK=$1 OTOOL="$fakebin/otool" ffmpeg/check-linkage.sh macos-universal "$fakebin/bin" >/dev/null; }
+expect 0 "ffmpeg linkage: universal macOS with system libraries passes" maclink mac-ok
+expect 1 "ffmpeg linkage: a Homebrew library fails" maclink mac-bad
+link() { FAKE_LINK=$1 OBJDUMP="$fakebin/objdump" ffmpeg/check-linkage.sh "$2" "$fakebin/bin" >/dev/null; }
+expect 0 "ffmpeg linkage: system DLLs only pass" link win-ok windows-x64
+expect 1 "ffmpeg linkage: a MinGW DLL fails" link win-bad windows-x64
+expect 0 "ffmpeg linkage: glibc 2.34 passes" link linux-ok linux-x64
+expect 1 "ffmpeg linkage: glibc 2.38 fails" link linux-new linux-arm64
+expect 1 "ffmpeg linkage: a library outside glibc fails" link linux-extra linux-x64
+expect 2 "ffmpeg linkage: unknown target" link linux-ok plan9
+expect 2 "ffmpeg linkage: missing folder" ffmpeg/check-linkage.sh linux-x64 "$tmp/nowhere"
+
 if [[ $fails -gt 0 ]]; then
   echo "$fails script test(s) failed"
   exit 1

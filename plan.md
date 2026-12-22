@@ -443,7 +443,7 @@ Phase 8 requirement IDs get the prefix **B2-** when that phase is planned in det
   - LGPL-only by construction, checked in CI by `ffmpeg -L`/`-buildconf`;
   - the exact source tarball and build script attached to every release, which
     meets the source obligation;
-  - cached in CI, so it's rebuilt only when the pinned version changes.
+  - rebuilt in CI whenever `ffmpeg/` changes (about 10 minutes); no build cache yet.
   The fallback, if the cross-OS build proves too fiddly in Phase 0, is pinned LGPL
   third-party builds, with their source links recorded.
 
@@ -671,6 +671,7 @@ Open:
 | D21 | Rename to **Brennan Toolkit**: repo `moon127/brennan-toolkit`, app "Brennan Toolkit" ("Toolkit for Brennan players"), command `brennan`, MIT. The brand is used descriptively, with an "Unofficial: not made by, endorsed by or affiliated with Brennan" disclaimer in the README, the docs, the app and the CLI help, and no Brennan logo | The app will serve the B2/B3/BB1 too (D17), so a JB7-only name would mislead. The brand in the repo name helps people find it, and the disclaimer avoids implying it's official. Renamed before any release, while it was cheap | Accepted 2026-12-22 (owner chose option A) |
 | D22 | Push to `main` whenever work is done and green. CI runs on every push, and every green `main` becomes an edge build automatically. Tagged releases are cut only when the owner and session agree | Owner, 2026-12-22: "auto push to edge and CI and we agree when to push releases like I did for microcloud" | Accepted 2026-12-22 |
 | D23 | Edge builds: `edge.yml` runs on every push to `main`. It calls `ci.yml` without the macOS test job, then builds with `make dist` (`scripts/package.sh`) on Linux x64 and arm64 (on Ubuntu 22.04, glibc 2.35, so Debian 12 and Raspberry Pi OS Bookworm can run them; 24.04 builds needed 2.38) and Windows x64, and in a **separate macOS job** that runs the tests first and builds a universal `.app`. `scripts/publish-edge.sh` replaces the files on one rolling `edge` pre-release, then updates the notes and moves the `edge` tag (creating either if missing). The macOS download is published by its own job, so a macOS job stuck in GitHub's queue holds nothing else up. Nothing is published if `main` has moved on. Downloads: `brennan-linux-<arch>.tar.gz`, `brennan-windows-x64.zip` (both programs, D20, checked by `pe-subsystem.py`), `brennan-macos-universal.zip` (ad-hoc-signed `Brennan Toolkit.app`, **macOS 13 or later**: Go 1.27's minimum, set explicitly so cgo code doesn't target the build machine's macOS, and checked with `vtool`), each with `LICENSE`, `THIRD_PARTY_LICENSES.txt` (every licence file in every module for all three systems, subfolders included for Fyne's fonts and GLFW's C code, plus Go's own) and a `.sha256` per file. `ci.yml` no longer runs separately for `main` | GitHub repeatedly had no macOS arm64 runner (jobs cancelled after 15 minutes, or queued for hours), which must not block the other systems; one build path (`make dist`) for edge and, later, releases | Accepted 2026-12-22 (owner +1) |
+| D24 | The ffmpeg build (realises D4): ffmpeg 9.1 and LAME 3.100, pinned by SHA-256 in `ffmpeg/build.sh`, with ffmpeg's release signature checked in CI against a committed key with a pinned fingerprint. `--disable-everything --disable-autodetect --disable-network`, then only the demuxers, decoders, encoders, muxers, parsers and filters listed in the script (plus the lavfi `sine` source, so tests can use our own build). Linux built natively on Ubuntu 22.04 (x64, arm64), Windows cross-compiled on Linux with mingw-w64 and linked statically, macOS universal (macOS 13) via `lipo`. `ffmpeg/smoke-test.sh` checks the licence and configuration and round-trips every format, on each system including Windows. The workflow keeps the binaries and an `ffmpeg-source` artifact; bundling into edge and release builds comes later | Built locally on macOS (both architectures, about 3.7 MB each, all smoke tests pass on both slices; Homebrew's GPL build fails the licence checks as it should). One build script for all systems keeps the source offer simple. *Amended after review, same day:* zlib 1.4 (pinned, static) added with the JPEG, PNG and BMP decoders, because the MP3 and M4A writers can't copy cover art they can't size; more PCM decoders (8-bit, 64-bit float, A-law, µ-law); `ffmpeg/testdata/` fixtures read and art-copied in the smoke test; `ffmpeg/check-linkage.sh` fails a build that needs a non-system library or glibc above 2.35; the signature check accepts only the pinned key | Accepted 2026-12-22 |
 
 ## 13. Status
 
@@ -742,16 +743,16 @@ Open:
     an unsigned program; dragging files onto the app does nothing yet;
   - before the first release: an icon, version information and a manifest in the
     Windows programs (`fyne package` or a go-winres `.syso`), so the two are told
-    apart in Explorer and SmartScreen shows a product name.
-- Later, recorded from code review: a per-drive lock before the device-write phase
+    apart in Explorer and SmartScreen shows a product name;
+  - the release workflow (tagged `vX.Y.Z`, the owner's call), reusing `make dist`;
+  - evaluating the native-dialog library;
+  - repo rulesets (need the owner's OK);
+  - the README download section.
+
+  Later, recorded from code review: a per-drive lock before the device-write phase
   (the app and a `brennan` command could otherwise write to the same JB7 at once),
   and a log file or error dialog before 1.0 (errors in the Windows app build have
   no console to go to).
-  - the release workflow (tagged `vX.Y.Z`, the owner's call), reusing `make dist`;
-  - the ffmpeg build spike;
-  - evaluating the native-dialog library;
-  - repo rulesets (need the owner's OK);
-  - the README download section;
 - **Edge builds (D23)**: `edge.yml`, `make licenses`, `make dist`,
   `scripts/publish-edge.sh`. Packaging was checked locally on macOS: the universal
   `.app` runs on both architectures (Intel under Rosetta), needs macOS 13, and its
@@ -771,6 +772,19 @@ Open:
 - `docs/PREPARE-A-DRIVE.md` now has the real menu steps (Backup Music, then hold Stop
   once the first track starts). Docs review: 13 proposals, owner +1 (2026-12-22),
   applied; the details marked for checking are live test L-9.
+- **ffmpeg (D24)**: `ffmpeg/build.sh`, `ffmpeg/smoke-test.sh` and the `ffmpeg`
+  workflow; `docs/dev/FFMPEG.md`. Built and smoke-tested locally on macOS (both
+  architectures). Reviewed by two agents, which led to: cover art (JPEG, PNG with
+  zlib, BMP) that the MP3 and M4A writers can copy (before, any file with art
+  failed to convert); more PCM decoders; tiny committed test files in
+  `ffmpeg/testdata/` that the smoke test reads; guards that can't pass when
+  ffmpeg doesn't run; `ffmpeg/check-linkage.sh` (no stray MinGW DLLs, glibc 2.35
+  at most, system libraries only on macOS); the Intel macOS slice tested under
+  Rosetta; a signature check that accepts only the pinned key; a combined
+  BUILD-INFO for the universal build; a bad download deleted; a concurrency group
+  that won't clash when another workflow calls this one. Still to do: bundle it
+  into the edge and release downloads, with its licences and the source offer
+  (Phase 7 at the latest); `docs/dev/FFMPEG.md` lists what bundling must handle.
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.
 - Waiting on the owner: the JB7 menus (above), live tests L-2 to L-5 when

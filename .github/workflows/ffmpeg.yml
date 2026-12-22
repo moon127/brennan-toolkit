@@ -1,0 +1,134 @@
+# Build and test our own audio-only, LGPL-only ffmpeg and ffprobe (D4, D24) for
+# every system, from the pinned sources in ffmpeg/build.sh. Runs when ffmpeg/
+# changes; the release workflow will call it to bundle the binaries and sources.
+name: ffmpeg
+on:
+  push:
+    paths: [ffmpeg/**, .github/workflows/ffmpeg.yml]
+  pull_request:
+    paths: [ffmpeg/**, .github/workflows/ffmpeg.yml]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  # github.workflow names the caller under workflow_call, so a run called by
+  # another workflow doesn't cancel (or get cancelled by) this one's own run.
+  group: ffmpeg-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  source:
+    # The exact sources, checked against the pinned SHA-256 (in build.sh) and
+    # ffmpeg's release signature, kept as an artifact: the LGPL's source offer.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch and verify the sources
+        run: ffmpeg/build.sh fetch
+      - name: Check ffmpeg's release signature
+        env:
+          # FFmpeg release signing key <ffmpeg-devel@ffmpeg.org>
+          FPR: FCF986EA15E6E293A5644F10B4322F04D67658D8
+        run: |
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --quiet --import ffmpeg/ffmpeg-release-key.asc
+          v=$(ffmpeg/build.sh version)
+          curl -sSfL --proto =https --retry 3 -o "$RUNNER_TEMP/sig.asc" "https://ffmpeg.org/releases/ffmpeg-$v.tar.xz.asc"
+          # Accept only a good signature by the pinned key, whatever else the key file holds.
+          status=$(gpg --batch --status-fd 1 --verify "$RUNNER_TEMP/sig.asc" "ffmpeg/.cache/ffmpeg-$v.tar.xz" 2>/dev/null) || true
+          if ! grep -qE "^\[GNUPG:\] VALIDSIG .* $FPR\$" <<<"$status"; then
+            echo "::error::ffmpeg-$v.tar.xz has no good signature by $FPR"
+            echo "$status"
+            exit 1
+          fi
+      - name: Gather the source offer
+        run: |
+          mkdir -p source
+          cp ffmpeg/.cache/*.tar.* ffmpeg/build.sh source/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-source
+          path: source/
+          if-no-files-found: error
+          retention-days: 30
+
+  build:
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04, as for the app (D23): glibc 2.35, so Debian 12 and
+          # Raspberry Pi OS Bookworm can run it.
+          - { target: linux-x64, os: ubuntu-22.04 }
+          - { target: linux-arm64, os: ubuntu-22.04-arm }
+          - { target: windows-x64, os: ubuntu-22.04 } # cross-compiled with mingw-w64
+          - { target: macos-universal, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build tools (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          pkgs="nasm"
+          if [ "${{ matrix.target }}" = windows-x64 ]; then pkgs="$pkgs gcc-mingw-w64-x86-64"; fi
+          sudo apt-get install -y --no-install-recommends $pkgs
+      - name: Build tools (macOS)
+        if: runner.os == 'macOS'
+        run: brew install nasm
+      - name: Build
+        env:
+          REQUIRE_ASM: "1"
+        run: ffmpeg/build.sh ${{ matrix.target }} out
+      - name: Smoke test
+        if: matrix.target != 'windows-x64'
+        run: ffmpeg/smoke-test.sh out/bin
+      - name: Smoke test the Intel slice (under Rosetta)
+        if: runner.os == 'macOS'
+        run: |
+          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+          mkdir -p x64/bin
+          for p in ffmpeg ffprobe; do lipo -thin x86_64 -output "x64/bin/$p" "out/bin/$p"; done
+          ffmpeg/smoke-test.sh x64/bin
+      - name: Linked libraries are ones every user has
+        run: |
+          ls -l out/bin
+          ffmpeg/check-linkage.sh ${{ matrix.target }} out/bin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-${{ matrix.target }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-smoke:
+    # The Windows build is made on Linux, so test it on Windows.
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ffmpeg/smoke-test.sh
+            ffmpeg/testdata/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg-windows-x64
+          path: out
+      - name: Smoke test
+        run: ffmpeg/smoke-test.sh out/bin

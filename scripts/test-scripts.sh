@@ -80,6 +80,96 @@ expect 1 "missing file rejected" scripts/pe-subsystem.py "$tmp/nope.exe"
 head -c 64 "$tmp/con.exe" >"$tmp/short.exe"
 expect 1 "truncated program rejected" scripts/pe-subsystem.py "$tmp/short.exe"
 
+# --- third-party-licenses.sh ---
+mkdir -p "$tmp/mod-ok" "$tmp/mod-none"
+echo "Permission is hereby granted" >"$tmp/mod-ok/LICENSE.txt"
+mkdir -p "$tmp/mod-ok/font" "$tmp/mod-ok/testdata"
+echo "SIL Open Font License" >"$tmp/mod-ok/font/LICENSE_Font.txt"
+echo "test fixture licence" >"$tmp/mod-ok/testdata/LICENSE"
+printf 'example.com/ok|v1.0.0|%s\n' "$tmp/mod-ok" >"$tmp/list-ok"
+printf 'example.com/ok|v1.0.0|%s\nexample.com/none|v2.0.0|%s\n' "$tmp/mod-ok" "$tmp/mod-none" >"$tmp/list-none"
+licences() { scripts/third-party-licenses.sh "$1" >"$tmp/tpl.out" 2>/dev/null; }
+has() { grep -q "$1" "$tmp/tpl.out"; }
+expect 0 "licences: a module with a licence passes" licences "$tmp/list-ok"
+expect 0 "licences: includes the module's licence text" has "Permission is hereby granted"
+expect 0 "licences: names the module and version" has "^example.com/ok v1.0.0$"
+expect 0 "licences: includes licences in subfolders (e.g. fonts)" has "SIL Open Font License"
+expect 0 "licences: labels each file with its path" has "^--- font/LICENSE_Font.txt$"
+expect 1 "licences: leaves out testdata" has "test fixture licence"
+expect 0 "licences: includes Go's own licence" has "^Go (runtime and standard library)"
+expect 1 "licences: a module without a licence fails" licences "$tmp/list-none"
+
+# --- package.sh (the builds themselves run in the edge workflow on each system) ---
+pv() { [[ "$(scripts/package.sh --plist-version "$1")" == "$2" ]]; }
+expect 0 "package: plist version 1.2.3 kept" pv 1.2.3 1.2.3
+expect 0 "package: plist version 0.1.0-dev becomes 0.1.0" pv 0.1.0-dev 0.1.0
+expect 0 "package: plist version 1.2.3+meta becomes 1.2.3" pv 1.2.3+meta 1.2.3
+expect 0 "package: junk plist version becomes 0.0.0" pv "abc" 0.0.0
+# Run the guards from a folder holding only the licence files, and check the
+# message: if a guard were lost, the script must not go on to build here.
+repo=$PWD
+mkdir -p "$tmp/pkg" "$tmp/empty"
+touch "$tmp/pkg/LICENSE" "$tmp/pkg/THIRD_PARTY_LICENSES.txt"
+says() { # says <text> <dir> <env...>: package.sh fails there, saying <text>
+  local text=$1 dir=$2
+  shift 2
+  local out
+  if out=$(cd "$dir" && env -u LDFLAGS -u APP_LDFLAGS -u APP_VERSION "$@" "$repo/scripts/package.sh" 2>&1); then
+    return 1
+  fi
+  grep -q -- "$text" <<<"$out"
+}
+expect 0 "package: refuses to run without LDFLAGS" says "LDFLAGS must be set" "$tmp/pkg" APP_LDFLAGS=x APP_VERSION=1
+expect 0 "package: refuses to run without APP_VERSION" says "APP_VERSION must be set" "$tmp/pkg" LDFLAGS=x APP_LDFLAGS=x
+expect 0 "package: refuses without licence files" says "LICENSE missing" "$tmp/empty" LDFLAGS=x APP_LDFLAGS=x APP_VERSION=1
+
+# --- publish-edge.sh, against a stand-in gh that records its calls ---
+mkdir -p "$tmp/fakebin" "$tmp/assets"
+cat >"$tmp/fakebin/gh" <<'GH'
+#!/usr/bin/env bash
+echo "gh $*" >>"$GH_LOG"
+case "$1 $2" in
+"api repos/"*) [[ $2 == */commits/main ]] && { echo "$FAKE_HEAD"; exit 0; } ;;
+"release view") [[ -n ${FAKE_RELEASE:-} ]] && exit 0 || exit 1 ;;
+esac
+[[ $* == "api -X PATCH"* && -n ${FAKE_NO_TAG:-} ]] && exit 1
+exit 0
+GH
+chmod +x "$tmp/fakebin/gh"
+publish() { # publish <mode> <extra env...>
+  local mode=$1
+  shift
+  rm -f "$tmp/gh.log" "$tmp/assets"/*.sha256
+  env PATH="$tmp/fakebin:$PATH" GH_LOG="$tmp/gh.log" GH_REPO=o/r GITHUB_SHA=abc1234def FAKE_HEAD=abc1234def "$@" \
+    scripts/publish-edge.sh "$mode" "$tmp/assets" >/dev/null 2>&1
+}
+logged() { grep -q -- "$1" "$tmp/gh.log"; }
+order() { # order <first> <second>: both logged, first before second
+  local a b
+  a=$(grep -n -- "$1" "$tmp/gh.log" | head -1 | cut -d: -f1)
+  b=$(grep -n -- "$2" "$tmp/gh.log" | tail -1 | cut -d: -f1)
+  [[ -n $a && -n $b && $a -lt $b ]]
+}
+expect 1 "publish: no files is an error" publish all
+echo zip >"$tmp/assets/brennan-linux-x64.tar.gz"
+expect 0 "publish: existing release" publish all FAKE_RELEASE=1
+expect 0 "publish: writes a checksum per file" test -s "$tmp/assets/brennan-linux-x64.tar.gz.sha256"
+expect 0 "publish: uploads files and checksums" logged "release upload edge .*tar.gz .*tar.gz.sha256 --clobber"
+expect 0 "publish: files before notes" order "release upload" "release edit"
+expect 0 "publish: notes before moving the tag" order "release edit" "git/refs/tags/edge"
+expect 1 "publish: doesn't recreate an existing release" logged "release create"
+expect 0 "publish: missing release" publish all
+expect 0 "publish: tag moved before creating the release" order "git/refs/tags/edge" "release create"
+expect 0 "publish: missing tag" publish all FAKE_RELEASE=1 FAKE_NO_TAG=1
+expect 0 "publish: creates a missing tag" logged "-X POST repos/o/r/git/refs -f ref=refs/tags/edge -f sha=abc1234def"
+expect 0 "publish: main moved on" publish all FAKE_RELEASE=1 FAKE_HEAD=fff
+expect 1 "publish: uploads nothing when main moved on" logged "release upload"
+expect 0 "publish files: macOS job" publish files FAKE_RELEASE=1
+expect 0 "publish files: uploads" logged "release upload edge"
+expect 1 "publish files: leaves notes alone" logged "release edit"
+expect 1 "publish files: leaves the tag alone" logged "git/refs/tags/edge"
+expect 2 "publish: bad mode rejected" scripts/publish-edge.sh nope "$tmp/assets"
+
 if [[ $fails -gt 0 ]]; then
   echo "$fails script test(s) failed"
   exit 1

@@ -94,15 +94,15 @@ func TestMousetrap(t *testing.T) {
 	}
 }
 
-// The AppOnly variable and the app's file name are set from outside Go (Makefile
-// -X flag, CI). The linker silently ignores -X on a symbol that doesn't exist, so
+// The AppOnly variable and the app's file name are set from outside Go (the
+// Makefile's -X flag; CI checks the program it builds). The linker silently ignores -X on a symbol that doesn't exist, so
 // check the build files name the real one.
 func TestBuildFilesNameAppOnly(t *testing.T) {
 	pkg := reflect.TypeOf(marker{}).PkgPath() // github.com/…/internal/cli
 	module := strings.TrimSuffix(pkg, "/internal/cli")
 	want := map[string][]string{
 		"../../Makefile":                 {"PKG      := " + module + "\n", "$(PKG)/internal/cli.AppOnly=true", AppProgram},
-		"../../.github/workflows/ci.yml": {pkg + ".AppOnly=true", AppProgram},
+		"../../.github/workflows/ci.yml": {AppProgram},
 	}
 	for file, needles := range want {
 		b, err := os.ReadFile(file)
@@ -136,5 +136,18 @@ func TestAppOnlyBuildAlwaysLaunchesGUI(t *testing.T) {
 			t.Errorf("args %q: code=%d launched=%v out=%q err=%q, want 0, true, no output",
 				args, code, launched, out, errOut)
 		}
+	}
+}
+
+// Opened from Finder, some macOS versions add -psn_…: the app must still open.
+func TestFinderProcessSerialIgnored(t *testing.T) {
+	launched := false
+	code, _, errOut := run(t, []string{"-psn_0_1234567"}, func() error { launched = true; return nil })
+	if code != 0 || !launched {
+		t.Fatalf("code=%d launched=%v err=%q, want 0 and the GUI", code, launched, errOut)
+	}
+	code, out, _ := run(t, []string{"-psn_0_1", "version"}, nil)
+	if code != 0 || !strings.HasPrefix(out, "brennan ") {
+		t.Errorf("with a command too: code=%d out=%q, want the version", code, out)
 	}
 }

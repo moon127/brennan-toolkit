@@ -28,3 +28,4 @@ coverage.html
 *.env
 # ...except tiny, purpose-made test fixtures
 !**/testdata/**
+THIRD_PARTY_LICENSES.txt*

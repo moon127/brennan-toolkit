@@ -12,6 +12,14 @@ one, and note anything odd.
 | L-2 | On a computer, copy an album **one file at a time, in track order, with no pause** into the JB7-made `hardfi/music/` on that stick. Restore or import it on the JB7 and play it | Tracks play in copy order. If they don't, repeat with a 0.5 s pause between files |
 | L-3 | Put an `id` file written by a computer (no long-name entry) in an album folder, restore it, and check the album details on the JB7 | The JB7 shows the album name, year and genre from the `id` file |
 | L-4 | On Linux, mount a fresh FAT32 stick **with the default options**, create `hardfi/music/Artist   Album/` with a track, and restore it on the JB7 | Does the JB7 accept it? Linux's default `shortname=mixed` writes long-name entries for lowercase names, unlike macOS and Windows |
+| L-6 | Note the album count on the JB7. Restore Music from a drive holding one album the JB7 doesn't have | The count goes up by one; nothing already on the JB7 is gone (restore adds, doesn't replace) |
+| L-7 | With a drive holding albums in `hardfi/music`, choose USB Functions → Play USB, and try the remote's USB and HDD+USB buttons | Record what plays, in what order, and which names show (the `id` file's or the file names) |
+
+## The edge downloads
+
+| # | Steps | Expect |
+|---|---|---|
+| L-8 | Download each file from the `edge` pre-release in a browser (so it's quarantined) and open it: the macOS app on Apple silicon and, if possible, an Intel Mac on macOS 13; the Windows app; the Linux build on a desktop | Each opens after the documented first-launch steps (macOS: refused, then System Settings → Privacy & Security → Open Anyway; Windows: More info → Run anyway). `brennan version` shows the commit in the release notes |
 
 ## On Windows
 

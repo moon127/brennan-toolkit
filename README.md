@@ -13,7 +13,7 @@ also shrink music you already have, to save space.
 > [how the JB7 stores music](docs/HOW-THE-JB7-WORKS.md) and
 > [prepare a USB drive for your JB7](docs/PREPARE-A-DRIVE.md).
 
-[![CI](https://github.com/moon127/brennan-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/moon127/brennan-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/moon127/brennan-toolkit/actions/workflows/edge.yml/badge.svg?branch=main)](https://github.com/moon127/brennan-toolkit/actions/workflows/edge.yml)
 
 - [Documentation](docs/README.md)
 - [Building from source](docs/dev/DEVELOPMENT.md), and the [project plan](plan.md) for contributors

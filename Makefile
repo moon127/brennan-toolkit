@@ -16,8 +16,9 @@ GOOS     := $(shell $(GO) env GOOS)
 # a double-click opens no console window, and it always opens the app).
 APP_LDFLAGS := $(LDFLAGS) -H windowsgui -X $(PKG)/internal/cli.AppOnly=true
 COVERAGE_MIN ?= 90
+DEFAULT_VERSION := $(shell sed -n 's/^var Version = "\(.*\)"/\1/p' internal/version/version.go)
 
-.PHONY: help build run test cover lint fmt check hooks clean
+.PHONY: help build run test cover lint fmt check hooks clean licenses dist
 
 help:            ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -54,9 +55,17 @@ fmt:             ## format the code
 
 check: lint test ## everything CI runs
 
+licenses:        ## write THIRD_PARTY_LICENSES.txt (licence notices for the binaries)
+	scripts/third-party-licenses.sh >THIRD_PARTY_LICENSES.txt.tmp
+	mv THIRD_PARTY_LICENSES.txt.tmp THIRD_PARTY_LICENSES.txt
+
+dist: licenses   ## build and package for this machine into dist/ (edge and release builds)
+	GO="$(GO)" LDFLAGS="$(LDFLAGS)" APP_LDFLAGS="$(APP_LDFLAGS)" \
+	  APP_VERSION="$(or $(BRENNAN_VERSION),$(DEFAULT_VERSION))" scripts/package.sh
+
 hooks:           ## install the git pre-commit and commit-msg hooks
 	ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 	ln -sf ../../scripts/commit-msg .git/hooks/commit-msg
 
 clean:           ## remove build and coverage output
-	rm -rf bin dist coverage.out coverage.gate.out coverage.html
+	rm -rf bin dist coverage.out coverage.gate.out coverage.html THIRD_PARTY_LICENSES.txt THIRD_PARTY_LICENSES.txt.tmp

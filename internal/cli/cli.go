@@ -4,6 +4,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -19,6 +20,7 @@ var AppOnly string
 // Run parses args and runs the chosen command, returning the process exit code.
 // With no arguments, or in the app-only build, it calls launchGUI.
 func Run(args []string, stdout, stderr io.Writer, launchGUI func() error) int {
+	args = dropProcessSerial(args)
 	if AppOnly == "true" || args == nil {
 		// Not nil: cobra reads os.Args when given nil args, which would turn a
 		// folder dropped on the app into an unknown command.
@@ -60,6 +62,22 @@ func newRoot(launchGUI func() error) *cobra.Command {
 	root.CompletionOptions.HiddenDefaultCmd = true
 	root.AddCommand(newVersionCmd())
 	return root
+}
+
+// dropProcessSerial removes the "-psn_0_12345" argument some macOS versions pass
+// to an app opened from Finder; left in, it would be an unknown command and the
+// app would quit instead of opening.
+func dropProcessSerial(args []string) []string {
+	if args == nil {
+		return nil
+	}
+	out := make([]string, 0, len(args))
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-psn_") {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // AppProgram is the Windows app's file name, as built by the Makefile.

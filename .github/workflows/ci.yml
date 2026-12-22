@@ -1,12 +1,18 @@
-# Runs on every push to any branch and on every pull request (plan.md §6, NF-5).
+# Runs on every push and pull request (plan.md §6, NF-5). Pushes to main run it
+# through edge.yml, which then builds the edge downloads (D23).
 name: CI
 on:
   push:
-    # Both filters are needed: with only tags-ignore, GitHub skips branch pushes entirely.
-    branches: ["**"]
-    tags-ignore: ["v*"] # release tags run CI through the release workflow
+    # A branch filter is needed: with only tags-ignore, GitHub skips branch pushes.
+    branches-ignore: [main] # main: through edge.yml
+    tags-ignore: ["v*"] # release tags: through the release workflow
   pull_request:
-  workflow_call: # the release workflow will run CI first
+  workflow_call:
+    inputs:
+      skip_macos:
+        description: Leave out the macOS test job (edge.yml tests macOS in its own build job)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -16,6 +22,7 @@ concurrency:
 env:
   GOLANGCI_LINT_VERSION: v2.16.0
   GOVULNCHECK_VERSION: v1.11.0
+  ACTIONLINT_VERSION: v1.7.12
 
 jobs:
   lint:
@@ -38,12 +45,15 @@ jobs:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }} ./...
+      - name: actionlint (the workflows themselves)
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@${{ env.ACTIONLINT_VERSION }}
 
   test:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # GitHub often has no macOS runner free (D23), so edge.yml can leave macOS out.
+        os: ${{ fromJSON(inputs.skip_macos && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -77,14 +87,14 @@ jobs:
             coverage.gate.out
             coverage.html
       - name: Build
-        run: go build -trimpath -o bin/ ./cmd/brennan
+        # make on Linux and macOS; on Windows, MinGW's make if there's no plain make.
+        run: |
+          mk=$(command -v make || command -v mingw32-make)
+          "$mk" build
       - name: Version smoke test
         run: ./bin/brennan version | grep -E '^brennan [0-9]+\.[0-9]+\.[0-9]+'
-      - name: Build the Windows app program (D20)
+      - name: Check the two Windows programs (D20)
         if: runner.os == 'Windows'
         run: |
-          # No -trimpath here, so that `go version -m` records the link flags to check.
-          go build -ldflags "-H windowsgui -X github.com/moon127/brennan-toolkit/internal/cli.AppOnly=true" -o "bin/Brennan Toolkit.exe" ./cmd/brennan
-          go version -m "bin/Brennan Toolkit.exe" | grep -- 'cli.AppOnly=true'
           test "$(python scripts/pe-subsystem.py "bin/Brennan Toolkit.exe")" = gui
           test "$(python scripts/pe-subsystem.py bin/brennan.exe)" = console

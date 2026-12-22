@@ -226,6 +226,27 @@ support them (Phase 8, §2.8). Device rules therefore live in a **device profile
 (D16): a JB7 profile now, with B2/B3/BB1 profiles added later without reworking the
 engine.
 
+### 2.0.2 From the JB7 manual
+
+Brennan's JB7 manual (https://cdn.shopify.com/s/files/1/0453/3144/7976/files/BrennanManual.pdf)
+gives the menus (main menu → **USB Functions**):
+
+- **Backup Music** backs up the *whole* library to a FAT32 USB drive. It's
+  incremental, runs in the background, and can be interrupted and restarted. It's
+  also how a second JB7 is loaded.
+- **Restore Music** "recovers music from a backup USB hard drive". The owner
+  believes it adds to what's on the JB7 rather than replacing it (L-6).
+- **Play USB** plays from the USB drive. The remote's USB and HDD+USB buttons make
+  the drive a separate source, or an extension of the internal disk. Whether this
+  reads `hardfi/music` with `id` names, or any MP3s, is unknown (L-7).
+- **Track/Album/Playlist to USB** and **CD to USB** (MP3) write to the **USB
+  Directory** target: Automatic, Root, MP3, Mobile/audio, Music or a custom path.
+- **Export Names / Import Names** write and read a `jb7 catalogue` text file of
+  album and track names on the drive (possible future use).
+- The JB7 compresses ripped CDs to MP3 in standby (Settings → Compression: none,
+  128k, 192k or 320k). Uncompressed albums show a `p`.
+- **S/W Upgrade** loads `JB1.hex` from a USB stick.
+
 ### 2.1 JB7 layout and naming (LY)
 
 | ID | Requirement | From | Tier |
@@ -643,6 +664,7 @@ Open:
 | D20 | Windows ships **two programs** from the same code, in one download: `Brennan Toolkit.exe`, the app (linked `-H windowsgui`, so a double-click opens no console window; built with `cli.AppOnly=true`, so it always opens the app and treats arguments, e.g. from drag and drop, as reserved for later), and `brennan.exe`, the command line (an ordinary console program; double-clicked from Explorer, it says to open the app instead and waits for Return, so no stray console window that would kill the app if closed). macOS and Linux keep one `brennan` program that does both. Rejected: one GUI-linked `.exe` that attaches to the parent console (built, then dropped after code review: Command Prompt and PowerShell don't wait for GUI programs, so the prompt returns mid-copy, scripts lose the exit code, keyboard input is shared with the shell, and errors from a drag-and-drop run vanish); a `brennan.com` console launcher (odd for beginners, flagged by some antivirus); one console program that hides its window (a console flashes on every launch) | Safe CLI behaviour for device writes, and an obvious double-click target for beginners. Godot ships the same pair | Accepted 2026-12-22 (owner chose option A) |
 | D21 | Rename to **Brennan Toolkit**: repo `moon127/brennan-toolkit`, app "Brennan Toolkit" ("Toolkit for Brennan players"), command `brennan`, MIT. The brand is used descriptively, with an "Unofficial: not made by, endorsed by or affiliated with Brennan" disclaimer in the README, the docs, the app and the CLI help, and no Brennan logo | The app will serve the B2/B3/BB1 too (D17), so a JB7-only name would mislead. The brand in the repo name helps people find it, and the disclaimer avoids implying it's official. Renamed before any release, while it was cheap | Accepted 2026-12-22 (owner chose option A) |
 | D22 | Push to `main` whenever work is done and green. CI runs on every push, and every green `main` becomes an edge build automatically. Tagged releases are cut only when the owner and session agree | Owner, 2026-12-22: "auto push to edge and CI and we agree when to push releases like I did for microcloud" | Accepted 2026-12-22 |
+| D23 | Edge builds: `edge.yml` runs on every push to `main`. It calls `ci.yml` without the macOS test job, then builds with `make dist` (`scripts/package.sh`) on Linux x64 and arm64 and Windows x64, and in a **separate macOS job** that runs the tests first and builds a universal `.app`. `scripts/publish-edge.sh` replaces the files on one rolling `edge` pre-release, then updates the notes and moves the `edge` tag (creating either if missing). The macOS download is published by its own job, so a macOS job stuck in GitHub's queue holds nothing else up. Nothing is published if `main` has moved on. Downloads: `brennan-linux-<arch>.tar.gz`, `brennan-windows-x64.zip` (both programs, D20, checked by `pe-subsystem.py`), `brennan-macos-universal.zip` (ad-hoc-signed `Brennan Toolkit.app`, **macOS 13 or later**: Go 1.27's minimum, set explicitly so cgo code doesn't target the build machine's macOS, and checked with `vtool`), each with `LICENSE`, `THIRD_PARTY_LICENSES.txt` (every licence file in every module for all three systems, subfolders included for Fyne's fonts and GLFW's C code, plus Go's own) and a `.sha256` per file. `ci.yml` no longer runs separately for `main` | GitHub repeatedly had no macOS arm64 runner (jobs cancelled after 15 minutes, or queued for hours), which must not block the other systems; one build path (`make dist`) for edge and, later, releases | Accepted 2026-12-22 (owner +1) |
 
 ## 13. Status
 
@@ -719,16 +741,28 @@ Open:
   (the app and a `brennan` command could otherwise write to the same JB7 at once),
   and a log file or error dialog before 1.0 (errors in the Windows app build have
   no console to go to).
-  - the release and edge workflows, which need the owner's OK, with
-    third-party licence notices (`THIRD_PARTY_LICENSES`, e.g. via go-licenses),
-    since the BSD and Apache dependencies require notices in binaries;
+  - the release workflow (tagged `vX.Y.Z`, the owner's call), reusing `make dist`;
   - the ffmpeg build spike;
   - evaluating the native-dialog library;
   - repo rulesets (need the owner's OK);
   - the README download section;
-  - the JB7's USB backup and restore menu steps for `docs/PREPARE-A-DRIVE.md`
-    (owner, tonight); confirm that restoring adds to the JB7's music rather than
-    replacing it (the glossary currently says it copies onto the internal disk).
+  - `docs/PREPARE-A-DRIVE.md` with the menu steps from the JB7 manual (see §2.0.2).
+    Backup Music copies the whole library, so the "back up a few tracks" step needs
+    rethinking: ask the owner whether interrupting a backup once `hardfi/music`
+    exists is the simplest way, then run the docs review.
+- **Edge builds (D23)**: `edge.yml`, `make licenses`, `make dist`,
+  `scripts/publish-edge.sh`. Packaging was checked locally on macOS: the universal
+  `.app` runs on both architectures (Intel under Rosetta), needs macOS 13, and its
+  signature verifies after unzipping. Linux and Windows packaging, and `make` on
+  Windows, are first exercised by the workflow. Finder's `-psn_…` argument is now
+  ignored, so the `.app` can't quit on it. Reviewed by two agents, which led to:
+  the macOS minimum (the build had silently required the build machine's macOS
+  26); licence files from module subfolders (fonts under the OFL, GLFW's zlib C
+  code, HarfBuzz); macOS built and published in its own jobs; files uploaded
+  before the tag moves, and a deleted tag or release recreated; `APP_VERSION`
+  required; stricter script tests, including `publish-edge.sh` against a stand-in
+  `gh`. Still unknown: the oldest Linux the build runs on (the job logs the newest
+  glibc symbol it needs).
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.
 - Waiting on the owner: the JB7 menus (above), live tests L-2 to L-5 when

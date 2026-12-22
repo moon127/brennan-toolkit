@@ -28,8 +28,10 @@ picture's size, which only a decoder finds out.
   *encode* the cover art, finds no encoder (there's no video), and fails.
 - For a JB7 WAV, add `-map_metadata -1 -fflags +bitexact`: that gives the plain
   44-byte header the JB7's own WAVs have, with no metadata chunk.
-- ffprobe passes ID3v1 tags through as raw Latin-1 bytes, so its output isn't
-  always valid UTF-8: the scanner must cope.
+- By default ffprobe replaces tag bytes that aren't UTF-8 (old Latin-1 tags)
+  with U+FFFD, losing them. `internal/probe` asks for
+  `-print_format json=string_validation=ignore` to get the raw bytes, and reads
+  them as Windows-1252.
 
 Sources, pinned by SHA-256 in `ffmpeg/build.sh`:
 

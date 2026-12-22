@@ -56,7 +56,7 @@ var reserved = map[string]bool{
 //
 // The result can be empty: the caller picks a stand-in such as "Unknown Artist".
 func Clean(s string) string {
-	s = norm.NFC.String(fixEncoding(s))
+	s = norm.NFC.String(FixEncoding(s))
 	var b strings.Builder
 	for _, r := range s {
 		switch {
@@ -81,9 +81,11 @@ func keepFormat(r rune) bool {
 	return r == '\u200c' || r == '\u200d' || (r >= 0xe0020 && r <= 0xe007f)
 }
 
-// fixEncoding reads each byte that isn't part of valid UTF-8 as Windows-1252, and
-// keeps the valid parts: "Björk\xff" becomes "Björkÿ", not "BjÃ¶rkÿ".
-func fixEncoding(s string) string {
+// FixEncoding reads each byte that isn't part of valid UTF-8 as Windows-1252, and
+// keeps the valid parts: "Björk\xff" becomes "Björkÿ", not "BjÃ¶rkÿ". Old ID3v1
+// and some Vorbis tags are Latin-1; ffprobe passes them through as raw bytes
+// when asked to (probe does).
+func FixEncoding(s string) string {
 	if utf8.ValidString(s) {
 		return s
 	}

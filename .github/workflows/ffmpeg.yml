@@ -79,9 +79,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          pkgs="nasm"
-          if [ "${{ matrix.target }}" = windows-x64 ]; then pkgs="$pkgs gcc-mingw-w64-x86-64"; fi
-          sudo apt-get install -y --no-install-recommends $pkgs
+          pkgs=(nasm)
+          if [ "${{ matrix.target }}" = windows-x64 ]; then pkgs+=(gcc-mingw-w64-x86-64); fi
+          sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
       - name: Build tools (macOS)
         if: runner.os == 'macOS'
         run: brew install nasm

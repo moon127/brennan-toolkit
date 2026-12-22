@@ -109,8 +109,9 @@ func TestBuildFilesNameAppOnly(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		text := strings.ReplaceAll(string(b), "\r\n", "\n") // Windows checkouts use CRLF
 		for _, n := range needles {
-			if !strings.Contains(string(b), n) {
+			if !strings.Contains(text, n) {
 				t.Errorf("%s doesn't contain %q", file, n)
 			}
 		}

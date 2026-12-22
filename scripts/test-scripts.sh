@@ -3,6 +3,9 @@
 # Run by `make test` and CI. Uses a temp dir; changes nothing in the repo.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+# Run from a git hook (pre-commit), git exports variables such as
+# GIT_INDEX_FILE that would make the test repos below use this repo's index.
+unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fails=0

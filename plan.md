@@ -814,8 +814,8 @@ Open:
   `--kind`, `--min-tracks` and `--ffmpeg`; Ctrl-C exits 130. User docs: "Check
   your music library" and the command-line reference `docs/CLI.md`. Edge builds
   don't include ffmpeg yet, so for now the user needs ffmpeg installed; the error
-  says so. Code-reviewed (findings in D29). The docs review was cut short by
-  the usage limit and is still to do, then the owner's +1.
+  says so. Code-reviewed (findings in D29). Docs reviewed by the two personas;
+  all 23 proposals got the owner's +1 (2026-12-22) and are applied.
 - **Native dialogs (D28)**: agreed by the owner; wired up with the GUI.
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.

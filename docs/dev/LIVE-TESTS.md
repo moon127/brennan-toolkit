@@ -14,6 +14,7 @@ one, and note anything odd.
 | L-4 | On Linux, mount a fresh FAT32 stick **with the default options**, create `hardfi/music/Artist   Album/` with a track, and restore it on the JB7 | Does the JB7 accept it? Linux's default `shortname=mixed` writes long-name entries for lowercase names, unlike macOS and Windows |
 | L-6 | Note the album count on the JB7. Restore Music from a drive holding one album the JB7 doesn't have | The count goes up by one; nothing already on the JB7 is gone (restore adds, doesn't replace) |
 | L-7 | With a drive holding albums in `hardfi/music`, choose USB Functions → Play USB, and try the remote's USB and HDD+USB buttons | Record what plays, in what order, and which names show (the `id` file's or the file names) |
+| L-9 | Follow `docs/PREPARE-A-DRIVE.md` step 2 with a fresh FAT32 stick, then again on a JB7 with no music | Check and correct the page: what the display shows during a backup and once it has stopped; whether Stop works on the front panel, the remote, or both, and how long to hold it; that deleting the partial album folder is harmless; and what an empty JB7 does (folders made or not) |
 
 ## The edge downloads
 

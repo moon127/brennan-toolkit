@@ -139,7 +139,8 @@ Consequences:
   missing, it stops and explains how to let the JB7 make a small backup first. (The
   old VS tool's `makedirs` would have created them: a latent bug, now fixed by
   design.) A cheap, unprivileged **heuristic** detects an OS-made `hardfi`: the JB7
-  has no clock, so its dirs carry zero FAT modify dates (shown as 1970-01-01), while
+  writes no file-system dates (it has a battery-backed clock, but its own
+  hand-written firmware doesn't use it for files), so its dirs carry zero FAT modify dates (shown as 1970-01-01), while
   an OS-made one carries a real date. A mismatch gets a warning.
 - **Later (R1, SY-13):** an exact check (raw read: does `hardfi` have an LFN?), and
   possibly a **"prepare this drive for the JB7"** action that writes JB7-style
@@ -157,7 +158,7 @@ The owner made a partial backup from the test JB7 onto an 8 GB stick. What's on 
 ```
 /  (FAT32, MBR partition type DOS_FAT_32, 4 KB clusters)
 ├── MYDB                                   1.1 GB text database (see below)
-└── hardfi/                                dates 1970-01-01: the JB7 has no clock
+└── hardfi/                                dates 1970-01-01: the JB7 writes no FS dates
     ├── playlists/                         empty
     └── music/
         └── Various   Ladykillers - 23 Tracks To Die For/
@@ -227,6 +228,11 @@ support them (Phase 8, §2.8). Device rules therefore live in a **device profile
 engine.
 
 ### 2.0.2 From the JB7 manual
+
+The owner adds (2026-12-22): the JB7 runs on a small audio-processing chip, not a
+general-purpose computer. Martin Brennan hand-coded its whole "OS", file system
+included, in machine code, so its FAT behaviour is its own: assume nothing from
+other devices, and test on a real unit.
 
 Brennan's JB7 manual (https://cdn.shopify.com/s/files/1/0453/3144/7976/files/BrennanManual.pdf)
 gives the menus (main menu → **USB Functions**):
@@ -746,10 +752,6 @@ Open:
   - evaluating the native-dialog library;
   - repo rulesets (need the owner's OK);
   - the README download section;
-  - `docs/PREPARE-A-DRIVE.md` with the menu steps from the JB7 manual (see §2.0.2).
-    Backup Music copies the whole library, so the "back up a few tracks" step needs
-    rethinking: ask the owner whether interrupting a backup once `hardfi/music`
-    exists is the simplest way, then run the docs review.
 - **Edge builds (D23)**: `edge.yml`, `make licenses`, `make dist`,
   `scripts/publish-edge.sh`. Packaging was checked locally on macOS: the universal
   `.app` runs on both architectures (Intel under Rosetta), needs macOS 13, and its
@@ -763,6 +765,9 @@ Open:
   required; stricter script tests, including `publish-edge.sh` against a stand-in
   `gh`. Still unknown: the oldest Linux the build runs on (the job logs the newest
   glibc symbol it needs).
+- `docs/PREPARE-A-DRIVE.md` now has the real menu steps (Backup Music, then hold Stop
+  once the first track starts). Docs review: 13 proposals, owner +1 (2026-12-22),
+  applied; the details marked for checking are live test L-9.
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.
 - Waiting on the owner: the JB7 menus (above), live tests L-2 to L-5 when

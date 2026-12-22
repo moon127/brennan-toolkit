@@ -1,0 +1,38 @@
+# The exact sources of our ffmpeg build, checked against the SHA-256 pins in
+# ffmpeg/build.sh and ffmpeg's release signature, as one file to attach next to
+# the downloads: the LGPL's source offer (D24, D30).
+name: ffmpeg source
+description: Fetch and verify ffmpeg's sources, and pack them with the build script
+inputs:
+  dir:
+    description: Folder to write the source offer into (named by ffmpeg/build.sh source-name)
+    required: true
+outputs:
+  file:
+    description: The file written
+    value: ${{ steps.pack.outputs.file }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ffmpeg/.cache
+        key: ffmpeg-source-${{ hashFiles('ffmpeg/build.sh') }}
+    - name: Fetch and verify the sources
+      shell: bash
+      run: ffmpeg/build.sh fetch # checks each file's SHA-256
+    - name: Check ffmpeg's release signature
+      shell: bash
+      run: ffmpeg/verify-signature.sh
+    - id: pack
+      name: Pack the source offer
+      shell: bash
+      env:
+        DIR: ${{ inputs.dir }}
+      run: |
+        mkdir -p "$DIR"
+        file=$(cd "$DIR" && pwd)/$(ffmpeg/build.sh source-name)
+        (cd ffmpeg/.cache && tar -cf "$file" ffmpeg-*.tar.xz lame-*.tar.gz zlib-*.tar.gz)
+        tar -rf "$file" -C ffmpeg build.sh
+        tar -tvf "$file"
+        echo "file=$file" >>"$GITHUB_OUTPUT"

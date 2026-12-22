@@ -1,12 +1,13 @@
 # Build and test our own audio-only, LGPL-only ffmpeg and ffprobe (D4, D24) for
 # every system, from the pinned sources in ffmpeg/build.sh. Runs when ffmpeg/
-# changes; the release workflow will call it to bundle the binaries and sources.
+# changes. The edge and release workflows use the same shared steps
+# (.github/actions/ffmpeg*) to bundle the binaries and attach the sources (D30).
 name: ffmpeg
 on:
   push:
-    paths: [ffmpeg/**, .github/workflows/ffmpeg.yml]
+    paths: [ffmpeg/**, .github/workflows/ffmpeg.yml, .github/actions/ffmpeg*/**]
   pull_request:
-    paths: [ffmpeg/**, .github/workflows/ffmpeg.yml]
+    paths: [ffmpeg/**, .github/workflows/ffmpeg.yml, .github/actions/ffmpeg*/**]
   workflow_dispatch:
   workflow_call:
 permissions:
@@ -27,29 +28,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch and verify the sources
-        run: ffmpeg/build.sh fetch
-      - name: Check ffmpeg's release signature
-        env:
-          # FFmpeg release signing key <ffmpeg-devel@ffmpeg.org>
-          FPR: FCF986EA15E6E293A5644F10B4322F04D67658D8
-        run: |
-          export GNUPGHOME=$RUNNER_TEMP/gnupg
-          mkdir -m 700 "$GNUPGHOME"
-          gpg --batch --quiet --import ffmpeg/ffmpeg-release-key.asc
-          v=$(ffmpeg/build.sh version)
-          curl -sSfL --proto =https --retry 3 -o "$RUNNER_TEMP/sig.asc" "https://ffmpeg.org/releases/ffmpeg-$v.tar.xz.asc"
-          # Accept only a good signature by the pinned key, whatever else the key file holds.
-          status=$(gpg --batch --status-fd 1 --verify "$RUNNER_TEMP/sig.asc" "ffmpeg/.cache/ffmpeg-$v.tar.xz" 2>/dev/null) || true
-          if ! grep -qE "^\[GNUPG:\] VALIDSIG .* $FPR\$" <<<"$status"; then
-            echo "::error::ffmpeg-$v.tar.xz has no good signature by $FPR"
-            echo "$status"
-            exit 1
-          fi
-      - name: Gather the source offer
-        run: |
-          mkdir -p source
-          cp ffmpeg/.cache/*.tar.* ffmpeg/build.sh source/
+      - uses: ./.github/actions/ffmpeg-source
+        with:
+          dir: source
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ffmpeg-source
@@ -75,38 +56,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build tools (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          pkgs=(nasm)
-          if [ "${{ matrix.target }}" = windows-x64 ]; then pkgs+=(gcc-mingw-w64-x86-64); fi
-          sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
-      - name: Build tools (macOS)
-        if: runner.os == 'macOS'
-        run: brew install nasm
-      - name: Build
-        env:
-          REQUIRE_ASM: "1"
-        run: ffmpeg/build.sh ${{ matrix.target }} out
-      - name: Smoke test
-        if: matrix.target != 'windows-x64'
-        run: ffmpeg/smoke-test.sh out/bin
-      - name: Smoke test the Intel slice (under Rosetta)
-        if: runner.os == 'macOS'
-        run: |
-          arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
-          mkdir -p x64/bin
-          for p in ffmpeg ffprobe; do lipo -thin x86_64 -output "x64/bin/$p" "out/bin/$p"; done
-          ffmpeg/smoke-test.sh x64/bin
-      - name: Linked libraries are ones every user has
-        run: |
-          ls -l out/bin
-          ffmpeg/check-linkage.sh ${{ matrix.target }} out/bin
+      - uses: ./.github/actions/ffmpeg # into ffmpeg-out/, sharing the edge build's cache
+        with:
+          target: ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ffmpeg-${{ matrix.target }}
-          path: out/
+          path: ffmpeg-out/
           if-no-files-found: error
           retention-days: 30
 

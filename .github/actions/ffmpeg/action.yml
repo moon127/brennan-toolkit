@@ -1,0 +1,81 @@
+# Our ffmpeg and ffprobe for one target (D24, D30): restored from the cache, or
+# built from the pinned sources when ffmpeg/build.sh has changed. Smoke-tested
+# (where the runner can run them) and linkage-checked either way.
+name: ffmpeg
+description: Our audio-only LGPL ffmpeg and ffprobe for one target, from the cache or built
+inputs:
+  target:
+    description: linux-x64, linux-arm64, windows-x64 or macos-universal (as ffmpeg/build.sh)
+    required: true
+  path:
+    description: Folder to put the build in (bin/, licences, BUILD-INFO.txt)
+    required: false
+    default: ffmpeg-out
+  use-cache:
+    description: "false to always build (releases: the cache is writable by any job on main)"
+    required: false
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - id: cache
+      if: inputs.use-cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: ffmpeg-${{ inputs.target }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ffmpeg/build.sh', '.github/actions/ffmpeg/action.yml') }}
+    - name: Build tools (Linux)
+      if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        sudo apt-get update
+        pkgs=(nasm)
+        if [ "$TARGET" = windows-x64 ]; then pkgs+=(gcc-mingw-w64-x86-64); fi
+        sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
+    - name: Windows linkage tools (needed on a cache hit too)
+      if: steps.cache.outputs.cache-hit == 'true' && runner.os == 'Linux' && inputs.target == 'windows-x64'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends binutils-mingw-w64-x86-64
+    - name: Build tools (macOS)
+      if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
+      shell: bash
+      run: brew install nasm
+    - name: Build
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        REQUIRE_ASM: "1"
+        TARGET: ${{ inputs.target }}
+        OUT: ${{ inputs.path }}
+      run: ffmpeg/build.sh "$TARGET" "$OUT"
+    - name: Smoke test
+      # The Windows build is cross-compiled on Linux; it's tested on Windows.
+      if: inputs.target != 'windows-x64' || runner.os == 'Windows'
+      shell: bash
+      env:
+        OUT: ${{ inputs.path }}
+      run: ffmpeg/smoke-test.sh "$OUT/bin"
+    - name: Smoke test the Intel slice (under Rosetta)
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        OUT: ${{ inputs.path }}
+      run: |
+        arch -x86_64 /usr/bin/true 2>/dev/null || sudo softwareupdate --install-rosetta --agree-to-license
+        x64=$RUNNER_TEMP/ffmpeg-x64/bin
+        mkdir -p "$x64"
+        for p in ffmpeg ffprobe; do lipo -thin x86_64 -output "$x64/$p" "$OUT/bin/$p"; done
+        ffmpeg/smoke-test.sh "$x64"
+    - name: Linked libraries are ones every user has
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        OUT: ${{ inputs.path }}
+      run: |
+        ls -l "$OUT/bin"
+        ffmpeg/check-linkage.sh "$TARGET" "$OUT/bin"

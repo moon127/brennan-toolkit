@@ -17,11 +17,13 @@ Each build produces:
 - `brennan-linux-x64.tar.gz` and `brennan-linux-arm64.tar.gz`: `brennan` (built
   on Ubuntu 22.04, so it needs glibc 2.35 or later: Debian 12, Raspberry Pi OS
   Bookworm and newer);
-- in each: `LICENSE` and `THIRD_PARTY_LICENSES.txt` (`make licenses`);
+- in each: our `ffmpeg` and `ffprobe` beside `brennan` (inside the app on
+  macOS), and `LICENSE`, `THIRD_PARTY_LICENSES.txt` (`make licenses`) and an
+  `ffmpeg-licenses` folder ([FFMPEG.md](FFMPEG.md));
+- `ffmpeg-VERSION-HASH-source.tar`: ffmpeg's exact sources and build script, the
+  LGPL's source offer;
 - a `.sha256` checksum file next to each (one per file, because on the rolling
   edge release each system's file can come from a different commit).
-
-Later: the bundled ffmpeg and its source.
 
 The builds are unsigned. How to open them the first time will be in the user
 guide.

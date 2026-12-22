@@ -11,6 +11,9 @@ LDFLAGS  += -X $(PKG)/internal/version.Version=$(BRENNAN_VERSION)
 endif
 EXE      := $(shell $(GO) env GOEXE)
 GOOS     := $(shell $(GO) env GOOS)
+GOARCH   := $(shell $(GO) env GOARCH)
+# ffmpeg/build.sh's name for this machine: macos-universal, linux-x64, ...
+FFMPEG_TARGET := $(if $(filter darwin,$(GOOS)),macos-universal,$(GOOS)-$(subst amd64,x64,$(GOARCH)))
 # Windows ships two programs from the same code (D20): brennan.exe, the command
 # line (a console program), and "Brennan Toolkit.exe", the app (a GUI program, so
 # a double-click opens no console window, and it always opens the app).
@@ -65,8 +68,11 @@ licenses:        ## write THIRD_PARTY_LICENSES.txt (licence notices for the bina
 	scripts/third-party-licenses.sh >THIRD_PARTY_LICENSES.txt.tmp
 	mv THIRD_PARTY_LICENSES.txt.tmp THIRD_PARTY_LICENSES.txt
 
+# Our ffmpeg build for this machine (ffmpeg/build.sh TARGET ffmpeg/out/TARGET).
+FFMPEG_DIR ?= ffmpeg/out/$(FFMPEG_TARGET)
+
 dist: licenses   ## build and package for this machine into dist/ (edge and release builds)
-	GO="$(GO)" LDFLAGS="$(LDFLAGS)" APP_LDFLAGS="$(APP_LDFLAGS)" \
+	GO="$(GO)" LDFLAGS="$(LDFLAGS)" APP_LDFLAGS="$(APP_LDFLAGS)" FFMPEG_DIR="$(FFMPEG_DIR)" \
 	  APP_VERSION="$(or $(BRENNAN_VERSION),$(DEFAULT_VERSION))" scripts/package.sh
 
 hooks:           ## install the git pre-commit and commit-msg hooks

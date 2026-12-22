@@ -92,22 +92,47 @@ The `ffmpeg` workflow (`.github/workflows/ffmpeg.yml`) runs when anything under
 `ffmpeg/` changes, and keeps the binaries and an `ffmpeg-source` artifact for
 30 days.
 
-## When we bundle it
+## How it's bundled
 
-Put `ffmpeg` and `ffprobe` beside the `brennan` program: the top folder of the
-Linux and Windows downloads, and `Contents/MacOS` in the macOS app. That's where
-the toolkit looks for a bundled copy (after a configured one, before `PATH`).
+Every download carries our ffmpeg and ffprobe beside the `brennan` program: the
+top folder of the Linux and Windows downloads, and `Contents/MacOS` in the macOS
+app. That's where the toolkit looks for a bundled copy (after a configured one,
+before `PATH`). Next to them goes an `ffmpeg-licenses` folder: the four licences,
+`BUILD-INFO.txt`, and a `README.txt` saying what ffmpeg is, its licence, and where
+its source is.
 
-Things the bundling step must get right:
+The edge and release workflows get the binaries through a shared step,
+`.github/actions/ffmpeg`. It restores them from the Actions cache, keyed on the
+target and `ffmpeg/build.sh`, or builds them when that script has changed, then
+smoke-tests and linkage-checks them either way. Release builds skip the cache and
+always build: any job on `main` can write the cache, and a release ships what it
+builds. The Linux and Windows builds are
+made in their own jobs on Linux (Windows' is cross-compiled, and the Windows
+build job runs the smoke test on Windows); the macOS job builds or restores its
+own, so a missing macOS runner holds up nothing else. Caches made on `main` are
+there for release tags too.
 
-- artifacts lose the executable bit, so `chmod +x` the binaries, and test the
-  bundled copy runs;
-- on macOS, put ffmpeg inside the `.app` *before* signing it: adding a file
-  afterwards breaks the seal, and macOS then calls the app damaged;
+A second step, `.github/actions/ffmpeg-source`, fetches the sources (checking the
+SHA-256 pins and ffmpeg's signature, `ffmpeg/verify-signature.sh`) and packs them
+with the build script as `ffmpeg-VERSION-HASH-source.tar`, where HASH is the
+start of `build.sh`'s SHA-256 (`ffmpeg/build.sh source-name`): a change to any pin
+or option gives a new name, so on the rolling edge release an older download's
+sources aren't replaced. It's attached to every edge build and release, and
+nothing is published without it. Each download's `README.txt` names its file.
+
+`scripts/package.sh` does the rest, and refuses to package without ffmpeg
+(`NO_FFMPEG=1` skips it, for trying things locally):
+
+- it copies the programs, `chmod +x`es them (artifacts lose the executable bit)
+  and runs each to check it starts and is the pinned version;
+- on macOS it checks both architectures are there, and signs ffmpeg and ffprobe
+  before the app, so the app's seal covers them;
 - on Windows, ffmpeg is a console program: the app runs it with no console
-  window (`internal/ffmpeg` does this);
-- release builds should depend on the source job, so the signature check has
-  passed.
+  window (`internal/ffmpeg` does this).
+
+Locally, `make dist` uses `ffmpeg/out/TARGET` (for example
+`ffmpeg/build.sh macos-universal ffmpeg/out/macos-universal`), or
+`FFMPEG_DIR=...`.
 
 ## Licence obligations
 
@@ -117,11 +142,11 @@ the binaries we must:
 - include the licences: `COPYING.LGPLv2.1.txt`, `FFMPEG-LICENSE.md`,
   `LAME-COPYING.txt` and `ZLIB-LICENSE.txt` are in every build's folder, with
   `BUILD-INFO.txt` recording the sources and configure flags;
-- provide the exact source: the `ffmpeg-source` artifact holds the three
-  tarballs and the build script, but only for 30 days. So every edge build and
-  every release that bundles ffmpeg must attach those files itself;
-- tell users what ffmpeg is, its licence and where its source is, in the
-  download and in the app's About screen;
+- provide the exact source: `ffmpeg-VERSION-HASH-source.tar`, attached to every
+  edge build and release, holds the three tarballs and the build script;
+- tell users what ffmpeg is, its licence and where its source is: in the
+  download (`ffmpeg-licenses/README.txt`) and, once there is one, the app's
+  About screen;
 - let users swap in their own ffmpeg: the toolkit's lookup order (a configured
   path, then the bundled copy, then `PATH`) allows that.
 

@@ -117,7 +117,7 @@ says() { # says <text> <dir> <env...>: package.sh fails there, saying <text>
   local text=$1 dir=$2
   shift 2
   local out
-  if out=$(cd "$dir" && env -u LDFLAGS -u APP_LDFLAGS -u APP_VERSION "$@" "$repo/scripts/package.sh" 2>&1); then
+  if out=$(cd "$dir" && env -u LDFLAGS -u APP_LDFLAGS -u APP_VERSION -u FFMPEG_DIR -u NO_FFMPEG "$@" "$repo/scripts/package.sh" 2>&1); then
     return 1
   fi
   grep -q -- "$text" <<<"$out"
@@ -125,6 +125,22 @@ says() { # says <text> <dir> <env...>: package.sh fails there, saying <text>
 expect 0 "package: refuses to run without LDFLAGS" says "LDFLAGS must be set" "$tmp/pkg" APP_LDFLAGS=x APP_VERSION=1
 expect 0 "package: refuses to run without APP_VERSION" says "APP_VERSION must be set" "$tmp/pkg" LDFLAGS=x APP_LDFLAGS=x
 expect 0 "package: refuses without licence files" says "LICENSE missing" "$tmp/empty" LDFLAGS=x APP_LDFLAGS=x APP_VERSION=1
+expect 0 "package: refuses without our ffmpeg" says "FFMPEG_DIR must be our ffmpeg build" "$tmp/pkg" LDFLAGS=x APP_LDFLAGS=x APP_VERSION=1
+mkdir -p "$tmp/ff/bin"
+expect 0 "package: refuses an ffmpeg folder without the programs" says "bin/ffmpeg.* missing" "$tmp/pkg" LDFLAGS=x APP_LDFLAGS=x APP_VERSION=1 FFMPEG_DIR="$tmp/ff"
+touch "$tmp/ff/bin/"{ffmpeg,ffprobe}{,.exe}
+expect 0 "package: refuses an ffmpeg folder without its licences" says "COPYING.LGPLv2.1.txt missing" "$tmp/pkg" LDFLAGS=x APP_LDFLAGS=x APP_VERSION=1 FFMPEG_DIR="$tmp/ff"
+mkdir -p "$tmp/nocache"
+expect 1 "ffmpeg signature: refuses when the source isn't downloaded" env FFMPEG_CACHE="$tmp/nocache" ffmpeg/verify-signature.sh
+if command -v gpg >/dev/null; then
+  mkdir -p "$tmp/badsig"
+  v=$(ffmpeg/build.sh version)
+  echo source >"$tmp/badsig/ffmpeg-$v.tar.xz"
+  echo junk >"$tmp/badsig/ffmpeg-$v.tar.xz.asc"
+  expect 1 "ffmpeg signature: refuses a bad cached signature" env FFMPEG_CACHE="$tmp/badsig" ffmpeg/verify-signature.sh
+else
+  echo "skip: ffmpeg signature checks need gpg"
+fi
 
 # --- publish-edge.sh, against a stand-in gh that records its calls ---
 mkdir -p "$tmp/fakebin" "$tmp/assets"
@@ -154,6 +170,10 @@ order() { # order <first> <second>: both logged, first before second
   [[ -n $a && -n $b && $a -lt $b ]]
 }
 expect 1 "publish: no files is an error" publish all
+echo tar >"$tmp/assets/ffmpeg-9.1-abcd1234-source.tar"
+expect 1 "publish: the ffmpeg source alone isn't a build" publish all
+expect 0 "publish: ...and nothing is published" bash -c '! grep -qs release "$1"' _ "$tmp/gh.log"
+rm -f "$tmp/assets/ffmpeg-9.1-abcd1234-source.tar"
 echo zip >"$tmp/assets/brennan-linux-x64.tar.gz"
 expect 0 "publish: existing release" publish all FAKE_RELEASE=1
 expect 0 "publish: writes a checksum per file" test -s "$tmp/assets/brennan-linux-x64.tar.gz.sha256"
@@ -268,6 +288,7 @@ expect 0 "release: make dist takes BRENNAN_VERSION" mkver
 
 # --- ffmpeg/build.sh (the builds themselves run in the ffmpeg workflow) ---
 ffv() { [[ "$(ffmpeg/build.sh version)" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; }
+expect 0 "ffmpeg build: names its source offer by version and script" bash -c '[[ $(ffmpeg/build.sh source-name) =~ ^ffmpeg-[0-9.]+-[0-9a-f]{8}-source\.tar$ ]]'
 expect 0 "ffmpeg build: prints its pinned version" ffv
 expect 2 "ffmpeg build: no arguments is a usage error" ffmpeg/build.sh
 # An empty cache: an unknown target must be refused before anything is downloaded.

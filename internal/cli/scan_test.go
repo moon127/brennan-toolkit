@@ -210,7 +210,7 @@ func TestScanFFmpegErrors(t *testing.T) {
 	root, p := testLibrary(t)
 	fakeEnv(t, p)
 	env.find = func(string) (ffmpeg.Tools, error) { return ffmpeg.Tools{}, ffmpeg.ErrNotFound }
-	if code, _, errOut := run(t, []string{"scan", root}, nil); code != 1 || !strings.Contains(errOut, "brew install ffmpeg") {
+	if code, _, errOut := run(t, []string{"scan", root}, nil); code != 1 || !strings.Contains(errOut, "brew install ffmpeg") || !strings.Contains(errOut, "same folder as brennan") {
 		t.Errorf("not found: code %d, %q", code, errOut)
 	}
 	env.find = func(string) (ffmpeg.Tools, error) {

@@ -184,7 +184,8 @@ func ffmpegError(err error) error {
 		return fmt.Errorf("--ffmpeg: %w", err)
 	}
 	return errors.New("can't find ffmpeg and ffprobe, which Brennan Toolkit uses to read music files.\n" +
-		"Install ffmpeg, which includes both, then try again:\n" +
+		"They come with Brennan Toolkit, in the same folder as brennan: keep the three together\n" +
+		"(on Windows, extract the whole zip first). Or install ffmpeg, which includes both:\n" +
 		"  Mac (with Homebrew):  brew install ffmpeg\n" +
 		"  Windows:              winget install --id Gyan.FFmpeg   (then open a new window)\n" +
 		"  Linux:                sudo apt install ffmpeg   (or your system's package manager)\n" +

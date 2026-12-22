@@ -20,7 +20,7 @@ one, and note anything odd.
 
 | # | Steps | Expect |
 |---|---|---|
-| L-8 | Download each file from the `edge` pre-release in a browser (so it's quarantined) and open it: the macOS app on Apple silicon and, if possible, an Intel Mac on macOS 13; the Windows app; the Linux build on a desktop | Each opens after the documented first-launch steps (macOS: refused, then System Settings → Privacy & Security → Open Anyway; Windows: More info → Run anyway). `brennan version` shows the commit in the release notes |
+| L-8 | Download each file from the `edge` pre-release in a browser (so it's quarantined) and open it: the macOS app on Apple silicon and, if possible, an Intel Mac on macOS 13; the Windows app; the Linux build on a desktop | Each opens after the documented first-launch steps (macOS: refused, then System Settings → Privacy & Security → Open Anyway; Windows: More info → Run anyway). `brennan version` shows the commit in the release notes. Then run `brennan scan` on a music folder with no other ffmpeg installed (macOS: run `Brennan Toolkit.app/Contents/MacOS/brennan`): it reads the files with the bundled ffprobe, with no extra security prompt. On macOS, check that `Contents/MacOS/brennan` runs from Terminal after Open Anyway; if it's killed, the docs need an `xattr -dr com.apple.quarantine` step. On Windows, note any Defender warning about `ffmpeg.exe` |
 
 ## On Windows
 

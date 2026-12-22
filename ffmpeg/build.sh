@@ -4,6 +4,8 @@
 # Usage: ffmpeg/build.sh TARGET OUTDIR
 #        ffmpeg/build.sh fetch      (download and verify the sources only)
 #        ffmpeg/build.sh version    (print the pinned ffmpeg version)
+#        ffmpeg/build.sh source-name (the source offer's file name: the version
+#                                    and a hash of this script, which pins it all)
 #   TARGET: linux-x64 | linux-arm64 | windows-x64 | macos-arm64 | macos-x64 |
 #           macos-universal (both macOS ones, joined with lipo)
 #   Linux targets build natively on that system; windows-x64 cross-compiles on
@@ -48,8 +50,13 @@ if [[ $target == version ]]; then
   echo "$FFMPEG_VERSION"
   exit 0
 fi
+if [[ $target == source-name ]]; then
+  h=$(if command -v sha256sum >/dev/null; then sha256sum "$0"; else shasum -a 256 "$0"; fi)
+  echo "ffmpeg-$FFMPEG_VERSION-${h:0:8}-source.tar"
+  exit 0
+fi
 [[ -n $target && ( -n $out || $target == fetch ) ]] || {
-  sed -n '3,11p' "$0" >&2
+  sed -n '3,13p' "$0" >&2
   exit 2
 }
 

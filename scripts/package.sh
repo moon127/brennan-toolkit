@@ -3,13 +3,17 @@
 # release workflows publish it (D23). Run through `make dist`, which passes the
 # link flags; THIRD_PARTY_LICENSES.txt must already exist (`make licenses`).
 #
-#   Linux:   dist/brennan-linux-<arch>.tar.gz   brennan, licences
-#   Windows: dist/brennan-windows-<arch>.zip    Brennan Toolkit.exe, brennan.exe, licences
+#   Linux:   dist/brennan-linux-<arch>.tar.gz   brennan, ffmpeg, ffprobe, licences
+#   Windows: dist/brennan-windows-<arch>.zip    Brennan Toolkit.exe, brennan.exe,
+#            ffmpeg.exe, ffprobe.exe, licences
 #   macOS:   dist/brennan-macos-universal.zip   Brennan Toolkit.app (Intel + Apple
-#            silicon, ad-hoc signed), licences
+#            silicon, ad-hoc signed, with ffmpeg and ffprobe inside), licences
+# Every download has an ffmpeg-licenses folder too (D30).
 #
 # Environment: LDFLAGS (both programs), APP_LDFLAGS (the Windows app),
-# APP_VERSION (for the macOS Info.plist), GO (default go).
+# APP_VERSION (for the macOS Info.plist), GO (default go), FFMPEG_DIR (our ffmpeg
+# build for this system, from ffmpeg/build.sh), NO_FFMPEG=1 (package without
+# ffmpeg, for trying things locally only).
 set -euo pipefail
 
 # The CFBundleShortVersionString must be numbers only: 1.2.3-dev becomes 1.2.3.
@@ -42,6 +46,60 @@ arch=$goarch
 for f in LICENSE THIRD_PARTY_LICENSES.txt; do
   [[ -f $f ]] || { echo "package: $f missing (run make licenses)" >&2; exit 1; }
 done
+
+# Our ffmpeg goes beside brennan, where the toolkit looks first after a
+# configured one (D30). Checked before anything is built.
+exe=
+[[ $goos == windows ]] && exe=.exe
+ffmpeg_licences=(COPYING.LGPLv2.1.txt FFMPEG-LICENSE.md LAME-COPYING.txt ZLIB-LICENSE.txt BUILD-INFO.txt)
+if [[ ${NO_FFMPEG:-} != 1 ]]; then
+  : "${FFMPEG_DIR:?FFMPEG_DIR must be our ffmpeg build for this system (ffmpeg/build.sh), or set NO_FFMPEG=1}"
+  for f in "bin/ffmpeg$exe" "bin/ffprobe$exe" "${ffmpeg_licences[@]}"; do
+    [[ -f $FFMPEG_DIR/$f ]] || { echo "package: $FFMPEG_DIR/$f missing" >&2; exit 1; }
+  done
+  ffmpeg_version=$(ffmpeg/build.sh version)
+  ffmpeg_source=$(ffmpeg/build.sh source-name)
+fi
+
+# add_ffmpeg <bindir> <stage>: the two programs into <bindir>, checked to run
+# and to be our pinned version, and the licences into <stage>/ffmpeg-licenses.
+add_ffmpeg() {
+  [[ ${NO_FFMPEG:-} == 1 ]] && return 0
+  local bin=$1 stage=$2 p line
+  for p in ffmpeg ffprobe; do
+    cp "$FFMPEG_DIR/bin/$p$exe" "$bin/"
+    chmod +x "$bin/$p$exe" # artifacts lose the executable bit
+    line=$("$bin/$p$exe" -hide_banner -version)
+    line=${line%%$'\n'*}
+    if [[ $line != "$p version $ffmpeg_version "* ]]; then
+      echo "package: bundled $p says \"$line\", want version $ffmpeg_version" >&2
+      exit 1
+    fi
+  done
+  mkdir -p "$stage/ffmpeg-licenses"
+  for p in "${ffmpeg_licences[@]}"; do cp "$FFMPEG_DIR/$p" "$stage/ffmpeg-licenses/"; done
+  cat >"$stage/ffmpeg-licenses/README.txt" <<README
+The ffmpeg and ffprobe programs that come with Brennan Toolkit are FFmpeg
+$ffmpeg_version, built by the Brennan Toolkit project with only the audio parts
+it needs. Brennan Toolkit uses them to read and convert music files.
+
+They are free software under the GNU Lesser General Public License, version
+2.1 or later (COPYING.LGPLv2.1.txt and FFMPEG-LICENSE.md). They include LAME,
+for MP3 encoding (LGPL, LAME-COPYING.txt), and zlib, for reading cover art
+(ZLIB-LICENSE.txt). BUILD-INFO.txt lists the exact sources and build options.
+
+The complete source code is attached to the same release as this download:
+$ffmpeg_source
+It holds the FFmpeg, LAME and zlib release files and the script that builds
+them. The current version of that script is at
+https://github.com/moon127/brennan-toolkit/blob/main/ffmpeg/build.sh
+
+You may use your own ffmpeg instead: point Brennan Toolkit to another copy
+(for example with brennan scan --ffmpeg). On Linux and Windows you can also
+replace these two programs; on a Mac, don't change anything inside the app,
+as that breaks its signature.
+README
+}
 
 build() { # build <output> <ldflags> [env...]
   local out=$1 flags=$2
@@ -88,6 +146,7 @@ linux)
   stage=$dist/stage/$name
   mkdir -p "$stage"
   build "$stage/brennan" "$LDFLAGS"
+  add_ffmpeg "$stage" "$stage"
   cp LICENSE THIRD_PARTY_LICENSES.txt "$stage/"
   tar -C "$dist/stage" -czf "$dist/$name.tar.gz" "$name"
   ;;
@@ -101,6 +160,7 @@ windows)
   py=python; python3 -c '' 2>/dev/null && py=python3
   [[ $("$py" scripts/pe-subsystem.py "$stage/$APP_NAME.exe") == gui ]]
   [[ $("$py" scripts/pe-subsystem.py "$stage/brennan.exe") == console ]]
+  add_ffmpeg "$stage" "$stage"
   cp LICENSE THIRD_PARTY_LICENSES.txt "$stage/"
   zipdir "$dist/$name.zip" "$stage"
   ;;
@@ -124,11 +184,25 @@ darwin)
     fi
   done
   lipo -create -output "$app/Contents/MacOS/brennan" "$dist/stage/brennan-amd64" "$dist/stage/brennan-arm64"
+  add_ffmpeg "$app/Contents/MacOS" "$stage"
+  if [[ ${NO_FFMPEG:-} != 1 ]]; then
+    for p in ffmpeg ffprobe; do
+      archs=$(lipo -archs "$app/Contents/MacOS/$p")
+      if [[ $archs != *x86_64* || $archs != *arm64* ]]; then
+        echo "package: bundled $p is for $archs, want Intel and Apple silicon" >&2
+        exit 1
+      fi
+    done
+  fi
   info_plist >"$app/Contents/Info.plist"
   plutil -lint "$app/Contents/Info.plist" >/dev/null
   # Unsigned builds still need an ad-hoc signature over the whole bundle, or
-  # Apple silicon Macs call the downloaded app "damaged" (D11).
+  # Apple silicon Macs call the downloaded app "damaged" (D11). ffmpeg and
+  # ffprobe are signed first: the bundle's seal covers signed nested programs.
   xattr -cr "$app"
+  for p in ffmpeg ffprobe; do
+    [[ -f $app/Contents/MacOS/$p ]] && codesign --force --sign - "$app/Contents/MacOS/$p"
+  done
   codesign --force --sign - "$app"
   codesign --verify --deep --strict "$app"
   cp LICENSE THIRD_PARTY_LICENSES.txt "$stage/"

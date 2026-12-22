@@ -20,7 +20,11 @@ title="Edge build (latest main)"
 
 shopt -s nullglob
 files=("$dir"/*)
-if [[ ${#files[@]} -eq 0 ]]; then
+# The ffmpeg source offer comes with every run: on its own it isn't a build,
+# and mustn't move the tag to a commit none of whose downloads arrived.
+builds=0
+for f in "${files[@]}"; do [[ $f == *-source.tar ]] || builds=$((builds + 1)); done
+if [[ $builds -eq 0 ]]; then
   echo "::error::No builds to publish in $dir"
   exit 1
 fi

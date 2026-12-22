@@ -86,7 +86,7 @@ func (f Finder) Find() (Tools, error) {
 	if goos == "windows" {
 		exe = ".exe"
 	}
-	usable := func(p string) bool { return isProgram(p, goos) }
+	usable := isProgram
 
 	if f.Configured != "" {
 		ff := filepath.Join(f.Configured, "ffmpeg"+exe)
@@ -158,13 +158,14 @@ func pair(dir, exe string, usable func(string) bool) (Tools, bool) {
 
 // isProgram: a regular file, executable except on Windows. A bundled copy that
 // lost its executable bit (files downloaded from CI do) is skipped, not chosen and
-// then failing on every run.
-func isProgram(p, goos string) bool {
+// then failing on every run. This goes by the system we're running on, not
+// Finder.GOOS (which only names the programs): Windows has no executable bit.
+func isProgram(p string) bool {
 	st, err := os.Stat(p)
 	if err != nil || !st.Mode().IsRegular() {
 		return false
 	}
-	return goos == "windows" || st.Mode()&0o111 != 0
+	return runtime.GOOS == "windows" || st.Mode()&0o111 != 0
 }
 
 // Cmd is one run of a program.

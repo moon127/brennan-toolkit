@@ -101,10 +101,6 @@ func TestFindBundledNotExecutable(t *testing.T) {
 	if err != nil || got.From != FromPath {
 		t.Fatalf("Find = %+v, %v; want PATH, past the broken bundled copy", got, err)
 	}
-	// On Windows there's no executable bit to check.
-	if !isProgram(filepath.Join(dir, "ffmpeg"), "windows") {
-		t.Error("windows: a regular file should count")
-	}
 }
 
 // A symlink to brennan (e.g. in /usr/local/bin) still finds the bundled copy.

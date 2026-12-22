@@ -15,7 +15,8 @@ Each build produces:
 - `brennan-windows-x64.zip`: `Brennan Toolkit.exe` (the app) and `brennan.exe`
   (the command line);
 - `brennan-linux-x64.tar.gz` and `brennan-linux-arm64.tar.gz`: `brennan` (built
-  on Ubuntu 24.04);
+  on Ubuntu 22.04, so it needs glibc 2.35 or later: Debian 12, Raspberry Pi OS
+  Bookworm and newer);
 - in each: `LICENSE` and `THIRD_PARTY_LICENSES.txt` (`make licenses`);
 - a `.sha256` checksum file next to each (one per file, because on the rolling
   edge release each system's file can come from a different commit).

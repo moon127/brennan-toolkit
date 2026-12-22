@@ -61,7 +61,8 @@ notes=$(printf '%s\n' \
   "The builds are unsigned. Windows: choose More info, then Run anyway." \
   "macOS (13 or later): the first open is refused; then go to System Settings >" \
   "Privacy & Security and choose Open Anyway." \
-  "Linux: built on Ubuntu 24.04, so older systems may not run it; needs a desktop.")
+  "Linux: needs glibc 2.35 or later (e.g. Ubuntu 22.04, Debian 12, Raspberry Pi OS" \
+  "Bookworm) and a desktop.")
 
 if ! gh release view edge >/dev/null 2>&1; then
   # A tag left behind by a deleted release would otherwise be reused as it is.

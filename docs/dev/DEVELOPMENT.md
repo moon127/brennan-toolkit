@@ -7,8 +7,8 @@ How to build Brennan Toolkit from source and run its checks.
 - **Go**: the version in `go.mod` (1.27.5 or later).
 - **A C compiler**: Fyne, the GUI toolkit, uses cgo.
   - macOS: `xcode-select --install`
-  - Debian/Ubuntu: `sudo apt-get install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev`
-  - Fedora: `sudo dnf install gcc libXcursor-devel libXrandr-devel mesa-libGL-devel libXi-devel libXinerama-devel libXxf86vm-devel libxkbcommon-devel`
+  - Debian/Ubuntu: `sudo apt-get install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev wayland-protocols`
+  - Fedora: `sudo dnf install gcc libXcursor-devel libXrandr-devel mesa-libGL-devel libXi-devel libXinerama-devel libXxf86vm-devel libxkbcommon-devel wayland-devel wayland-protocols-devel`
   - Windows: a MinGW-w64 GCC on `PATH`, plus `make` and bash (MSYS2 or Git Bash provide them).
 - **golangci-lint** v2.16.0, the version CI pins: `brew install golangci-lint`, or see
   <https://golangci-lint.run/welcome/install/>. An older v2 may disagree with CI.

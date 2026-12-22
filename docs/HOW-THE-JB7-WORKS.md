@@ -74,17 +74,18 @@ For the same reason, if you replace one track in an album that's already on the
 drive, it may end up playing out of place. Brennan Toolkit rewrites the whole
 album instead.
 
-**Until Brennan Toolkit is ready**, you can do this by hand: copy an album's tracks
-into its folder one at a time, first track first, waiting for each copy to finish.
+[Add albums to your JB7](ADD-MUSIC.md) shows how. Without Brennan Toolkit, you can
+do it by hand: copy an album's tracks into its folder one at a time, first track
+first, waiting for each copy to finish.
 
 ### Hidden files from your computer
 
 A Mac adds a hidden file whose name starts with `._` beside every file and folder
 it creates on the drive. It also adds hidden folders such as `.Spotlight-V100` and
 `.fseventsd` at the top of any drive it touches. The `._` files sit between your
-tracks in the album folder and can upset the play order, so Brennan Toolkit avoids
-creating them and removes any it finds. It only ever removes these hidden Mac
-files, never your music.
+tracks in the album folder and can upset the play order, so Brennan Toolkit deletes
+each one as soon as the Mac makes it, before copying the next track. It only ever
+removes these hidden Mac files, never your music.
 
 ## Names
 
@@ -92,6 +93,13 @@ files, never your music.
   They're dropped from file names, so `What Do I Do Now?` becomes the file
   `What Do I Do Now.wav`, but they're kept in the `id` file.
 - The JB7 doesn't accept `_` in names, so Brennan Toolkit replaces it with `-`.
+- The JB7's own CD database uses plain letters only (`Bjork`, `Motorhead`), so
+  Brennan Toolkit writes names the same way: accents are left off, and letters
+  like `ß` are spelled out (`ss`).
+- The JB7 only finds a file by its long name. A computer doesn't store a long name
+  for a short name that's all capitals or all small letters, such as `intro.mp3`
+  ([why](#why-the-jb7-ignores-computer-made-hardfi-folders)). Brennan Toolkit puts
+  the track number in front of such names (`03 intro.mp3`), which makes them long.
 
 ## Formats
 

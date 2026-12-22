@@ -81,9 +81,8 @@ Plug the drive into your computer. You'll see a `hardfi` folder with `music` and
 two in it: that's the backup you stopped. You can delete that album folder if you
 like, but never delete `hardfi` or `music`.
 
-The drive is now ready. Albums go inside `hardfi/music`. Brennan Toolkit will add
-them for you once it's ready; until then you can
-[copy them by hand](HOW-THE-JB7-WORKS.md#play-order-comes-from-the-order-files-are-added).
+The drive is now ready. Albums go inside `hardfi/music`:
+[Add albums to your JB7](ADD-MUSIC.md) shows how.
 
 ## If something goes wrong
 

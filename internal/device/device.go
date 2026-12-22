@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/moon127/brennan-toolkit/internal/layout"
 )
@@ -40,6 +41,17 @@ type Profile struct {
 	// Replace maps characters the player can't use to what replaces them, applied
 	// to every folder and file name it gets.
 	Replace map[rune]string
+	// LongNamesOnly: the player finds files only through FAT long-name entries,
+	// so a track name an OS would store as a short name alone gets its number
+	// in front, which makes it long (plan §2.0).
+	LongNamesOnly bool
+	// ASCIIOnly: names and the IDFile are spelled in plain ASCII ("Bjork"), as
+	// the player's own CD database is (plan §2.0.1).
+	ASCIIOnly bool
+	// IDFile names the album information file the player reads; "" for none.
+	IDFile string
+	// LineEnd ends every line of the IDFile.
+	LineEnd string
 }
 
 // JB7 is the Brennan JB7, as its own backups show (plan §2.0.1, D19).
@@ -52,6 +64,10 @@ func JB7() Profile {
 		AlbumSeparator: "   ", // three spaces (LY-1)
 		VariousArtists: "Various",
 		Replace:        map[rune]string{'_': "-"}, // the JB7 doesn't support "_" (LY-2)
+		LongNamesOnly:  true,
+		ASCIIOnly:      true,
+		IDFile:         "id",
+		LineEnd:        "\r\r\n", // CR CR LF, as the JB7 writes (ID-1)
 	}
 }
 
@@ -83,6 +99,9 @@ func (p Profile) MusicPath(root string) string {
 // replacements (cleaned again, in case a replacement is a space). A value that
 // cleans to nothing, or only dots, becomes the stand-in.
 func (p Profile) part(s, standIn string) string {
+	if p.ASCIIOnly {
+		s = layout.ASCII(layout.FixEncoding(s), "")
+	}
 	var b strings.Builder
 	for _, r := range layout.Clean(s) {
 		if rep, ok := p.Replace[r]; ok {
@@ -166,7 +185,7 @@ func (p Profile) AlbumDir(a Album) string {
 type Track struct {
 	Title       string
 	Artist      string // the track's own artist, used in compilations
-	Number      int    // track number, used only when Numbered
+	Number      int    // track number (its place in the play order): used when Numbered, or to make a name long
 	Compilation bool
 	Numbered    bool   // "NN Title" (the old tools' style) instead of the JB7's own
 	Ext         string // e.g. "mp3", with or without the dot
@@ -178,6 +197,16 @@ type Track struct {
 // repeat ("Intro"), so claim the result among the album's other names with
 // layout.Taken.ClaimFile.
 func (p Profile) TrackFile(t Track) string {
+	name := p.trackFile(t)
+	if p.LongNamesOnly && layout.ShortNameOnly(name) {
+		t.Numbered = true
+		t.Number = max(t.Number, 1)
+		name = p.trackFile(t)
+	}
+	return name
+}
+
+func (p Profile) trackFile(t Track) string {
 	title := p.part(t.Title, UnknownTrack)
 	head := ""
 	if t.Numbered && t.Number > 0 {
@@ -196,4 +225,70 @@ func (p Profile) TrackFile(t Track) string {
 		name = fit(title, budget(head, dot), UnknownTrack)
 	}
 	return layout.Finish(head+name, ext)
+}
+
+// Info is what an album's IDFile says: the album, then its tracks in play order.
+type Info struct {
+	Artist      string // album artist; ignored for compilations
+	Title       string
+	Year        string // may be ""
+	Genre       string // may be ""
+	Compilation bool
+	Tracks      []InfoTrack
+}
+
+// InfoTrack is one track line of an IDFile.
+type InfoTrack struct {
+	Artist string // the track's own artist, written on compilations
+	Title  string
+}
+
+// Shows reports whether the player can show s: false when s has text, but none
+// the profile can write (a Japanese or Cyrillic name on an ASCII-only player).
+func (p Profile) Shows(s string) bool {
+	if !p.ASCIIOnly || strings.Trim(layout.Clean(layout.FixEncoding(s)), ". ") == "" {
+		return true
+	}
+	return p.part(s, "") != ""
+}
+
+// IDText is the album's IDFile, byte for byte as the JB7 writes its own (ID-1,
+// plan §2.0.1): "Artist / Album" (or "Various / Album"), year, genre, then one
+// line per track ("Track Artist / Title" on a compilation), every line ending
+// LineEnd. Text keeps "/" and "?" as the JB7 does; line breaks and other control
+// characters become spaces. Nil when the profile has no IDFile.
+func (p Profile) IDText(in Info) []byte {
+	if p.IDFile == "" {
+		return nil
+	}
+	text := func(s, standIn string) string {
+		s = layout.FixEncoding(s)
+		if p.ASCIIOnly {
+			s = layout.ASCII(s, "?")
+		}
+		s = strings.Join(strings.FieldsFunc(s, func(r rune) bool {
+			return unicode.IsSpace(r) || unicode.IsControl(r)
+		}), " ")
+		if s == "" {
+			return standIn
+		}
+		return s
+	}
+	artist := text(in.Artist, UnknownArtist)
+	if in.Compilation {
+		artist = p.VariousArtists
+	}
+	var b strings.Builder
+	line := func(s string) { b.WriteString(s + p.LineEnd) }
+	line(artist + " / " + text(in.Title, UnknownAlbum))
+	line(text(in.Year, ""))
+	line(text(in.Genre, ""))
+	for _, t := range in.Tracks {
+		title := text(t.Title, UnknownTrack)
+		if a := text(t.Artist, ""); in.Compilation && a != "" {
+			title = a + " / " + title
+		}
+		line(title)
+	}
+	return []byte(b.String())
 }

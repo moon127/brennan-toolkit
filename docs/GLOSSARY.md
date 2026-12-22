@@ -17,7 +17,9 @@ Terms used in these docs, in a line each.
 | **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
 | **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
 | **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |
+| **Dry run** | Running a command to see what it would do, without changing anything (`--dry-run`). |
 | **DRM** | Copy protection on some music from Apple: older iTunes Store purchases and Apple Music subscription downloads (`.m4p` files). Protected tracks can't be converted. |
+| **Eject** | Telling your computer you're about to unplug a drive, so it finishes writing first. Unplugging without ejecting can damage what was just copied. |
 | **EP** | A short release, usually four to six tracks. |
 | **exFAT** | A newer file system many large USB drives come with. The JB7 can't read it. |
 | **ffmpeg, ffprobe** | Free programs for reading and converting audio. Brennan Toolkit uses ffprobe to read your files and ffmpeg to convert them. |
@@ -38,6 +40,7 @@ Terms used in these docs, in a line each.
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
 | **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
+| **Play order** | The order an album's tracks play in. On the JB7 it comes from the order the files were copied into the album folder. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Tags** | The details stored inside a music file: title, artist, album, track number and so on. |

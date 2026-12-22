@@ -255,3 +255,75 @@ func ParseAlbumDir(dir string) (artist, album string) {
 	}
 	return strings.TrimSpace(parts[0]), strings.TrimSpace(album)
 }
+
+// ShortNameOnly reports whether an operating system may store name on a FAT
+// drive as an 8.3 short name alone, with no long-name (LFN) entry. macOS and
+// Windows do that for a name that fits 8.3 and is all one case in each part,
+// recording the case in a flag: "intro.mp3", "ABBA.mp3" and "1979.mp3" get no LFN,
+// while "Hunter.mp3" and "Here With Me.mp3" do (seen on a FAT32 image written by
+// macOS, plan §2.0). A device that finds names only through LFN entries, as the
+// JB7 does, can't see such a file.
+//
+// Letters outside ASCII count as fitting: whether an OS writes an LFN for them
+// depends on its code page, so a caller that must have an LFN treats them as
+// risky.
+func ShortNameOnly(name string) bool {
+	base, ext, dotted := strings.Cut(name, ".")
+	if base == "" || strings.Contains(ext, ".") || (dotted && ext == "") {
+		return false
+	}
+	return fitsShort(base, 8) && fitsShort(ext, 3)
+}
+
+// fitsShort: s has at most n characters, all allowed in a short name, and its
+// letters are all upper case or all lower case.
+func fitsShort(s string, n int) bool {
+	if utf8.RuneCountInString(s) > n {
+		return false
+	}
+	upper, lower := false, false
+	for _, r := range s {
+		switch {
+		case r < 0x20 || strings.ContainsRune(" \"*+,/:;<=>?[\\]|.", r):
+			return false
+		case unicode.IsUpper(r):
+			upper = true
+		case unicode.IsLower(r):
+			lower = true
+		}
+	}
+	return !upper || !lower
+}
+
+// asciiFor spells letters and marks that don't decompose into ASCII.
+var asciiFor = map[rune]string{
+	'ß': "ss", 'ẞ': "SS", 'æ': "ae", 'Æ': "AE", 'œ': "oe", 'Œ': "OE", 'ø': "o", 'Ø': "O",
+	'đ': "d", 'Đ': "D", 'ð': "d", 'Ð': "D", 'þ': "th", 'Þ': "Th", 'ł': "l", 'Ł': "L",
+	'ı': "i", 'ħ': "h", 'Ħ': "H", 'ŋ': "n", 'Ŋ': "N", 'ĸ': "k",
+	'‘': "'", '’': "'", '‚': "'", '′': "'", '“': `"`, '”': `"`, '„': `"`, '″': `"`,
+	'‐': "-", '‑': "-", '‒': "-", '–': "-", '—': "-", '―': "-", '−': "-",
+	'…': "...", '•': "-", '·': "-", '×': "x", '÷': "/", '«': `"`, '»': `"`, '‹': "'", '›': "'",
+	'\u00a0': " ", '\u2009': " ", '\u202f': " ", '©': "(c)", '®': "(R)", '™': "(TM)",
+	'½': "1/2", '¼': "1/4", '¾': "3/4", '¹': "1", '²': "2", '³': "3", '°': " deg", '€': "EUR", '£': "GBP",
+}
+
+// ASCII spells s in plain ASCII, as the JB7's own CD database does ("Bjork",
+// "Motorhead", "Sigur Ros", plan §2.0.1): accents are dropped, letters such as
+// "ß" and "ø" spelled out, typographic quotes and dashes made plain. A character
+// with no ASCII spelling (Japanese, say) becomes missing, which may be "".
+func ASCII(s, missing string) string {
+	var b strings.Builder
+	for _, r := range norm.NFKD.String(s) {
+		switch {
+		case r < utf8.RuneSelf:
+			b.WriteRune(r)
+		case unicode.Is(unicode.Mn, r):
+			// an accent, split off its letter by NFKD
+		case asciiFor[r] != "":
+			b.WriteString(asciiFor[r])
+		default:
+			b.WriteString(missing)
+		}
+	}
+	return b.String()
+}

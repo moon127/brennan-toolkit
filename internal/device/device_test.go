@@ -69,8 +69,9 @@ func TestJB7AlbumDir(t *testing.T) {
 		{"empty title", Album{Artist: "Dido", Title: ""}, "Dido   Unknown Album"},
 		{"empty artist", Album{Artist: "", Title: "Life For Rent"}, "Unknown Artist   Life For Rent"},
 		{"artist that cleans to nothing", Album{Artist: "???", Title: "X"}, "Unknown Artist   X"},
-		{"Latin-1 tag", Album{Artist: "Bj\xf6rk", Title: "Homogenic"}, "Björk   Homogenic"},
-		{"decomposed tag", Album{Artist: "Bjo\u0308rk", Title: "Homogenic"}, "Björk   Homogenic"},
+		{"Latin-1 tag, in ASCII as the JB7 spells it", Album{Artist: "Bj\xf6rk", Title: "Homogenic"}, "Bjork   Homogenic"},
+		{"decomposed tag", Album{Artist: "Bjo\u0308rk", Title: "Homogenic"}, "Bjork   Homogenic"},
+		{"no ASCII spelling", Album{Artist: "坂本龍一", Title: "Thousand Knives"}, "Unknown Artist   Thousand Knives"},
 		{"leading dots", Album{Artist: "...And You Will Know Us", Title: "Source Tags"}, "And You Will Know Us   Source Tags"},
 	}
 	for _, tt := range tests {
@@ -93,7 +94,8 @@ func TestJB7AlbumDirRoundTrip(t *testing.T) {
 	} {
 		dir := JB7().AlbumDir(a)
 		artist, album := layout.ParseAlbumDir(dir)
-		if artist != layout.Clean(a.Artist) || album != layout.Clean(a.Title) {
+		ascii := func(s string) string { return layout.Clean(layout.ASCII(layout.FixEncoding(s), "")) }
+		if artist != ascii(a.Artist) || album != ascii(a.Title) {
 			t.Errorf("%+v: dir %q reads back as %q / %q", a, dir, artist, album)
 		}
 	}
@@ -132,7 +134,15 @@ func TestJB7TrackFile(t *testing.T) {
 		{"numbered", Track{Title: "Stoned", Number: 2, Numbered: true, Ext: "mp3"}, "02 Stoned.mp3"},
 		{"numbered compilation", Track{Title: "T", Artist: "A", Number: 12, Numbered: true, Compilation: true, Ext: "mp3"},
 			"12 A   T.mp3"},
-		{"numbered without a number", Track{Title: "T", Numbered: true, Ext: "mp3"}, "T.mp3"},
+		{"numbered without a number", Track{Title: "Stoned", Numbered: true, Ext: "mp3"}, "Stoned.mp3"},
+		{"numbered without a number, short name", Track{Title: "T", Numbered: true, Ext: "mp3"}, "01 T.mp3"},
+		// The JB7 can't see a file an OS stores without a long name (plan §2.0).
+		{"short lower-case name gets its number", Track{Title: "intro", Number: 7, Ext: "mp3"}, "07 intro.mp3"},
+		{"short upper-case name gets its number", Track{Title: "ABBA", Number: 3, Ext: "MP3"}, "03 ABBA.mp3"},
+		{"short digits name gets its number", Track{Title: "1979", Number: 4, Ext: "mp3"}, "04 1979.mp3"},
+		{"mixed case keeps its name", Track{Title: "Hunter", Number: 2, Ext: "mp3"}, "Hunter.mp3"},
+		{"accents in ASCII", Track{Title: "Café Ölé", Ext: "mp3"}, "Cafe Ole.mp3"},
+		{"accent folding can make a short name", Track{Title: "été", Number: 1, Ext: "wav"}, "01 ete.wav"},
 		{"as the JB7 names it", Track{Title: "What Do I Do Now?", Artist: "Sleeper", Compilation: true, Ext: "WAV"},
 			"Sleeper   What Do I Do Now.wav"},
 		{"underscore", Track{Title: "track_one", Ext: "mp3"}, "track-one.mp3"},
@@ -140,7 +150,7 @@ func TestJB7TrackFile(t *testing.T) {
 		{"empty title", Track{Title: "", Ext: "mp3"}, "Unknown Track.mp3"},
 		{"dots", Track{Title: "..", Ext: "mp3"}, "Unknown Track.mp3"},
 		{"reserved name", Track{Title: "Con.Air", Ext: "mp3"}, "Con-.Air.mp3"},
-		{"no extension", Track{Title: "T"}, "T"},
+		{"no extension", Track{Title: "T"}, "01 T"},
 	}
 	for _, tt := range tests {
 		if got := JB7().TrackFile(tt.t); got != tt.want {
@@ -169,7 +179,7 @@ func TestJB7RepeatedTitles(t *testing.T) {
 	for _, title := range []string{"Intro", "intro", "Intro?"} {
 		got = append(got, taken.ClaimFile(JB7().TrackFile(Track{Title: title, Ext: "mp3"})))
 	}
-	want := []string{"Intro.mp3", "intro (2).mp3", "Intro (3).mp3"}
+	want := []string{"Intro.mp3", "01 intro.mp3", "Intro (2).mp3"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("claim %d = %q, want %q", i, got[i], want[i])
@@ -205,5 +215,60 @@ func TestJB7FitEmptiesPart(t *testing.T) {
 	f := JB7().TrackFile(Track{Title: strings.Repeat(".", 300) + "x", Ext: "mp3"})
 	if f != UnknownTrack+".mp3" {
 		t.Errorf("TrackFile = %q", f)
+	}
+}
+
+// A profile without ASCIIOnly keeps accents.
+func TestAccentsKeptWithoutASCIIOnly(t *testing.T) {
+	p := JB7()
+	p.ASCIIOnly = false
+	if got := p.AlbumDir(Album{Artist: "Björk", Title: "Homogenic"}); got != "Björk   Homogenic" {
+		t.Errorf("AlbumDir = %q", got)
+	}
+	p.LongNamesOnly = false
+	if got := p.TrackFile(Track{Title: "intro", Number: 3, Ext: "mp3"}); got != "intro.mp3" {
+		t.Errorf("TrackFile = %q", got)
+	}
+}
+
+// The id file matches the JB7's own bytes (plan §2.0.1 #4).
+func TestJB7IDText(t *testing.T) {
+	got := string(JB7().IDText(Info{
+		Artist: "Garbage", Title: "Ladykillers - 23 Tracks To Die For", Compilation: true,
+		Tracks: []InfoTrack{{Artist: "Garbage", Title: "Stupid Girl"}, {Artist: "Sleeper", Title: "What Do I Do Now?"}},
+	}))
+	want := "Various / Ladykillers - 23 Tracks To Die For\r\r\n\r\r\n\r\r\n" +
+		"Garbage / Stupid Girl\r\r\nSleeper / What Do I Do Now?\r\r\n"
+	if got != want {
+		t.Errorf("compilation:\n got %q\nwant %q", got, want)
+	}
+	got = string(JB7().IDText(Info{
+		Artist: "Bj\xf6rk", Title: "Homo\ngenic", Year: "1997", Genre: " Electronic ",
+		Tracks: []InfoTrack{{Artist: "Björk", Title: "Jóga"}, {Title: "日本"}, {Title: "  "}},
+	}))
+	want = "Bjork / Homo genic\r\r\n1997\r\r\nElectronic\r\r\nJoga\r\r\n??\r\r\nUnknown Track\r\r\n"
+	if got != want {
+		t.Errorf("album:\n got %q\nwant %q", got, want)
+	}
+	if got := string(JB7().IDText(Info{})); got != "Unknown Artist / Unknown Album\r\r\n\r\r\n\r\r\n" {
+		t.Errorf("empty: %q", got)
+	}
+	p := JB7()
+	p.IDFile = ""
+	if p.IDText(Info{Title: "x"}) != nil {
+		t.Error("a profile without an id file wrote one")
+	}
+}
+
+func TestShows(t *testing.T) {
+	p := JB7()
+	for s, want := range map[string]bool{"Björk": true, "Кино": false, "日本 Mix": true, "": true, "???": true, "...": true} {
+		if got := p.Shows(s); got != want {
+			t.Errorf("Shows(%q) = %v", s, got)
+		}
+	}
+	p.ASCIIOnly = false
+	if !p.Shows("Кино") {
+		t.Error("without ASCIIOnly, Cyrillic isn't shown")
 	}
 }

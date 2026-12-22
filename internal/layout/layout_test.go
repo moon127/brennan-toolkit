@@ -216,3 +216,37 @@ func TestParseAlbumDir(t *testing.T) {
 		}
 	}
 }
+
+func TestShortNameOnly(t *testing.T) {
+	for name, want := range map[string]bool{
+		// Seen without an LFN on a FAT32 image written by macOS.
+		"intro.mp3": true, "1979.mp3": true, "ABBA.mp3": true, "id": true,
+		// Seen with an LFN.
+		"Hunter.mp3": false, "Here With Me.mp3": false,
+		// The rules.
+		"INTRO.MP3": true, "abcdefgh.wav": true, "abcdefghi.wav": false, "a.wave": false,
+		"a.b.mp3": false, "a+b.mp3": false, "a[1].mp3": false, "x.": false, ".mp3": false,
+		"Ab.mp3": false, "ab.Mp3": false, "café.mp3": true, "Café.mp3": false, "07 a.mp3": false,
+		"a~1.mp3": true, "": false,
+	} {
+		if got := ShortNameOnly(name); got != want {
+			t.Errorf("ShortNameOnly(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestASCII(t *testing.T) {
+	for in, want := range map[string]string{
+		"Björk": "Bjork", "Motörhead": "Motorhead", "Sigur Rós": "Sigur Ros", "Beyoncé": "Beyonce",
+		"Straße": "Strasse", "Røyksopp": "Royksopp", "Œuvre": "OEuvre", "Łódź": "Lodz",
+		"Don’t Stop — “Now”…": `Don't Stop - "Now"...`, "ﬁne": "fine", "Ｗide": "Wide", "x²": "x2",
+		"日本 Mix": "?? Mix", "plain": "plain", "": "",
+	} {
+		if got := ASCII(in, "?"); got != want {
+			t.Errorf("ASCII(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := ASCII("日本 Mix", ""); got != " Mix" {
+		t.Errorf("ASCII with no stand-in = %q", got)
+	}
+}

@@ -2,7 +2,8 @@
 
 This page lists every `brennan` command and option, the exit codes, and the JSON
 output, for use in a terminal or in scripts. To get started instead, see
-[Check your music library](CHECK-YOUR-LIBRARY.md).
+[Check your music library](CHECK-YOUR-LIBRARY.md) and
+[Add albums to your JB7](ADD-MUSIC.md).
 
 ## Before you start
 
@@ -18,9 +19,10 @@ output, for use in a terminal or in scripts. To get started instead, see
 |---|---|
 | `brennan` | Opens the app |
 | `brennan scan FOLDER` | Reports what's in a music folder. Changes nothing |
+| `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
-More commands are coming, to add albums to a JB7 drive and to shrink a library.
+More commands are coming, to convert music and to shrink a library.
 
 ## `brennan scan FOLDER`
 
@@ -145,12 +147,85 @@ known:
 brennan scan --json ~/Music | jq -r '.albums[] | select(.order_unknown) | "\(.artist) - \(.title)"'
 ```
 
+## `brennan add FOLDER... --to DRIVE`
+
+Scans each `FOLDER` (as `brennan scan` does), then copies its albums into the
+JB7 drive's `hardfi/music` folder. It prints what it will do, checks there's room,
+and asks before writing anything.
+
+`DRIVE` is the drive's top folder (`/Volumes/NAME`, `E:\`, `/media/USER/NAME`), or
+its `hardfi` or `hardfi/music` folder, in any case. The drive must be FAT32 (or
+FAT16) and must already hold a `hardfi/music` folder made by the JB7: `add` never
+creates `hardfi` or `music`. If `hardfi` carries a real date, which the JB7 never
+writes, a warning says a computer may have made it, and `add` goes on. A drive
+whose format the system doesn't report (shared into a virtual machine, WSL or a
+Chromebook's Linux) is refused, as is a `DRIVE` inside an album folder.
+
+A `FOLDER` on the drive itself, or one that holds the drive's `hardfi/music`, is
+refused.
+
+**What goes.** An album goes if every track is MP3, or WAV at CD quality (16-bit
+PCM, 44.1 kHz, stereo). Copy-protected tracks, and tracks ffprobe couldn't read,
+are left out and the rest of the album goes; the plan notes them. Any other album
+is listed under `Not added` with the reason: tracks that need converting, tracks
+over 4 GB, or an artist, album or track name with no letters left in plain ASCII.
+An album whose play order is a guess (some tracks have no numbers) goes, with a
+note. Each disc of a multi-disc album is its own folder (`… CD1`, `… CD2`). The
+same album given twice is added once.
+
+**Already on the drive.** An album is on the drive when a folder with its name, or
+its name followed by ` (n)`, holds the same album: the `id` files' first lines
+match (ignoring case) or, without an `id` file there, at least half its track
+names are present. A folder of that name holding a different album is left alone,
+and the new album gets the next free ` (n)` name.
+
+**How it writes.** Albums are written one after another, each into
+`hardfi/music/Brennan Toolkit unfinished album` (a leftover from an interrupted
+run is deleted first): the `id` file, then the tracks, one at a time in play order,
+each flushed to the drive and its size checked before the next starts. On a Mac,
+the `._` file macOS makes beside each new file is deleted before the next file is
+written. The folder must then hold exactly those files; with `--existing replace`
+the old copy is deleted, and the folder is renamed to the album's name. If writing
+fails or is stopped before that, the unfinished folder is removed and the drive is
+as it was; albums finished before it stay. If the final delete or rename fails,
+the error says where each copy is.
+
+**Names.** Folders are `Artist   Album` (three spaces), or `Various   Album` for a
+compilation. Tracks are `Title.ext`, or `Track Artist   Title.ext` on a
+compilation, or with `--numbered`, `NN Title.ext`. Names are written in plain
+ASCII (`Björk` → `Bjork`); characters with no ASCII spelling are dropped. A name
+that fits DOS's 8.3 form and is all one case (`intro.mp3`, `ABBA.mp3`) gets its
+play-order number in front (`03 intro.mp3`), because an OS would store it with no
+long name, and the JB7 only reads long names. FAT32-illegal characters are dropped,
+`_` becomes `-`, and a repeated name gets ` (2)`.
+
+**The `id` file.** Made from the tags: `Artist / Album` (or `Various / Album`),
+year, genre, then one line per track (`Track Artist / Title` on a compilation), in
+plain ASCII, every line ending `CR CR LF`. A single-disc album whose folder already
+holds an `id` file (a JB7 backup) keeps that file as it is.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--to DRIVE` | required | The JB7 drive |
+| `--dry-run` | off | Shows what would be added, and writes nothing |
+| `--yes`, `-y` | off | Doesn't ask before writing. Without it, `add` asks on the terminal, and fails with exit code 1 when there's no terminal to ask on |
+| `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
+| `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
+| `--numbered` | off | Starts each track name with its number |
+| `--kind KIND` | `auto` | The folder layout, as for `scan` |
+| `--ffmpeg LOCATION` | found by itself | As for `scan` |
+
+The free space check counts the albums to be written, including those that replace
+a copy on the drive (both copies are there until the new one is complete). It runs
+with `--dry-run` too. It adds up file sizes, not the space FAT32 rounds each file
+up to, so leave some room spare.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | Done. A scan that found albums needing a look is still `0` |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, or a refused `--drm-list`. The reason is printed on standard error, after `Error:` |
+| `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` with albums left out, or with nothing to add, or answered "no" |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, or an album that couldn't be written. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

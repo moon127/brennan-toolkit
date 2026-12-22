@@ -6,15 +6,29 @@ one, and note anything odd.
 
 ## On the JB7
 
+Use the **travel unit** for anything marked *(travel)*: those tests put files on
+the JB7 that it may not handle well. Use a stick that holds nothing else.
+
+A suggested running order, each step building on the last: L-9 (a JB7-made stick),
+L-2, L-3, L-10, L-11, L-13, L-12, L-6, then L-7 and L-4. For L-2 to L-13, pick an
+album whose track order isn't alphabetical (Dido's *No Angel*: "Here With Me",
+"Hunter", "Don't Think Of Me", …), so a wrong order is easy to hear. For the
+commands, run `brennan` from the edge download (macOS:
+`"/Applications/Brennan Toolkit.app/Contents/MacOS/brennan"`).
+
 | # | Steps | Expect |
 |---|---|---|
 | L-1 | Back up a few albums from the JB7 to an empty FAT32 stick, including a single-artist album | `hardfi/music/Artist   Album/` folders. Note the track file names on the single-artist album |
-| L-2 | On a computer, copy an album **one file at a time, in track order, with no pause** into the JB7-made `hardfi/music/` on that stick. Restore or import it on the JB7 and play it | Tracks play in copy order. If they don't, repeat with a 0.5 s pause between files |
-| L-3 | Put an `id` file written by a computer (no long-name entry) in an album folder, restore it, and check the album details on the JB7 | The JB7 shows the album name, year and genre from the `id` file |
-| L-4 | On Linux, mount a fresh FAT32 stick **with the default options**, create `hardfi/music/Artist   Album/` with a track, and restore it on the JB7 | Does the JB7 accept it? Linux's default `shortname=mixed` writes long-name entries for lowercase names, unlike macOS and Windows |
+| L-9 | Follow `docs/PREPARE-A-DRIVE.md` step 2 with a fresh FAT32 stick, then again on a JB7 with no music | Check and correct the page: what the display shows during a backup and once it has stopped; whether Stop works on the front panel, the remote, or both, and how long to hold it; that deleting the partial album folder is harmless; and what an empty JB7 does (folders made or not) |
+| L-2 | `brennan add ALBUM --to STICK --pause 0`, then Restore Music on the JB7 and play the album. Repeat with another album and the default pause | Tracks play in copy order (the `1/13`, `2/13`… order `add` printed) both times. If so, the pause isn't needed and its default becomes 0. If not, note which tracks moved |
+| L-3 | Check the album from L-2 on the JB7's display: artist, album, year, genre. (`add` writes the `id` file from the tags; on a Mac or Windows it gets no long-name entry) | The JB7 shows the names, year and genre from the `id` file. If it shows only file names, the JB7 can't read an `id` file without a long name |
+| L-10 | Add an album with a track whose title is short and all one case (`intro`, `ABBA`, `1979`): `add` names it `NN intro.mp3`. *(travel)* Then, by hand, copy one more file named `intro.mp3` into that album's folder on the stick, and restore again | The `NN intro.mp3` track plays and shows. The hand-copied `intro.mp3` is expected to be missing or nameless on the JB7, which confirms the long-name rule (plan §2.0) |
+| L-11 | Add an album with accents in its tags (an artist like Björk or Sigur Rós) | It shows as `Bjork` / `Sigur Ros` and plays. *(travel, optional)* A hand-copied `Café.mp3`: record what the JB7 shows |
+| L-13 | Start `brennan add` on two or more albums and press Ctrl-C partway through the second | `add` says the unfinished album was removed. On the stick: the first album complete, no folder for the second. Restore: only the first appears |
+| L-12 | Change a tag on an album already on the stick, then `brennan add ALBUM --to STICK --existing replace`, and restore it on the JB7, which already has the album | The stick's copy is rewritten; it plays in order. Record what the JB7 does with an album it already has: a second copy, a replacement, or nothing |
 | L-6 | Note the album count on the JB7. Restore Music from a drive holding one album the JB7 doesn't have | The count goes up by one; nothing already on the JB7 is gone (restore adds, doesn't replace) |
 | L-7 | With a drive holding albums in `hardfi/music`, choose USB Functions → Play USB, and try the remote's USB and HDD+USB buttons | Record what plays, in what order, and which names show (the `id` file's or the file names) |
-| L-9 | Follow `docs/PREPARE-A-DRIVE.md` step 2 with a fresh FAT32 stick, then again on a JB7 with no music | Check and correct the page: what the display shows during a backup and once it has stopped; whether Stop works on the front panel, the remote, or both, and how long to hold it; that deleting the partial album folder is harmless; and what an empty JB7 does (folders made or not) |
+| L-4 | On Linux, mount a fresh FAT32 stick **with the default options**, create `hardfi/music/Artist   Album/` with a track, and restore it on the JB7. *(travel)* | Does the JB7 accept it? Linux's default `shortname=mixed` writes long-name entries for lowercase names, unlike macOS and Windows. (`brennan add` warns that the folders carry dates: expected here) |
 
 ## The edge downloads
 
@@ -33,6 +47,7 @@ one, and note anything odd.
 | Date | What | Result |
 |---|---|---|
 | 2026-12-22 | Read a JB7-made backup stick (read-only) | Layout `hardfi/music/`, `id` format, CD-format WAVs, raw directory entries. Recorded in `plan.md` §2.0 and §2.0.1 |
+| 2026-12-22 | `brennan add` onto a FAT32 disk image on macOS, then read the raw directory entries | `id` first, then the tracks in play order with no `._` entries between them (each is deleted before the next track, and its slot reused); every track has a long-name entry; `intro` became `03 intro.mp3`; the `id` file has no long-name entry (L-3). Recorded in D31 |
 
 ---
 

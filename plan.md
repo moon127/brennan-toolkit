@@ -291,7 +291,7 @@ gives the menus (main menu → **USB Functions**):
 | SY-2 | **Every** write to a JB7 drive goes through SY-1, including iTunes imports (the old IT tool did a plain copy, see G-1) | new | 1.0 |
 | SY-3 | Smart source: a files-only source → `dest/<source-name>/`; a source with subdirectories → mirror them | VS | 1.0 |
 | SY-4 | Write into `dest/hardfi/` when the target is a JB7 drive | VS | 1.0 |
-| SY-5 | Conflicts: an existing dir → overwrite / skip / cancel; an existing file → skip / overwrite / overwrite all in this album / cancel. CLI: `--on-conflict` | VS | 1.0 |
+| SY-5 | Conflicts: an album dir already on the drive → skip (default) / replace whole / stop. CLI: `--existing`. (The old per-file choices are dropped: albums are only written whole, D31) | VS | 1.0 |
 | SY-6 | Cancel at any time, including during the pause | VS | 1.0 |
 | SY-7 | Clean up `.DS_Store`, `._*`, `.localized`, `Thumbs.db`, `.fseventsd/`, `.Spotlight-V100/` and `.Trashes/`; run `dot_clean` on macOS | VS, JB7 stick | 1.0 |
 | SY-8 | Eject the drive: macOS `diskutil`, Linux `udisksctl` then `eject`, Windows Shell COM | VS | 1.0 |
@@ -499,10 +499,10 @@ cleanup. A beginner never needs to open it.
 
 ```
 brennan                                    # the GUI
-brennan scan   <dir> [--json]
-brennan add    <source> <drive> [--kind itunes|vinylstudio|folder] [--album "Artist/Album" ...]
-               [--to mp3 --bitrate 320k] [--suffix "[DL]"] [--id-files tags|musicbrainz|none]
-               [--pause 0.5] [--on-conflict skip|overwrite|ask] [--eject]
+brennan scan   <dir> [--json] [--albums] [--drm-list FILE] [--kind ...] [--min-tracks N]
+brennan add    <dir>... --to <drive> [--dry-run] [--yes] [--existing skip|replace|stop]
+               [--pause 0.5s] [--numbered] [--kind ...]                     (built, D31)
+               later: [--as mp3|wav --bitrate 320k] [--suffix "[DL]"] [--id-files tags|musicbrainz|none] [--eject]
 brennan shrink <dir> --from lossless|aac|all --to flac|aac|mp3|wav [--bitrate 320k]
                [--out <dir>] [--delete-originals]
 brennan idfile <album-dir>... [--source tags|musicbrainz]
@@ -680,6 +680,7 @@ Open:
 | D28 | Native file and folder pickers with `github.com/ncruces/zenity` (MIT, no cgo, adds no linked libraries): the system's own dialogs on Windows, `osascript` on macOS, `zenity`/`qarma`/`matedialog` on Linux, falling back to Fyne's dialog when none is installed | Fyne's own dialogs are drawn inside the window and are awkward for picking folders, which is the main thing users do (a library, a JB7 drive). Evaluated 2026-12-22: v0.10.15 builds for all three systems with cgo off | Agreed 2026-12-22 (owner; wired up with the GUI, Phase 5) |
 | D29 | `brennan scan FOLDER` (NF-4) reports what's in a library and changes nothing. Plain output: a summary line, a formats table (friendly codec names, bitrate range), a file-types table with whether the JB7 plays each, the albums that need a look (SC-6) and a DRM sentence; `--albums` lists every album with its JB7 folder name(s), from the device profile. `--json` gives the whole result (summary, albums, tracks, skipped folders) with snake_case keys, empty arrays rather than null, and seconds and bits per second as numbers; documented in `docs/CLI.md` and kept stable, adding keys but not renaming them. `--drm-list FILE` writes the SC-9 CSV and refuses a music-file name. `--kind` (shared with `add` later), `--min-tracks`, `--ffmpeg`. Progress is drawn on stderr only when it's a terminal. The CLI prints its own errors as "Error: …"; exit codes: 0 done (flags don't count as failure), 1 error, 130 stopped with Ctrl-C. Ctrl-C is caught only for commands, not the GUI, and only once. `ffprobe -version` runs before the scan. The JSON carries `"schema": 1` | Code review: `--drm-list` could overwrite any non-music file (now a new `.csv` or our own earlier list, written by rename); an ffprobe that starts but can't work made every file "possibly protected"; Ctrl-C stopped quitting the GUI; a Ctrl-C at the very end could report fine tracks as damaged. Left for later: tables measure characters, so wide (CJK) names misalign; the folder column shows names before clashes get " (2)"; JB7 "Album CD1/CD2" folders count as two albums; usage errors exit 1, not 2; no BOM in the CSV for Excel on Windows. Why: one scan behind the GUI's library screen and the command line. A scan reports, so problems in the library aren't errors; scripts get JSON rather than parsing the tables. The JB7 folder column shows what a user will see on the device before anything is written | Proposed 2026-12-22 |
 | D30 | Every download carries our ffmpeg and ffprobe beside `brennan` (in `Contents/MacOS` on macOS, signed before the app), with an `ffmpeg-licenses` folder; `ffmpeg-VERSION-HASH-source.tar` (the three tarballs and `build.sh`; HASH from `build.sh`, so a changed pin gives a new name and an older edge download keeps its sources) is attached to every edge build and release, and nothing is published without it (and it alone never counts as a build). The edge and release workflows get the binaries through a shared composite action that restores them from the Actions cache (keyed on target and `ffmpeg/build.sh`) or builds them, then smoke-tests and linkage-checks them either way; Linux and Windows in their own jobs on Linux, macOS inside its own build job. `package.sh` refuses to package without ffmpeg, runs each bundled program, checks the version and (macOS) both architectures | Realises D4's "nothing else to install". The ffmpeg workflow's artifacts last only 30 days, and a cross-workflow download would tie edge builds to its last run; the cache is refilled by every edge build and is readable from release tags. Building macOS ffmpeg in the macOS job keeps D23's rule that a missing macOS runner holds up nothing else. Code review: the source file alone could move the edge tag; one failed ffmpeg leg blocked every Linux and Windows download (each leg now needs only its own); releases now build ffmpeg fresh, since any job on `main` can write the cache; the macOS edge job gets 60 minutes for a cache miss; the Windows linkage check gets its tools on a cache hit too; the cache key includes the build action; the signature is cached with the source, so an ffmpeg.org outage can't stop a publish | Proposed 2026-12-22 |
+| D31 | Writing to the JB7 (Phase 2): `internal/drive` (device-neutral) checks a drive and writes albums; `internal/transfer` plans which albums go and their names; `brennan add` drives them. A drive must be FAT and already hold the profile's music folder, found from the drive, its `hardfi` or `hardfi/music`; nothing is created above an album folder. Folders that carry a real date get a warning (the JB7 writes none). An album is written into a new folder: the `id` file first (as the JB7 orders its own), then each track, one at a time in play order, fsynced, then the `._` file macOS makes for it deleted before the next file is created. Error or cancel removes the unfinished album. An album on the drive is skipped by default, or replaced whole (SY-16), or stops the run; SY-5's per-file choices are dropped, since albums are only ever written whole. For now only albums whose tracks are all MP3 or CD-format WAV go; the rest are listed with reasons. A source on the drive, or holding its music folder, is refused. Names: the JB7 profile gains `ASCIIOnly` (accents folded: "Björk" → "Bjork") and `LongNamesOnly` (a track name an OS would store as an 8.3 name only, such as `intro.mp3`, gets its play-order number). The `id` file is made from tags (ID-1, ID-3), or a single-disc source's own is kept. The pause stays at 0.5 s until L-2 | Tested on a FAT32 image written by macOS: the kernel tags every new file with `com.apple.provenance`, and the msdos driver then writes `._name` at creation; removing the attribute doesn't remove the file. Deleting each one straight away keeps the tracks contiguous in play order, as each next file reuses the freed slot. The same image showed macOS writing no long name for `intro.mp3`, `ABBA.mp3`, `1979.mp3` or `id` (§2.0), and the JB7 finds names only through long names. 1.5 million lines of the JB7's own CD database hold no non-ASCII byte ("Bjork", "Motorhead", "Sigur Ros"), so plain ASCII is what its firmware is known to display. The JB7's own album folder lists `id` before the tracks. Code review (two agents) changed: albums are written into a `Brennan Toolkit unfinished album` folder, checked to hold exactly the files written (a late `._` file is removed), then renamed into place, so a replaced album's old copy is deleted only once the new one is whole, and a cancel or failure leaves the drive as it was; "already on the drive" means the same album (the `id` files' first lines, or half the track names), not just the same name, so a different album with the name gets " (2)" instead of being skipped or replaced; `--existing stop` refuses before writing; copy-protected and unreadable tracks are left out and the album goes (SY-12; the scan docs already said so); names with no ASCII letters, and files over 4 GB, are refused; a source's own `id` file is kept only when plain ASCII with a line per track; the same album given twice goes once; only `hardfi` is checked for a date (Linux dates `music` when albums are added); a drive named `HARDFI`, a path inside an album, and FUSE/9p mounts get their own handling; Ctrl-C at the question stops; `--pause 0.5` is seconds. Flags: `--to DRIVE`, so converting will be `--as mp3` | Proposed 2026-12-22 |
 
 ## 13. Status
 
@@ -788,9 +789,8 @@ Open:
   at most, system libraries only on macOS); the Intel macOS slice tested under
   Rosetta; a signature check that accepts only the pinned key; a combined
   BUILD-INFO for the universal build; a bad download deleted; a concurrency group
-  that won't clash when another workflow calls this one. Still to do: bundle it
-  into the edge and release downloads, with its licences and the source offer
-  (Phase 7 at the latest); `docs/dev/FFMPEG.md` lists what bundling must handle.
+  that won't clash when another workflow calls this one. Bundling into the
+  downloads followed (D30, below).
 - **Release workflow (D25)**: `release.yml` and `scripts/publish-release.sh`,
   tested against a stand-in `gh` in a throwaway repo; `docs/dev/RELEASING.md`.
   No tag has been pushed: the first real run will be the first release, which is
@@ -814,8 +814,8 @@ Open:
 - **`brennan scan` (D29)**: the command, with `--json`, `--albums`, `--drm-list`,
   `--kind`, `--min-tracks` and `--ffmpeg`; Ctrl-C exits 130. User docs: "Check
   your music library" and the command-line reference `docs/CLI.md`. Edge builds
-  don't include ffmpeg yet, so for now the user needs ffmpeg installed; the error
-  says so. Code-reviewed (findings in D29). Docs reviewed by the two personas;
+  now include ffmpeg (D30); the not-found error says first to keep it beside
+  `brennan`. Code-reviewed (findings in D29). Docs reviewed by the two personas;
   all 23 proposals got the owner's +1 (2026-12-22) and are applied.
 - **Native dialogs (D28)**: agreed by the owner; wired up with the GUI.
 - **ffmpeg in the downloads (D30)**: edge and release builds bundle our ffmpeg
@@ -823,6 +823,22 @@ Open:
   locally on macOS (the app's signature holds with ffmpeg inside, and `brennan
   scan` uses it); the Linux and Windows packaging is checked by CI only. L-8 now
   includes running a scan with the bundled ffprobe on a fresh machine.
+- **Phase 2: writing to the JB7 (D31)**: `internal/drive`, `internal/transfer`,
+  the JB7 profile's ASCII and short-name rules, the `id` file writer, and
+  `brennan add` (`--dry-run`, `--yes`, `--existing`, `--pause`, `--numbered`).
+  Checked end to end on a FAT32 disk image on macOS (raw directory entries read
+  back: order, long names, no `._` entries). User docs: "Add albums to your JB7",
+  the `add` section of `docs/CLI.md`, and updates to the drive, JB7 and glossary
+  pages. LIVE-TESTS now has a running order for the owner's two JB7s (L-2, L-3,
+  L-6, L-7, L-9 to L-13). Not done yet in Phase 2: ejecting the drive (SY-8), the
+  cleanup of `.fseventsd`, `.Spotlight-V100` and `.Trashes` at the drive's top
+  (SY-7; the JB7 is believed to ignore them), a per-drive lock, and converting on
+  the way (Phase 3 onwards). The lock matters more now: two adds to one drive at
+  once would share the unfinished-album folder (no music would be lost, but both
+  would fail). Code-reviewed by two agents (findings in D31). Docs reviewed by the
+  two personas: their proposals (about 30) await the owner's +1; the docs were
+  only changed where the review's code fixes changed the behaviour. Not tested on a Linux or Windows FAT drive (CI covers
+  the code; the FAT check reads `vfat` and `FAT32`).
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.
 - Waiting on the owner: the JB7 menus (above), live tests L-2 to L-5 when

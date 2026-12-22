@@ -118,44 +118,16 @@ func runScan(ctx context.Context, dir string, f scanFlags, stdout, stderr io.Wri
 			return err
 		}
 	}
-	if st, err := os.Stat(dir); err != nil {
-		return fmt.Errorf("can't open %s: %w", dir, errors.Unwrap(err))
-	} else if !st.IsDir() {
-		return fmt.Errorf("%s isn't a folder", dir)
-	}
-	tools, err := env.find(f.ffmpeg)
-	if err != nil {
-		return ffmpegError(err)
-	}
-	if err := env.check(ctx, tools.FFprobe); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("ffprobe (%s) won't run: %w", tools.FFprobe, err)
-	}
-
-	prog := newProgress(stderr, env.isTerminal(stderr), env.now)
-	lib, err := library.Scan(ctx, dir, library.Options{
-		Prober:    env.prober(tools.FFprobe),
-		Kind:      kind,
-		MinTracks: f.minTracks,
-		Progress:  prog.report,
-	})
-	prog.done()
-	if ctx.Err() != nil {
-		// Ctrl-C reaches ffprobe too, and can fail the last files before the scan
-		// hears of it: don't report those as damaged.
-		return ctx.Err()
-	}
-	if err != nil {
-		if errors.Is(err, probe.ErrCantRun) {
-			return fmt.Errorf("ffprobe (%s) won't run: %s", tools.FFprobe,
-				strings.TrimPrefix(err.Error(), probe.ErrCantRun.Error()+": "))
-		}
+	if err := checkFolder(dir); err != nil {
 		return err
 	}
-	for _, s := range lib.Skipped {
-		_, _ = fmt.Fprintf(stderr, "Couldn't open %s: %v\n", s.Path, reason(s.Err))
+	prober, err := startProber(ctx, f.ffmpeg)
+	if err != nil {
+		return err
+	}
+	lib, err := scanFolder(ctx, dir, prober, library.Options{Kind: kind, MinTracks: f.minTracks}, stderr)
+	if err != nil {
+		return err
 	}
 	if f.drmList != "" {
 		if err := writeDRMList(f.drmList, lib.Protected()); err != nil {
@@ -166,6 +138,61 @@ func runScan(ctx context.Context, dir string, f scanFlags, stdout, stderr io.Wri
 		return writeJSON(stdout, lib)
 	}
 	return writeReport(stdout, lib, f)
+}
+
+// checkFolder: dir is a folder that can be opened.
+func checkFolder(dir string) error {
+	if st, err := os.Stat(dir); err != nil {
+		return fmt.Errorf("can't open %s: %w", dir, errors.Unwrap(err))
+	} else if !st.IsDir() {
+		return fmt.Errorf("%s isn't a folder", dir)
+	}
+	return nil
+}
+
+// startProber finds ffprobe (configured is --ffmpeg) and checks it runs.
+func startProber(ctx context.Context, configured string) (library.Prober, error) {
+	tools, err := env.find(configured)
+	if err != nil {
+		return nil, ffmpegError(err)
+	}
+	if err := env.check(ctx, tools.FFprobe); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("ffprobe (%s) won't run: %w", tools.FFprobe, err)
+	}
+	return namedProber{env.prober(tools.FFprobe), tools.FFprobe}, nil
+}
+
+// namedProber remembers where ffprobe is, for messages.
+type namedProber struct {
+	library.Prober
+	path string
+}
+
+// scanFolder scans dir with progress on stderr, and lists folders it couldn't open.
+func scanFolder(ctx context.Context, dir string, prober library.Prober, opt library.Options, stderr io.Writer) (*library.Library, error) {
+	prog := newProgress(stderr, env.isTerminal(stderr), env.now)
+	opt.Prober, opt.Progress = prober, prog.report
+	lib, err := library.Scan(ctx, dir, opt)
+	prog.done()
+	if ctx.Err() != nil {
+		// Ctrl-C reaches ffprobe too, and can fail the last files before the scan
+		// hears of it: don't report those as damaged.
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		if np, ok := prober.(namedProber); ok && errors.Is(err, probe.ErrCantRun) {
+			return nil, fmt.Errorf("ffprobe (%s) won't run: %s", np.path,
+				strings.TrimPrefix(err.Error(), probe.ErrCantRun.Error()+": "))
+		}
+		return nil, err
+	}
+	for _, s := range lib.Skipped {
+		_, _ = fmt.Fprintf(stderr, "Couldn't open %s: %v\n", s.Path, reason(s.Err))
+	}
+	return lib, nil
 }
 
 // reason is an error without the operation and path a *fs.PathError adds,

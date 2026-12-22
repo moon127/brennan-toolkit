@@ -172,7 +172,8 @@ order() { # order <first> <second>: both logged, first before second
 expect 1 "publish: no files is an error" publish all
 echo tar >"$tmp/assets/ffmpeg-9.1-abcd1234-source.tar"
 expect 1 "publish: the ffmpeg source alone isn't a build" publish all
-expect 0 "publish: ...and nothing is published" bash -c '! grep -qs release "$1"' _ "$tmp/gh.log"
+nothing_published() { ! grep -qs release "$tmp/gh.log"; }
+expect 0 "publish: ...and nothing is published" nothing_published
 rm -f "$tmp/assets/ffmpeg-9.1-abcd1234-source.tar"
 echo zip >"$tmp/assets/brennan-linux-x64.tar.gz"
 expect 0 "publish: existing release" publish all FAKE_RELEASE=1
@@ -288,7 +289,8 @@ expect 0 "release: make dist takes BRENNAN_VERSION" mkver
 
 # --- ffmpeg/build.sh (the builds themselves run in the ffmpeg workflow) ---
 ffv() { [[ "$(ffmpeg/build.sh version)" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; }
-expect 0 "ffmpeg build: names its source offer by version and script" bash -c '[[ $(ffmpeg/build.sh source-name) =~ ^ffmpeg-[0-9.]+-[0-9a-f]{8}-source\.tar$ ]]'
+source_name_ok() { [[ $(ffmpeg/build.sh source-name) =~ ^ffmpeg-[0-9.]+-[0-9a-f]{8}-source\.tar$ ]]; }
+expect 0 "ffmpeg build: names its source offer by version and script" source_name_ok
 expect 0 "ffmpeg build: prints its pinned version" ffv
 expect 2 "ffmpeg build: no arguments is a usage error" ffmpeg/build.sh
 # An empty cache: an unknown target must be refused before anything is downloaded.

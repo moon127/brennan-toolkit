@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -152,8 +153,8 @@ func TestScanJSON(t *testing.T) {
 }
 
 func TestScanSkippedFolder(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root can open any folder")
+	if os.Getuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("root, and Windows, can open a folder chmod 0 locks")
 	}
 	root, p := testLibrary(t)
 	locked := filepath.Join(root, "Locked")
@@ -225,7 +226,7 @@ func TestScanFFmpegErrors(t *testing.T) {
 	}
 	// ffprobe that won't start stops the scan with a clear message.
 	fakeEnv(t, fakeProber{errs: map[string]error{"01 Here With Me.mp3": fmt.Errorf("%w: %w", probe.ErrCantRun, exec.ErrNotFound)}})
-	if code, _, errOut := run(t, []string{"scan", root}, nil); code != 1 || errOut != "Error: ffprobe (ffprobe) won't run: executable file not found in $PATH\n" {
+	if code, _, errOut := run(t, []string{"scan", root}, nil); code != 1 || errOut != "Error: ffprobe (ffprobe) won't run: "+exec.ErrNotFound.Error()+"\n" {
 		t.Errorf("can't run: code %d, %q", code, errOut)
 	}
 }

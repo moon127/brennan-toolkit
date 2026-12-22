@@ -14,13 +14,16 @@ New here? Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Using it
 
+**First time?** Follow the first three in order: prepare a drive, check your
+library, then add albums.
+
 | Guide | What's in it |
 |---|---|
 | [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) | Check the drive is FAT32, and let the JB7 create the folders it needs |
 | [Check your music library](CHECK-YOUR-LIBRARY.md) | See what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
 | [Add albums to your JB7](ADD-MUSIC.md) | Copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |
-| [Command-line reference](CLI.md) | Every `brennan` command and option, the exit codes and the JSON output |
 | [How the JB7 stores music](HOW-THE-JB7-WORKS.md) | The folders, names and files the JB7 expects on a USB drive, and why you can't just drag and drop |
+| [Command-line reference](CLI.md) | Every `brennan` command and option, the exit codes and the JSON output |
 | [Glossary](GLOSSARY.md) | JB7, audio and file-system terms, in a line each |
 
 ---

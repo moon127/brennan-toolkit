@@ -161,16 +161,22 @@ writes, a warning says a computer may have made it, and `add` goes on. A drive
 whose format the system doesn't report (shared into a virtual machine, WSL or a
 Chromebook's Linux) is refused, as is a `DRIVE` inside an album folder.
 
-A `FOLDER` on the drive itself, or one that holds the drive's `hardfi/music`, is
-refused.
+A `FOLDER` inside the drive's `hardfi/music`, or one containing it (such as the
+drive's top folder or `hardfi`), is refused. Other folders on the drive are
+allowed.
 
-**What goes.** An album goes if every track is MP3, or WAV at CD quality (16-bit
-PCM, 44.1 kHz, stereo). Copy-protected tracks, and tracks ffprobe couldn't read,
+**What goes.** An album goes if every track is either MP3 or WAV at CD quality
+(`pcm_s16le`, 44.1 kHz, 2 channels, as ffprobe reports it); an album can mix the
+two. Tracks are copied byte for byte: MP3s are recognised by their `.mp3`
+extension and keep their bit rate, sample rate and tags, and WAVs keep their
+headers. Extensions are written in lower case. Copy-protected tracks, and tracks ffprobe couldn't read,
 are left out and the rest of the album goes; the plan notes them. Any other album
 is listed under `Not added` with the reason: tracks that need converting, tracks
 over 4 GB, or an artist, album or track name with no letters left in plain ASCII.
-An album whose play order is a guess (some tracks have no numbers) goes, with a
-note. Each disc of a multi-disc album is its own folder (`… CD1`, `… CD2`). The
+Several reasons are joined by `; `. Tracks are written in play order: by disc,
+then track number, then file name in natural order, with unnumbered tracks after
+the numbered ones (a JB7 backup keeps its folder's own order). An album where some
+tracks have no number goes in that order, noted "track order guessed". Each disc of a multi-disc album is its own folder (`… CD1`, `… CD2`). The
 same album given twice is added once.
 
 **Already on the drive.** An album is on the drive when a folder with its name, or
@@ -193,22 +199,32 @@ the error says where each copy is.
 **Names.** Folders are `Artist   Album` (three spaces), or `Various   Album` for a
 compilation. Tracks are `Title.ext`, or `Track Artist   Title.ext` on a
 compilation, or with `--numbered`, `NN Title.ext`. Names are written in plain
-ASCII (`Björk` → `Bjork`); characters with no ASCII spelling are dropped. A name
-that fits DOS's 8.3 form and is all one case (`intro.mp3`, `ABBA.mp3`) gets its
-play-order number in front (`03 intro.mp3`), because an OS would store it with no
-long name, and the JB7 only reads long names. FAT32-illegal characters are dropped,
-`_` becomes `-`, and a repeated name gets ` (2)`.
+ASCII (`Björk` → `Bjork`); characters with no ASCII spelling are dropped. A track
+with no title tag is named from its file name, less any track number and
+JB7-style `Artist   ` prefix. A missing artist, album or title becomes
+`Unknown Artist`, `Unknown Album` or `Unknown Track`. A name that fits DOS's 8.3
+form and is all one case, or has no letters (`intro.mp3`, `ABBA.mp3`,
+`1979.mp3`), gets its play-order number in front (`03 intro.mp3`), because an OS
+would store it with no long name, and the JB7 only reads long names.
+FAT32-illegal characters are dropped, `_` becomes `-`, Windows device names
+(`CON`, `NUL`, …) get a `-`, and a repeated track or folder name (ignoring case)
+gets ` (2)`. Names over 255 UTF-16 units are shortened, the title first, never the
+` CDn` or suffix.
 
 **The `id` file.** Made from the tags: `Artist / Album` (or `Various / Album`),
 year, genre, then one line per track (`Track Artist / Title` on a compilation), in
-plain ASCII, every line ending `CR CR LF`. A single-disc album whose folder already
-holds an `id` file (a JB7 backup) keeps that file as it is.
+plain ASCII (with `?` for characters it can't spell), every line ending
+`CR CR LF`. The year and genre come from the first track that has each, and the
+track lines list only the tracks being written. Each disc's album line ends
+` CDn`. A single-disc album whose folder already holds an `id` file (a JB7 backup)
+keeps it as it is, if it's plain ASCII, under 1 MB, and has three header lines and
+one line per track being written; otherwise a new one is made.
 
 | Option | Default | What it does |
 |---|---|---|
 | `--to DRIVE` | required | The JB7 drive |
 | `--dry-run` | off | Shows what would be added, and writes nothing |
-| `--yes`, `-y` | off | Doesn't ask before writing. Without it, `add` asks on the terminal, and fails with exit code 1 when there's no terminal to ask on |
+| `--yes`, `-y` | off | Doesn't ask before writing. Without it, `add` asks on the terminal, and fails with exit code 1 when standard input isn't a terminal (piping `y` in doesn't work: use `--yes`) |
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
 | `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
 | `--numbered` | off | Starts each track name with its number |
@@ -225,7 +241,7 @@ up to, so leave some room spare.
 | Code | Meaning |
 |---|---|
 | `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` with albums left out, or with nothing to add, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, or an album that couldn't be written. The reason is printed on standard error, after `Error:` |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, or an album that couldn't be written. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

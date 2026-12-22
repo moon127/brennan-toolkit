@@ -102,7 +102,7 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.to, "to", "", "the JB7 `DRIVE` (its top folder, or its hardfi or hardfi/music folder)")
 	fl.BoolVar(&f.dryRun, "dry-run", false, "show what would be added, and change nothing")
 	fl.BoolVarP(&f.yes, "yes", "y", false, "don't ask before writing")
-	fl.StringVar(&f.existing, "existing", "skip", "for an album already on the drive: `WHAT` = skip, replace (delete and write it again) or stop")
+	fl.StringVar(&f.existing, "existing", "skip", "for an album already on the drive: `WHAT` = skip, replace (write it again, then put it in the old copy's place) or stop (write nothing)")
 	f.pause = 500 * time.Millisecond
 	fl.Var((*pause)(&f.pause), "pause", "wait this long between tracks (0.5s, 500ms, or 0.5 for seconds)")
 	fl.BoolVar(&f.numbered, "numbered", false, "start track names with their number (\"01 Title.mp3\")")

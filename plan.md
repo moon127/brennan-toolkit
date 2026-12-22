@@ -836,8 +836,8 @@ Open:
   the way (Phase 3 onwards). The lock matters more now: two adds to one drive at
   once would share the unfinished-album folder (no music would be lost, but both
   would fail). Code-reviewed by two agents (findings in D31). Docs reviewed by the
-  two personas: their proposals (about 30) await the owner's +1; the docs were
-  only changed where the review's code fixes changed the behaviour. Not tested on a Linux or Windows FAT drive (CI covers
+  two personas: their proposals (grouped A–I) got the owner's +1 (2026-12-22) and
+  are applied. Not tested on a Linux or Windows FAT drive (CI covers
   the code; the FAT check reads `vfat` and `FAT32`).
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.

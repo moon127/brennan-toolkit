@@ -109,9 +109,9 @@ exact CD-quality copy.
 | Format | Plays on the JB7? | Notes |
 |---|---|---|
 | MP3 | Yes | About 2.4 MB a minute at 320k. |
-| WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. About 10 MB a minute. Higher-resolution sources (such as 24-bit, 96 kHz) are converted to CD quality. |
-| FLAC | No | Keep FLAC as your master copies on your computer. Brennan Toolkit converts it to MP3 or WAV when it copies to the drive. |
-| AAC / ALAC (`.m4a`) | No | Converted to MP3 or WAV when copied to the drive. |
+| WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. About 10 MB a minute. Brennan Toolkit will convert higher-resolution WAVs (such as 24-bit, 96 kHz) to CD quality; for now, albums with them are left out. |
+| FLAC | No | Keep FLAC as your master copies on your computer. Brennan Toolkit will convert it to MP3 or WAV when it copies to the drive; for now, FLAC albums are left out. |
+| AAC / ALAC (`.m4a`) | No | Brennan Toolkit will convert them to MP3 or WAV when it copies to the drive; for now, albums with them are left out. |
 | Protected iTunes files (`.m4p`) | No | Can't be converted. If you bought them from Apple, you may be able to download them again without protection from your purchase history in the Music app or iTunes. |
 
 ## The `id` file
@@ -152,9 +152,11 @@ none, so the JB7 can't find it.
 
 Album folder and track names contain spaces, capitals or more than 8 characters,
 so every operating system writes a long-name entry for them. That's why they work
-wherever they were made. A short all-lowercase name such as `id` or `intro.wav`
-doesn't get one. Whether the JB7 reads an `id` file made on a computer hasn't been
-tested yet.
+wherever they were made. A short name that fits the 8.3 form and is all one case,
+such as `id`, `intro.mp3`, `ABBA.mp3` or `1979.mp3`, doesn't get one, so the JB7
+can't see a track named like that. Brennan Toolkit puts the track number in front
+(`03 intro.mp3`), which makes the name long. Whether the JB7 reads an `id` file made
+on a computer hasn't been tested yet.
 
 Linux is different: by default it writes a long-name entry for any name that isn't
 all capitals, so a `hardfi` made on Linux may be accepted. This hasn't been tested
@@ -174,8 +176,9 @@ same.
 
 ### WAV header
 
-WAV files written for the JB7 use a plain 44-byte header (`RIFF`, `fmt `, `data`):
-PCM, 16-bit, 44,100 Hz, 2 channels, with no extra chunks.
+The JB7's own WAV files use a plain 44-byte header (`RIFF`, `fmt `, `data`): PCM,
+16-bit, 44,100 Hz, 2 channels, with no extra chunks. Brennan Toolkit copies
+CD-quality WAVs you already have as they are, headers included.
 
 ---
 

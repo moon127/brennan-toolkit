@@ -4,6 +4,7 @@ Terms used in these docs, in a line each.
 
 | Term | Meaning |
 |---|---|
+| **`~`** | Short for your home folder on a Mac or Linux: `~/Music` is `/Users/sam/Music` on a Mac. |
 | **8.3 name** | The old DOS-style short name FAT32 keeps for every file and folder: up to 8 characters plus a 3-character extension, stored in capitals, alongside any long name. |
 | **AAC** | A lossy audio format used by Apple Music and iTunes, usually in `.m4a` files. The JB7 can't play it. |
 | **ALAC** | Apple Lossless: a lossless format, also in `.m4a` files. The JB7 can't play it. |
@@ -13,6 +14,7 @@ Terms used in these docs, in a line each.
 | **Bitrate** | How much data per second a lossy file uses, e.g. 320k. Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
 | **Brennan's CD database (`MYDB`)** | Brennan's file of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. (Not the same as the online CDDB service.) |
+| **CD quality** | 16-bit, 44.1 kHz stereo: the sound of an audio CD. The JB7 plays WAV only at CD quality; other WAVs (for example 24-bit or 96 kHz vinyl recordings) need converting. |
 | **Codec** | The method a file's sound is stored with, such as MP3, AAC or FLAC. A file's extension doesn't always say: an `.m4a` file can hold AAC or ALAC. |
 | **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
 | **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
@@ -38,15 +40,16 @@ Terms used in these docs, in a line each.
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
+| **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |
 | **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
-| **Play order** | The order an album's tracks play in. On the JB7 it comes from the order the files were copied into the album folder. |
+| **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Tags** | The details stored inside a music file: title, artist, album, track number and so on. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
 | **VinylStudio** | A program for recording vinyl and tapes into music files, one folder per album. |
-| **WAV** | Uncompressed CD-quality audio. The JB7 plays it, but it takes about four times the space of 320k MP3 (about 10 MB a minute). |
+| **WAV** | Uncompressed audio. The JB7 plays WAV at CD quality, which takes about four times the space of 320k MP3 (about 10 MB a minute). |
 
 ---
 

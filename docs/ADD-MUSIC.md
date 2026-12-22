@@ -5,9 +5,17 @@ for your JB7 to load. Brennan Toolkit copies each album into the drive's `hardfi
 folder in the layout the JB7 expects, one track at a time, so the tracks play in
 the right order. Then the JB7's **Restore Music** copies them onto its own disk.
 
-For now, Brennan Toolkit adds albums that are already **MP3**, or **WAV at CD
-quality**. Albums in other formats (FLAC, Apple Lossless, AAC) are listed and left
-out: converting them on the way is coming in a later version.
+Adding only reads the music on your computer: it never changes, moves or deletes
+it. Everything it writes goes onto the USB drive.
+
+For now, Brennan Toolkit adds only albums whose tracks are all **MP3**, or **WAV
+at CD quality** (16-bit, 44.1 kHz, stereo); an album can mix the two. They're
+copied exactly as they are. **Most music from the Music app or iTunes is
+neither:** songs bought or ripped there are usually AAC or Apple Lossless (`.m4a`
+files), so for now they're listed under "Not added". So are FLAC albums.
+Converting them on the way is coming in a later version. Not sure what you have?
+[Check your library](CHECK-YOUR-LIBRARY.md) first: its **File types** table shows
+which files the JB7 plays as they are.
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
@@ -36,25 +44,33 @@ Note where it appears:
   the name Finder shows, for example `/Volumes/JB7STICK`.
 - **Windows**: in File Explorer, under This PC, as a drive letter, for example
   `E:\`.
-- **Linux**: usually `/media/` followed by your user name and the drive's name.
+- **Linux**: usually `/media/` (on some systems `/run/media/`), followed by your
+  user name and the drive's name.
 
 ## 2. See what would be added
 
-Type `brennan add`, the folder of albums, then `--to`, the drive and `--dry-run`.
-For example:
+1. In the terminal, type `brennan add` and a space. Don't press Return yet.
+2. Drag the folder of albums from Finder or File Explorer into the terminal
+   window. It can be one album, an artist, or your whole music folder
+   ([where to find it](CHECK-YOUR-LIBRARY.md#before-you-start)).
+3. Type a space, `--to` and another space, then type the drive's location from
+   step 1.
+4. Type a space and `--dry-run`, then press **Return** (**Enter** on Windows).
+
+What you typed looks something like this on a Mac:
 
 ```
-brennan add ~/Music/VinylStudio --to /Volumes/JB7STICK --dry-run
+brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK --dry-run
 ```
 
-On Windows:
+and like this on Windows:
 
 ```
-brennan add "C:\Users\sam\Music\VinylStudio" --to E:\ --dry-run
+brennan add "C:\Users\sam\Music\iTunes\iTunes Media\Music" --to E:\ --dry-run
 ```
 
-Put a name in quotes if it has spaces in it. Instead of typing a folder's path, you
-can drag the folder from Finder or File Explorer into the terminal window.
+A path with spaces in it needs quotes; dragging adds them for you. If your Mac asks
+whether Terminal may access files on a removable volume, click **Allow**.
 
 Brennan Toolkit reads the albums (this takes a moment for a big library) and shows
 what it would do, without writing anything:
@@ -70,21 +86,27 @@ Already on the drive (left as they are; see --existing):
   Garbage   Version 2.0
 
 Not added:
-  Bjork - Homogenic: has 10 FLAC tracks, which need converting
+  Björk - Homogenic: has 10 FLAC tracks, which need converting
+
+Dry run: nothing was written. Run again without --dry-run to add them.
 ```
 
 - **To add** lists each album folder as it will appear on the drive.
 - **Already on the drive** lists albums the drive already holds. They're left as
   they are, unless you ask for them to be replaced
   ([Advanced](#replace-albums-already-on-the-drive)).
-- **Not added** lists albums that can't go as they are, and why.
+- **Not added** lists albums that can't go as they are, and why, by their names in
+  your library.
+
+If every album is already on the drive or can't go, you see **Nothing to add.**
 
 ## 3. Add them
 
-Run the same command without `--dry-run`:
+Run the same command without `--dry-run` (press the up arrow key to get it back,
+then delete `--dry-run`):
 
 ```
-brennan add ~/Music/VinylStudio --to /Volumes/JB7STICK
+brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK
 ```
 
 It shows the same list, then asks:
@@ -93,7 +115,8 @@ It shows the same list, then asks:
 Write 2 album folders to /Volumes/JB7STICK? [y/N]
 ```
 
-Type `y` and press Return. Each track is listed as it's copied:
+Type `y` and press **Return** (**Enter** on Windows). Anything else, or just
+Return, writes nothing. Each track is listed as it's copied:
 
 ```
 [1/2] Dido   No Angel
@@ -101,13 +124,16 @@ Type `y` and press Return. Each track is listed as it's copied:
   2/13  Hunter.mp3
   …
 Done: 2 album folders added (23 tracks, 612.4 MB) in 4 min.
+Eject the drive before unplugging it. Then, on the Brennan JB7: USB Functions > Restore Music.
 ```
 
 There's a short pause between tracks, so an album of a dozen tracks takes a few
 seconds longer than a plain copy.
 
-To stop, press **Ctrl-C**. The album being copied when you stop is removed from
-the drive, because a half-copied album could play out of order. Albums finished
+To stop, hold **Control** and press **C** (on a Mac too: Control, not Command).
+The album being copied when you stop is removed from the USB drive (your
+computer's copy is untouched), because a half-copied album could play out of
+order. Albums finished
 before it stay, and if you were replacing an album, the old copy stays as it was.
 
 ## 4. Load them onto your JB7
@@ -115,14 +141,17 @@ before it stay, and if you were replacing an album, the old copy stays as it was
 1. Eject the drive (on a Mac, click ⏏ next to it in Finder; on Windows,
    right-click it in File Explorer and choose **Eject**).
 2. Plug it into your JB7.
-3. Open the main menu, choose **USB Functions**, then **Restore Music**.
+3. Push the large round knob on the front of the JB7 (or press **Menu** on the
+   remote) to open the main menu. Turn the knob to **USB Functions** and push it,
+   then turn to **Restore Music** and push it.
 
 The JB7's USB connection is slow, so restoring takes a while, especially for WAV
-albums, which are about four times the size of MP3s.
+albums, which are about four times the size of MP3s at 320k.
 
 ## What success looks like
 
-The new albums appear on your JB7 with their tracks in the right order. On the
+The new albums appear on your JB7 with their tracks in the right order. To check,
+find the artist on your JB7 and play the album's first couple of tracks. On the
 drive, each album is a folder in `hardfi/music` named `Artist   Album`, holding the
 tracks and a small file called `id` that describes the album.
 
@@ -140,7 +169,8 @@ tracks and a small file called `id` that describes the album.
   folder, and [let the JB7 make it again](PREPARE-A-DRIVE.md#2-let-the-jb7-make-its-folders).
 - **"not enough space on the drive"**: add fewer albums at a time, or use a bigger
   drive. Albums the JB7 has already restored can be deleted from the drive
-  (delete the album's folder, never `hardfi` or `music`).
+  (delete the album's folder, never `hardfi` or `music`). If you're not sure an
+  album has been restored, check it's on your JB7 first.
 - **An album is under "Not added"**: the reason says why. Albums that need
   converting can be added once conversion arrives. An album whose names have no
   plain letters (such as Japanese or Russian) needs a romanised artist, album and
@@ -152,10 +182,16 @@ tracks and a small file called `id` that describes the album.
 - **A folder called `Brennan Toolkit unfinished album`** in `hardfi/music`: an add
   was cut off, for example by unplugging the drive. Delete it before Restore
   Music, or the JB7 will load it as an album. The next add removes it too.
+- **"Error: … operation not permitted"** or **"permission denied"** (Mac):
+  Terminal isn't allowed to use the drive or folder. Open **System Settings →
+  Privacy & Security → Full Disk Access**, turn on **Terminal** (if it isn't
+  listed, click **+** and choose Applications → Utilities → Terminal), then quit
+  Terminal, open it again and try again.
 - **"add --yes to write without being asked"**: Brennan Toolkit couldn't ask you,
   for example because it was run from a script. Add `--yes` if you're sure.
-- **"is on the drive you're adding to"**: the folder you gave is on the JB7 drive
-  itself. Add from the copy on your computer instead.
+- **"is on the drive you're adding to"**: the folder you gave is the JB7 drive
+  itself, or inside its `hardfi` folder. Add from the copy on your computer
+  instead.
 - **The JB7 doesn't find the albums after Restore Music**: check they're inside
   `hardfi/music`, and see the warning above.
 
@@ -164,7 +200,7 @@ tracks and a small file called `id` that describes the album.
 ### Replace albums already on the drive
 
 By default an album that's already on the drive is left alone. `--existing`
-chooses otherwise:
+chooses otherwise. Not sure? Leave it at `skip`.
 
 | `--existing` | What happens |
 |---|---|
@@ -188,27 +224,45 @@ the wrong place in the play order.
   compilations. A disc of a multi-disc set gets ` CD1`, ` CD2` and so on.
 - Tracks are named as the JB7 names its own: `Title.mp3`, or
   `Track Artist   Title.mp3` on a compilation. Play order comes from the order
-  they're copied, so they don't need numbers. `--numbered` gives `01 Title.mp3`
+  they're copied (as far as we know), so they don't need numbers. `--numbered` gives `01 Title.mp3`
   instead, as older tools did.
-- A short title that's all capitals or all small letters, such as `intro` or
-  `ABBA`, gets its track number in front (`03 intro.mp3`). Your computer would
+- A track with no title tag is named from its file name, without any track
+  number in front.
+- A short title that's all capitals, all small letters or has no letters at all,
+  such as `intro`, `ABBA` or `1979`, gets its track number in front
+  (`03 intro.mp3`). Your computer would
   otherwise store it in a form the JB7 can't see
   ([why](HOW-THE-JB7-WORKS.md#names)).
 - Letters with accents are written without them, and other special letters are
   spelled out: `Björk` becomes `Bjork`, `Straße` becomes `Strasse`. That's how the
   JB7's own CD database spells names. Characters with no plain equivalent, such as
-  Japanese, are left out; an album or track whose name would be left with nothing
-  isn't added.
+  Japanese, are left out of names (and shown as `?` in the `id` file); an album or
+  track whose name would be left with nothing isn't added. A name that's simply
+  missing from the tags becomes `Unknown Artist`, `Unknown Album` or
+  `Unknown Track`.
 - Characters a FAT32 drive can't store (`" * / : < > ? \ |`) are left out of file
   names, and `_` becomes `-`.
-- If two tracks would get the same name, the second gets ` (2)`.
+- If two tracks, or two album folders, would get the same name (ignoring
+  capitals), the second gets ` (2)`.
+- Very long names are shortened to fit FAT32's limit of 255 characters, the title
+  first.
+
+### Play order
+
+Tracks are copied in this order: by disc, then by track number, then by file name.
+Tracks with no number go after the numbered ones. An album where some tracks have
+no number is marked **track order guessed** in the list: it's still added in this
+order, so fix its track numbers first if the order matters.
 
 ### The `id` file
 
 Each album gets an `id` file made from the tags in its tracks: artist and album,
-year, genre and the track titles, in the JB7's own format
-([details](HOW-THE-JB7-WORKS.md#the-id-file)). An album that already has an `id`
-file, such as one from a JB7 backup, keeps its own.
+year and genre (from the first track that has them) and the titles of the tracks
+being copied, in the JB7's own format
+([details](HOW-THE-JB7-WORKS.md#the-id-file)). Each disc of a multi-disc set gets
+its own, with ` CD1`, ` CD2` after the album name. A single-disc album that already
+has an `id` file, such as one from a JB7 backup, keeps it exactly as it is, if it's
+in plain letters and lists each track being copied; otherwise a new one is made.
 
 ### Other options
 

@@ -1,0 +1,36 @@
+# Brennan Toolkit documentation
+
+Brennan Toolkit gets your music onto a Brennan JB7 in the format, folder layout and
+play order the JB7 needs. It works from Apple Music/iTunes, VinylStudio or any
+folder of albums. Support for Brennan's later B2, B3 and BB1 players is planned.
+
+Brennan Toolkit is a community project. It isn't made by, endorsed by or
+affiliated with Brennan.
+
+> **Brennan Toolkit is in early development.** There's nothing to download yet. These
+> pages grow as each part is built.
+
+New here? Words you don't know are in the [glossary](GLOSSARY.md).
+
+## Using it
+
+| Guide | What's in it |
+|---|---|
+| [How the JB7 stores music](HOW-THE-JB7-WORKS.md) | The folders, names and files the JB7 expects on a USB drive, and why you can't just drag and drop |
+| [Glossary](GLOSSARY.md) | JB7, audio and file-system terms, in a line each |
+
+---
+
+## For contributors
+
+For people working on Brennan Toolkit itself, not for using it.
+
+| Doc | What's in it |
+|---|---|
+| [Development](dev/DEVELOPMENT.md) | Setting up, building, running the tests and the coverage gate |
+| [Code and docs review](dev/REVIEW.md) | The two-agent review every change gets |
+| [Live tests](dev/LIVE-TESTS.md) | Checks that need a real JB7 or real drives, run by hand |
+| [Releasing](dev/RELEASING.md) | Versions, releases and edge builds |
+
+The requirements, design decisions and project status are in [`plan.md`](../plan.md).
+The working rules for contributors are in [`CLAUDE.md`](../CLAUDE.md).

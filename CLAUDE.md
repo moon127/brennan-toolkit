@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-**JB7 Toolkit** (working name, see plan Q4) is one cross-platform app (GUI + CLI)
-that prepares music for a **Brennan JB7** player. It replaces the owner's
+**Brennan Toolkit** (D21; command `brennan`) is one cross-platform app (GUI + CLI)
+that prepares music for **Brennan** players (the JB7 now; B2, B3 and BB1 in Phase 8). It replaces the owner's
 `jb7-hardfi-encode`, `vinylstudio-to-jb7` and `itunes-to-jb7`. The stack is **Go + Fyne**
 (D2), with our own bundled audio-only LGPL ffmpeg/ffprobe (D4).
 
@@ -57,11 +57,15 @@ that prepares music for a **Brennan JB7** player. It replaces the owner's
   repo settings, pushing, tagging, releasing, publishing docs.
 - **Stable releases are the owner's call.** Edge builds from `main` are fine once
   agreed.
-- **JB7 domain rules must not regress** (see plan §2): the `Artist   Album` naming
-  with three spaces, and **every write to a JB7 drive paced one file at a time in
-  filename order** (the JB7 orders by creation time). Never bulk-copy to the device.
-  **Never create the `hardfi` dir**: only the JB7 may make it (an OS-made one is
-  refused, D15). Write only into an existing, JB7-made `hardfi`.
+- **JB7 domain rules must not regress** (see plan §2.0.1, the real stick): albums go
+  in `hardfi/music/Artist   Album/`, with three spaces. **Every write to a JB7 drive
+  is one file at a time, in track order, into a fresh album dir** (the JB7 plays in
+  directory-entry order). Never bulk-copy to the device. An album that changes is
+  rewritten whole. `id` files end every line with `CR CR LF`, matching the JB7.
+  **Never create the `hardfi` or `music` dirs**: only the JB7 may make them (D15).
+  The JB7 finds names only through FAT long-filename (LFN) entries, and an OS writes
+  no LFN for short lowercase names (plan §2.0). Write only into an existing,
+  JB7-made `hardfi/music`. No `._*` files inside album dirs (SY-17).
   **Only WAV and MP3 go onto a JB7**; convert everything else on the way (SY-12).
   No `_` in names written to the device (LY-2). Keep device rules in the device
   profile (D16). Engine code stays device-neutral, so the B2/B3/BB1 profiles
@@ -76,7 +80,7 @@ that prepares music for a **Brennan JB7** player. It replaces the owner's
 - The owner develops on **macOS and Linux**, and doesn't test on Windows. Windows
   confidence comes from CI and a beta tester.
 - Go 1.27 and golangci-lint 2.x come from Homebrew. The local folder is
-  `~/code/brennan-tools`, and its remote is `github.com/moon127/jb7-toolkit` (public).
+  `~/code/brennan-tools`, and its remote is `github.com/moon127/brennan-toolkit` (public; renamed from `jb7-toolkit`).
 - `gh` is installed and logged in as `moon127`, with the `repo` and `workflow` scopes.
   Use it for Actions runs and logs.
 - The shell is zsh: an unquoted `$VAR` holding several words is **not** split.

@@ -7,7 +7,7 @@
 fyne-cross/
 
 # coverage and test output
-coverage.out
+coverage*.out
 coverage.html
 *.test
 
@@ -26,3 +26,5 @@ coverage.html
 *.mp3
 *.m4a
 *.env
+# ...except tiny, purpose-made test fixtures
+!**/testdata/**

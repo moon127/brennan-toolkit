@@ -1,0 +1,68 @@
+// Package ui is Brennan Toolkit's Fyne GUI. It talks to the engine only through
+// the pipeline and library packages, never to the filesystem or ffmpeg directly.
+package ui
+
+import (
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/moon127/brennan-toolkit/internal/version"
+)
+
+// AppID identifies the app to the OS (preferences location, notifications).
+const AppID = "io.github.moon127.brennantoolkit"
+
+// Descriptions shown under the home screen's buttons, in plain words for beginners.
+const (
+	AddDescription    = "Copy albums from your computer to a USB drive for the JB7, converted and in the right order."
+	ShrinkDescription = "Make music take less space: as MP3 on a JB7 drive, or as FLAC on your computer."
+)
+
+// Home is the first screen: the two things a user comes to do.
+type Home struct {
+	Window       fyne.Window
+	AddButton    *widget.Button
+	ShrinkButton *widget.Button
+}
+
+// NewHome builds the main window on a.
+func NewHome(a fyne.App) *Home {
+	w := a.NewWindow("Brennan Toolkit")
+	h := &Home{Window: w}
+
+	intro := widget.NewLabelWithStyle("What would you like to do?", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
+
+	h.AddButton = widget.NewButtonWithIcon("Add music to my JB7", theme.ContentAddIcon(), func() {
+		comingSoon(w)
+	})
+	h.AddButton.Importance = widget.HighImportance
+	h.ShrinkButton = widget.NewButtonWithIcon("Shrink music", theme.DownloadIcon(), func() {
+		comingSoon(w)
+	})
+
+	footer := widget.NewLabelWithStyle("Version "+version.String()+"\n"+version.Disclaimer, fyne.TextAlignCenter, fyne.TextStyle{Italic: true})
+
+	w.SetContent(container.NewPadded(container.NewVBox(
+		intro,
+		h.AddButton, description(AddDescription),
+		h.ShrinkButton, description(ShrinkDescription),
+		footer,
+	)))
+	w.Resize(fyne.NewSize(460, 320))
+	w.CenterOnScreen()
+	return h
+}
+
+func description(text string) *widget.Label {
+	l := widget.NewLabel(text)
+	l.Wrapping = fyne.TextWrapWord
+	l.Alignment = fyne.TextAlignCenter
+	return l
+}
+
+func comingSoon(w fyne.Window) {
+	dialog.ShowInformation("Coming soon", "This part of Brennan Toolkit isn't built yet.", w)
+}

@@ -1,0 +1,30 @@
+# Live tests
+
+These checks need a real JB7, a real USB drive, or an operating system CI can't
+cover. They're run by hand, by the owner. Record the date and result next to each
+one, and note anything odd.
+
+## On the JB7
+
+| # | Steps | Expect |
+|---|---|---|
+| L-1 | Back up a few albums from the JB7 to an empty FAT32 stick, including a single-artist album | `hardfi/music/Artist   Album/` folders. Note the track file names on the single-artist album |
+| L-2 | On a computer, copy an album **one file at a time, in track order, with no pause** into the JB7-made `hardfi/music/` on that stick. Restore or import it on the JB7 and play it | Tracks play in copy order. If they don't, repeat with a 0.5 s pause between files |
+| L-3 | Put an `id` file written by a computer (no long-name entry) in an album folder, restore it, and check the album details on the JB7 | The JB7 shows the album name, year and genre from the `id` file |
+| L-4 | On Linux, mount a fresh FAT32 stick **with the default options**, create `hardfi/music/Artist   Album/` with a track, and restore it on the JB7 | Does the JB7 accept it? Linux's default `shortname=mixed` writes long-name entries for lowercase names, unlike macOS and Windows |
+
+## On Windows
+
+| # | Steps | Expect |
+|---|---|---|
+| L-5 | Double-click `brennan.exe` on Windows, then run `brennan version` from a Command Prompt | The app's window opens with no console window; the command prints the version |
+
+## Already verified
+
+| Date | What | Result |
+|---|---|---|
+| 2026-12-22 | Read a JB7-made backup stick (read-only) | Layout `hardfi/music/`, `id` format, CD-format WAVs, raw directory entries. Recorded in `plan.md` §2.0 and §2.0.1 |
+
+---
+
+[Back to the docs index](../README.md)

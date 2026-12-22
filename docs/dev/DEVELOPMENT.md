@@ -1,0 +1,92 @@
+# Development
+
+How to build Brennan Toolkit from source and run its checks.
+
+## Before you start
+
+- **Go**: the version in `go.mod` (1.27.5 or later).
+- **A C compiler**: Fyne, the GUI toolkit, uses cgo.
+  - macOS: `xcode-select --install`
+  - Debian/Ubuntu: `sudo apt-get install gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev`
+  - Fedora: `sudo dnf install gcc libXcursor-devel libXrandr-devel mesa-libGL-devel libXi-devel libXinerama-devel libXxf86vm-devel libxkbcommon-devel`
+  - Windows: a MinGW-w64 GCC on `PATH`, plus `make` and bash (MSYS2 or Git Bash provide them).
+- **golangci-lint** v2.16.0, the version CI pins: `brew install golangci-lint`, or see
+  <https://golangci-lint.run/welcome/install/>. An older v2 may disagree with CI.
+
+## Build and run
+
+```bash
+make build      # writes bin/brennan (bin/brennan.exe on Windows)
+make run        # builds and opens the app
+./bin/brennan version
+./bin/brennan --help
+```
+
+With no arguments `brennan` opens the app; with a command it runs on the command line.
+
+## Checks
+
+```bash
+make lint       # gofmt, go vet, golangci-lint
+make test       # tests (race detector), the 90% coverage gate, the script tests
+make check      # both: exactly what CI runs
+make cover      # opens an HTML coverage report
+make fmt        # formats the code
+```
+
+Install the git hooks once per clone:
+
+```bash
+make hooks
+```
+
+- **pre-commit** runs `make lint test`. It checks your working tree, not only what's
+  staged, so CI is the authority. Skip it once with `git commit --no-verify`.
+- **commit-msg** rejects messages containing a `Claude-Session:` trailer or a
+  claude.ai session link.
+
+### The coverage gate
+
+`make test` measures statement coverage across all packages (`-coverpkg=./...`)
+and fails below 90%. Only `cmd/brennan/main.go` is excluded: it holds nothing but
+wiring. The exclusion lives in `scripts/coverage-gate.sh`. Adding another needs a
+decision in `plan.md`.
+
+`scripts/test-scripts.sh` tests the gate, the commit-msg hook and the `.gitignore`
+rules. `make test` runs it.
+
+The version comes from the latest `vX.Y.Z` git tag. Untagged builds report the
+default in `internal/version` with the commit. Override it with
+`make build BRENNAN_VERSION=1.2.3`.
+
+## Layout
+
+```
+cmd/brennan/          entry point (wiring only)
+internal/cli/     the command line (cobra)
+internal/ui/      the Fyne GUI
+internal/version/ version string, set at link time
+scripts/          coverage gate, git hooks
+docs/             user docs; docs/dev/ contributor docs
+```
+
+Engine packages (`layout`, `library`, `sync`, `encode`, …) arrive in later phases.
+`plan.md` §4 describes them.
+
+## Testing conventions
+
+- Table-driven tests where possible.
+- External effects (running ffmpeg, the clock, HTTP) sit behind interfaces and are
+  faked in tests. Filesystem tests use real temporary folders (`t.TempDir()`).
+- GUI tests use Fyne's headless driver (`fyne.io/fyne/v2/test`): no display needed.
+- Never commit real music. Generate test audio with ffmpeg (`-f lavfi -i sine`)
+  or use tiny files made for the purpose.
+
+## Gotchas
+
+- On macOS, builds print `ld: warning: ignoring duplicate libraries: '-lobjc'`.
+  It's harmless (cgo and Apple's linker) and can be ignored.
+
+---
+
+[Back to the docs index](../README.md)

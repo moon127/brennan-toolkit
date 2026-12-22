@@ -1,4 +1,4 @@
-# Brennan JB7 Tools: plan, requirements and design log
+# Brennan Toolkit: plan, requirements and design log
 
 One app (GUI + CLI) that prepares music for a **Brennan JB7** player. It replaces
 three older Python/Tk tools.
@@ -31,6 +31,30 @@ double-clicks it, and can:
 
 No Python, venv, Tk or separately installed ffmpeg is needed. Technical users get
 a full CLI and a reference manual.
+
+### 1.1 Background: why the three tools exist (owner, 2026-12-22)
+
+- **jb7-hardfi-encode** came first and was the main tool. It lets the computer do
+  the conversion work, because the JB7 and B2 are slow at jobs like MP3 encoding.
+  (The JB7 also has only **USB 1.1**, about 1 MB/s at best, so anything copied
+  through the JB7 itself is slow too.)
+- **vinylstudio-to-jb7** handles the owner's LP collection, recorded with a USB ADC
+  in VinylStudio. The records are too precious to play everywhere, so the
+  recordings go onto the JB7 instead.
+- **itunes-to-jb7** extracts a large, old iTunes library. Tracks bought before
+  Apple went DRM-free, and never re-downloaded, are still FairPlay-protected and
+  can't be converted.
+
+The unified app serves the same three uses: converting on the computer, getting
+vinyl recordings onto the device, and getting an iTunes library onto the device.
+
+**DRM (D18).** The app will **not** remove or work around DRM. Circumventing copy
+protection is unlawful in the UK and US whatever the purpose, so this doesn't
+depend on whether the app is signed. Instead it helps the user the lawful way:
+protected tracks are detected (SC-5), listed per album, and skipped. The docs
+explain how to get DRM-free copies, chiefly by re-downloading purchases from
+Apple's purchase history, since Apple's catalogue has been DRM-free since 2009
+(SC-9).
 
 ## 2. Requirements
 
@@ -70,29 +94,129 @@ Sources: [Brennan: music transfer and backup](https://brennan.co.uk/pages/music-
 [forum: tracks uploaded from USB with no names](https://www.thebrennanforum.com/post/finding-tracks-uploaded-from-a-usb-with-no-names-13622167?pid=1342461798).
 The forum pages rate-limited automated reads and need a second look.
 
-**Why an OS-made `hardfi` fails (hypothesis, to verify, R1).** FAT32 stores each
-name twice: an 8.3 "short name", which is uppercase by the standard, and, when the
-name needs it, a separate long-filename (LFN) entry. Lowercase `hardfi` doesn't fit
-the uppercase 8.3 rules. An OS therefore writes the short name `HARDFI` and records
-the lowercase spelling in one of two ways: a case flag (Windows, Linux) or an LFN
-entry (macOS). A small embedded FAT driver probably ignores LFN entries and case
-flags and compares the raw short name case-sensitively. The JB7's own firmware may
-write lowercase `hardfi` straight into the short-name field, which a desktop OS
-never does. To verify this, read the raw directory entries of a JB7-made drive
-(read-only), compare them with an OS-made `hardfi`, and record the bytes.
+**Why an OS-made `hardfi` fails (R1, investigated 2026-12-22).** We read a
+read-only image of the JB7 stick's raw directory entries and compared it with a
+scratch FAT32 image on which macOS created the same folders.
 
-- **1.0 behaviour (SY-11):** the app **never creates `hardfi`** (or `music`, if Q8
-  confirms that level). If it's missing, the app stops and explains how to let the
-  JB7 make a small backup first. (The old VS tool's `makedirs` would have created it:
-  a latent bug, now fixed by design.) Album dirs inside a JB7-made `hardfi` work when
-  created by the OS: the old tools rely on that.
-- **Later (R1):** if the hypothesis holds, the app could check whether a `hardfi` dir
-  is JB7-made (raw read), and perhaps even write a JB7-style entry itself. Raw disk
-  access needs admin rights and carries risk, so that needs its own D row and the
-  owner's say-so.
+FAT32 stores each name as an 8.3 "short name" (SFN). When the name doesn't fit,
+there are also long-filename (LFN) entries before it. A lowercase name like
+`hardfi` *can* be stored without an LFN: the OS writes the SFN `HARDFI` and sets a
+"lowercase" flag (`NTRes` 0x08). macOS does this (seen), and Windows does the
+same. **Linux differs** (corrected after the docs review): its default
+`shortname=mixed` mode "stores a long name when the short name is not all upper
+case", so a Linux-made `hardfi` probably *does* get an LFN. That may explain why
+some users succeed. To verify (L-4).
+
+| Name | Written by the JB7 | Written by macOS |
+|---|---|---|
+| `hardfi` | LFN `hardfi` + SFN `HARDFGHJ` | SFN `HARDFI`, lowercase flag, **no LFN** |
+| `music` | LFN `music` + SFN `MUSICHAY` | SFN `MUSIC`, lowercase flag, **no LFN** |
+| `playlists` | LFN + SFN `PLAYLHAW` | LFN + SFN `PLAYLI~3` |
+| `Artist   Album` | LFN + SFN `VARIOITE` | LFN + SFN `VARIOU~2` |
+| `id` | LFN `id` + SFN `ID   IYC` | SFN `ID`, lowercase flag, **no LFN** |
+
+**Conclusion.** The JB7 always writes an LFN entry, even for short lowercase names.
+It evidently looks names up through LFN entries only and ignores the lowercase flag.
+An OS-made `hardfi` or `music` has no LFN, so the JB7 can't find it. Long names, such
+as album dirs and track files, always get an LFN from any OS, which is why they
+work. (The JB7's own SFNs are the first 5 characters, with space → `_`, plus a rising
+3-letter counter: `GHJ`, `HAW`, `HAY`, `ITE`, `IYC`, … The JB7 evidently doesn't
+care what the SFN is.)
+
+Side findings from the macOS image:
+
+- macOS wrote an AppleDouble `._name` file **beside every folder and file it
+  created**, even for a plain `mkdir`. These take directory slots between the
+  tracks. Deleting them afterwards leaves gaps that later writes can reuse, so they
+  must not be created during a copy, or must be removed before any further write
+  (SY-7, SY-17).
+- Open: does the JB7 read an `id` file written by an OS (SFN only, no LFN)? The owner
+  recalls the old tool's `id` files working (L-3).
+
+Consequences:
+
+- **1.0 behaviour (SY-11):** the app **never creates `hardfi` or `music`**. If they're
+  missing, it stops and explains how to let the JB7 make a small backup first. (The
+  old VS tool's `makedirs` would have created them: a latent bug, now fixed by
+  design.) A cheap, unprivileged **heuristic** detects an OS-made `hardfi`: the JB7
+  has no clock, so its dirs carry zero FAT modify dates (shown as 1970-01-01), while
+  an OS-made one carries a real date. A mismatch gets a warning.
+- **Later (R1, SY-13):** an exact check (raw read: does `hardfi` have an LFN?), and
+  possibly a **"prepare this drive for the JB7"** action that writes JB7-style
+  entries (LFN + SFN) for `hardfi/music/playlists` itself. That would remove the
+  need to own a working JB7 just to make a stick. It writes raw disk sectors, needs
+  admin rights and carries risk, so it needs its own D row and the owner's say-so.
+  On Linux, the default mount mode already writes an LFN for lowercase names, so a
+  `hardfi` made on Linux may be accepted as is. That would be a no-code route for
+  Linux users (L-4).
+
+### 2.0.1 A real JB7 backup stick (read 2026-12-22, read-only)
+
+The owner made a partial backup from the test JB7 onto an 8 GB stick. What's on it:
+
+```
+/  (FAT32, MBR partition type DOS_FAT_32, 4 KB clusters)
+├── MYDB                                   1.1 GB text database (see below)
+└── hardfi/                                dates 1970-01-01: the JB7 has no clock
+    ├── playlists/                         empty
+    └── music/
+        └── Various   Ladykillers - 23 Tracks To Die For/
+            ├── id
+            ├── Garbage   Stupid Girl.wav
+            ├── Sleeper   What Do I Do Now.wav
+            └── … (10 of the album's 23 tracks: the backup was partial)
+```
+
+Findings:
+
+1. **The layout is `hardfi/music/Artist   Album/`.** The `music` level is real, and
+   there's a sibling `hardfi/playlists/` (Q8 answered). The old VS tool's `hardfi/`
+   output only worked because its source already contained `music/`.
+2. **The JB7's own track names have no track numbers.** On a VA album they're
+   `Track Artist   Title.wav`, with the **same three-space separator**. No
+   single-artist album was on the stick (its naming is presumably `Title.wav`, to
+   confirm). The old tools' `NN Title.ext` names also work (owner).
+3. **The JB7 seems to play in directory-entry order, not creation-time order.**
+   All ten files share one creation time (2004-11-29 16:05:56), yet the raw
+   directory order (`ls -f`) matches the track order in `id` exactly. On FAT, new
+   entries are appended in the order files are created, so **sequential copying
+   gives the right order on its own**. The pause may not be needed, and that is to
+   be tested live (L-2). Consequence: deleting a file leaves a gap that the next new
+   entry may reuse. Changing an album in place can therefore scramble its order, so
+   an updated album is rewritten as a whole (SY-16).
+4. **The `id` file**, as the JB7 writes it:
+   - line endings are **`CR CR LF`** (`0d 0d 0a`) on every line, including the last;
+   - line 1 is `Various / Album` (VA is spelled `Various`, not `Various Artists`);
+   - lines 2 and 3 (year, genre) can be **empty**;
+   - each track line is `Track Artist / Title`; plain `/` and ASCII `?` appear.
+   It lists all 23 tracks even though only 10 files were backed up. The old VS tool
+   writes `LF` endings and `Various Artists`, and the owner reports those work too.
+   We'll match the JB7's own bytes (D19).
+5. **WAV files are CD format**: PCM 16-bit, 44.1 kHz, stereo, with a minimal 44-byte
+   header (`RIFF`/`fmt `/`data`, no `LIST` chunk). Device WAVs are written exactly
+   like that (EN-7 revised).
+6. **`MYDB` is Brennan's CD database (CDDB)**: about 2.9 million records, each a tab
+   plus an 8-hex-digit disc ID, then the same lines as an `id` file (`Artist /
+   Album`, year, genre, tracks), all with `CR CR LF` endings. The JB7 uses it to name
+   CDs it rips. It **wasn't written by the backup**: it was already on the stick
+   (owner). Brennan publishes it as a download and updates it **twice a year** (owner).
+   Per forum posts (2021–22, unverified):
+   - the JB7 loads an update from a burned CD-R via *CD Functions → Update CDDB*,
+     which takes 10–15 minutes and can't be recovered if it freezes;
+   - a B2 loads it from USB (*USB Functions → Load Database*) or downloads it
+     itself from the *Maintenance* menu.
+
+   It's a possible **offline metadata source** for `id` files, looked up by artist
+   and album (ID-8). Brennan owns it, so the app would read a copy the user
+   downloaded, never ship one.
+7. **macOS writes to the stick as soon as it's mounted**: `.fseventsd/`, plus
+   `.Spotlight-V100/`, which the user can't even read. The cleanup (SY-7) removes
+   these, along with `.Trashes` and `._*`.
 
 **The ground truth is a real JB7-made backup drive** (Q8). A listing of its tree,
-with names only and no audio, becomes the layout fixture for the tests.
+with names only and no audio, becomes the layout fixture for the tests. Track and
+album names are commercial CD titles, and the owner OKs the fixture before it's
+committed.
 
 **Master library vs device copy (owner, 2026-12-22).** The computer holds the
 *master* library, ideally lossless (FLAC, or uncompressed WAV). The JB7 gets a
@@ -106,7 +230,8 @@ engine.
 
 | ID | Requirement | From | Tier |
 |---|---|---|---|
-| LY-1 | Device layout: `hardfi/[music/]Artist   Album/NN Title.ext`, with **three spaces** between artist and album (the `music/` level is pending Q8) | VS, IT, owner | 1.0 |
+| LY-1 | Device layout: `hardfi/music/Artist   Album/<track>.ext`, with **three spaces** between artist and album; `hardfi/playlists/` beside it (§2.0.1) | VS, IT, owner, JB7 stick | 1.0 |
+| LY-10 | Track names: JB7 style by default, with no number (`Title.ext`; VA `Track Artist   Title.ext`, three spaces), since play order comes from copy order (§2.0.1 #3). Optional `NN Title.ext` (the old tools' style, also works) | JB7 stick, owner | 1.0 |
 | LY-8 | FAT32-safe names: replace `" * / : < > ? \ |` and control characters, trim trailing dots and spaces, keep names ≤255 characters and paths within limits; files over 4 GB are refused | new | 1.0 |
 | LY-9 | Track filename = what the JB7 displays: `NN Title.ext`, with titles taken from tags where the filename is poor (e.g. iTunes `1-01 title.m4a`) | new | 1.0 |
 | LY-2 | Album dir name: `Artist   Album`; `_` replaced with `-` in **every** dir and file name written to the JB7 (the JB7 doesn't support `_`) | IT, owner | 1.0 |
@@ -128,23 +253,26 @@ engine.
 | SC-6 | Per-album flags: small album (< N tracks, default 4), missing track numbers, contains DRM | IT | 1.0 |
 | SC-7 | Summary: codec × count × bitrate range × compressible, and file type × DRM status | HE, IT | 1.0 |
 | SC-8 | Select by artist (all albums) or by album; select all or none | IT, HE | 1.0 |
+| SC-9 | DRM-protected tracks: an exportable list (artist, album, track) and a docs page on getting DRM-free copies lawfully (re-download from Apple's purchase history). No DRM removal (D18) | owner | 1.0 |
 
 ### 2.3 Writing to the JB7 (SY)
 
 | ID | Requirement | From | Tier |
 |---|---|---|---|
-| SY-1 | **Paced copy**: one file at a time, in filename order, with a configurable pause (default 0.5 s), so creation times strictly increase. The JB7 orders tracks by creation time | VS | 1.0 |
+| SY-1 | **Ordered copy**: one file at a time, in track order, into a fresh album dir, so directory entries are created in play order (§2.0.1 #3). A configurable pause (default 0.5 s, as the old tool) stays until the live test L-2 shows whether it's needed | VS, JB7 stick | 1.0 |
+| SY-16 | Updating an album already on the device rewrites the whole album dir in order (delete, then recreate), because a replaced file may land in a reused directory slot and play out of order | JB7 stick | 1.0 |
 | SY-2 | **Every** write to a JB7 drive goes through SY-1, including iTunes imports (the old IT tool did a plain copy, see G-1) | new | 1.0 |
 | SY-3 | Smart source: a files-only source → `dest/<source-name>/`; a source with subdirectories → mirror them | VS | 1.0 |
 | SY-4 | Write into `dest/hardfi/` when the target is a JB7 drive | VS | 1.0 |
 | SY-5 | Conflicts: an existing dir → overwrite / skip / cancel; an existing file → skip / overwrite / overwrite all in this album / cancel. CLI: `--on-conflict` | VS | 1.0 |
 | SY-6 | Cancel at any time, including during the pause | VS | 1.0 |
-| SY-7 | Clean up `.DS_Store`, `._*`, `.localized` and `Thumbs.db` in the copied tree; run `dot_clean` on macOS | VS | 1.0 |
+| SY-7 | Clean up `.DS_Store`, `._*`, `.localized`, `Thumbs.db`, `.fseventsd/`, `.Spotlight-V100/` and `.Trashes/`; run `dot_clean` on macOS | VS, JB7 stick | 1.0 |
 | SY-8 | Eject the drive: macOS `diskutil`, Linux `udisksctl` then `eject`, Windows Shell COM | VS | 1.0 |
 | SY-9 | Live log, plus a per-file result | VS, HE | 1.0 |
 | SY-10 | Confirmation before writing that lists flagged albums (DRM, small, untracked) | IT | 1.0 |
 | SY-11 | **Never create `hardfi`** (the JB7 must make it). Check the target drive before writing: it must be FAT32 and already hold `hardfi`; otherwise stop and walk the user through letting the JB7 make a small backup first | owner | 1.0 |
-| SY-13 | Detect whether an existing `hardfi` was made by the JB7 or by an OS (raw FAT directory entry check; R1) | new | Later |
+| SY-13 | Exact check that `hardfi`/`music` were made by the JB7 (raw read: an LFN entry is present), and possibly a "prepare drive for the JB7" action that writes JB7-style entries (R1) | new | Later |
+| SY-17 | No AppleDouble `._*` files or other stray entries are created inside album dirs during a copy (write data only; strip xattrs), so directory slots stay in track order | macOS image test | 1.0 |
 | SY-12 | Only WAV and MP3 are written to a JB7. Anything else (FLAC, ALAC, AAC, AIFF, OGG, WMA) is converted on the way (EN-10), by default to MP3 320k, or to WAV for a lossless device copy. DRM-protected files can't be converted: they're listed and skipped | owner | 1.0 |
 | SY-14 | Device profiles (playable formats, layout and naming rules, `hardfi` rules): JB7 now | new | 1.0 |
 | SY-15 | **B2, B3 and BB1 profiles** (MP3 and FLAC playable natively; their own disk layout, see §2.8) | owner | Later (Phase 8) |
@@ -159,22 +287,23 @@ engine.
 | EN-4 | Skip a file if its output already exists | HE | 1.0 |
 | EN-5 | Optionally delete originals after a successful convert and prune empty dirs (in-place mode only) | HE | 1.0 |
 | EN-6 | Keep tags (`-map_metadata 0`) and cover art (G-4) | new | 1.0 |
-| EN-7 | WAV output matches the source bit depth instead of always 16-bit (G-5) | new | 1.0 |
+| EN-7 | WAV for the **JB7**: exactly CD format (PCM 16-bit, 44.1 kHz, stereo, minimal 44-byte header, no `LIST` chunk), resampled and dithered if the source differs. WAV for the **master library**: keeps the source bit depth and rate (fixes G-5) | JB7 stick | 1.0 |
 | EN-8 | Encode to a staging dir, then paced-copy (SY-1) when the target is a JB7 drive | new | 1.0 |
 | EN-9 | Cancelling kills ffmpeg and removes the partial output | new | 1.0 |
-| EN-10 | Optional conversion during "Add music" (e.g. ALAC → MP3 256k on the way to the JB7) | new | 1.0 |
+| EN-10 | Optional conversion during "Add music" (e.g. ALAC → MP3 320k on the way to the JB7) | new | 1.0 |
 
 ### 2.5 `id` files (ID)
 
 | ID | Requirement | From | Tier |
 |---|---|---|---|
-| ID-1 | Format: line 1 `Artist / Album` or `Various Artists / Album`; line 2 year; line 3 genre; then one track per line (`Track Artist / Title` for VA tracks); trailing newline | VS | 1.0 |
+| ID-1 | Format, matching the JB7's own bytes (§2.0.1 #4): line 1 `Artist / Album` or `Various / Album`; line 2 year (may be empty); line 3 genre (may be empty); then one line per track (`Track Artist / Title` on VA albums); every line ends `CR CR LF`, including the last | VS, JB7 stick | 1.0 |
 | ID-2 | Skip an album that already has an `id` file | VS | 1.0 |
 | ID-3 | Source **embedded tags** (default; offline) | new (G-3) | 1.0 |
 | ID-4 | Source **MusicBrainz**: search → exactly 1 exact-title match is used automatically → 2+ matches open a release picker (title, year, format, track count) → 0 matches open a manual artist search and release browser → if declined, offer fallback metadata → if declined again, skip | VS | 1.0 |
 | ID-5 | Genre: the most-voted release-group tag (falling back to release tags), ignoring non-genre and non-ASCII tags | VS | 1.0 |
 | ID-6 | Fallback metadata: year 1970, genre Unknown, titles from filenames | VS | 1.0 |
 | ID-7 | MusicBrainz etiquette: 1 req/s, a User-Agent naming the app, version and repo URL, backoff on 503 | new | 1.0 |
+| ID-8 | Source **Brennan's CD database** (`MYDB`, which the user downloads from Brennan, updated twice a year): offline lookup by artist and album, giving year, genre and tracks in the JB7's own spelling. The app reads the user's copy; we never ship it | JB7 stick, owner | Later (research) |
 
 ### 2.6 Distribution, UX and quality (NF)
 
@@ -294,7 +423,7 @@ Phase 8 requirement IDs get the prefix **B2-** when that phase is planned in det
 ## 4. Architecture
 
 ```
-cmd/jb7/            main: no args → GUI; subcommand → CLI
+cmd/brennan/        main: no args → GUI; subcommand → CLI
 internal/
   layout/           JB7 naming rules (LY-*)
   probe/            ffprobe wrapper: interface, real implementation, fake
@@ -340,15 +469,15 @@ cleanup. A beginner never needs to open it.
 ### 4.2 CLI
 
 ```
-jb7                                        # the GUI
-jb7 scan   <dir> [--json]
-jb7 add    <source> <jb7-drive> [--kind itunes|vinylstudio|folder] [--album "Artist/Album" ...]
-           [--to mp3 --bitrate 256k] [--suffix "[DL]"] [--id-files tags|musicbrainz|none]
-           [--pause 0.5] [--on-conflict skip|overwrite|ask] [--eject]
-jb7 shrink <dir> --from lossless|aac|all --to flac|aac|mp3|wav [--bitrate 256k]
-           [--out <dir>] [--delete-originals]
-jb7 idfile <album-dir>... [--source tags|musicbrainz]
-jb7 eject  <drive>
+brennan                                    # the GUI
+brennan scan   <dir> [--json]
+brennan add    <source> <drive> [--kind itunes|vinylstudio|folder] [--album "Artist/Album" ...]
+               [--to mp3 --bitrate 320k] [--suffix "[DL]"] [--id-files tags|musicbrainz|none]
+               [--pause 0.5] [--on-conflict skip|overwrite|ask] [--eject]
+brennan shrink <dir> --from lossless|aac|all --to flac|aac|mp3|wav [--bitrate 320k]
+               [--out <dir>] [--delete-originals]
+brennan idfile <album-dir>... [--source tags|musicbrainz]
+brennan eject  <drive>
 ```
 
 ## 5. Testing (NF-5)
@@ -393,7 +522,7 @@ README.md                 sells it and points onward: features, screenshot, down
 docs/README.md            index: user guides, then "For contributors"
 docs/GETTING-STARTED.md   download, first launch on each OS (Gatekeeper/SmartScreen), first run, eject
 docs/ADD-MUSIC.md         from Apple Music/iTunes, from VinylStudio (export template), from any folder
-docs/SHRINK-MUSIC.md      re-encoding a drive; which format to pick ("Not sure? MP3 256k")
+docs/SHRINK-MUSIC.md      re-encoding a drive; which format to pick ("Not sure? MP3 320k")
 docs/ID-FILES.md          what they are, tags vs MusicBrainz, fixing a wrong match
 docs/CLI.md               every command and flag, exit codes, scripting examples
 docs/HOW-THE-JB7-WORKS.md hardfi layout, naming, why paced copying, id format, codecs
@@ -447,7 +576,7 @@ Answered 2026-12-22:
 - Q1 (layout): `Artist   Album` with three spaces is the JB7's own format;
   the filesystem is inflexible. → LY-1, §2.0.
 - Q3 (signing): unsigned for now; Apple Developer ID if interest warrants it. → D11.
-- Q4 (names): repo `jb7-toolkit`, app "JB7 Toolkit", binary `jb7`, MIT. → D12.
+- Q4 (names): first `jb7-toolkit` (D12), then renamed to `brennan-toolkit` because B2/B3/BB1 support is planned (D21).
 - Q5 (files): `plan.md` + `CLAUDE.md` as proposed. → D13.
 - Q6 (old repos): archive them with a pointer, well after 1.0 and testing.
 
@@ -459,13 +588,21 @@ Answered 2026-12-22:
   don't write it. Neither appears in the old code beyond ID-1.
 - Q10 (`_`): the JB7 doesn't support `_` (owner, from memory). → LY-2.
 
+- Q8 (the real tree): a JB7 backup stick was read on 2026-12-22. → §2.0.1.
+- Q12 (`MYDB`): it was already on the stick, not written by the backup. It's
+  Brennan's downloadable CD database, updated twice a year. → §2.0.1 #6, ID-8.
+
 Open:
 
-- **Q8. The real tree.** When the test JB7 is powered up, the owner will back up to
-  a USB stick and let the session list it (names only, no audio) and, with
-  permission, read its raw FAT directory entries (read-only, R1). That settles
-  `hardfi/` vs `hardfi/music/` and what the JB7 writes. **This blocks Phase 2's
-  live test, not Phases 0–1.**
+- R1 (raw entries): investigated 2026-12-22 from a read-only image. The JB7 always
+  writes LFN entries, and OS-made `hardfi`/`music` have none. → §2.0 "Why an OS-made
+  `hardfi` fails".
+- **Live tests for the owner, when the JB7 is next on** (they go into
+  `docs/dev/LIVE-TESTS.md` in Phase 0):
+  - L-2: copy an album sequentially with no pause, and check the play order;
+  - L-3: does the JB7 read an `id` file written by an OS (no LFN)?
+  - L-4: is a `hardfi` made on Linux with the default mount accepted?
+- **Q13.** A single-artist album backed up by the JB7, to confirm its track naming.
 - **Q11 (Phase 8).** A backup or export stick from the owner's BB1, listed the same
   way, to learn the B2-family layout.
 
@@ -495,12 +632,16 @@ Open:
 | D9 | Docs in `docs/` (users) and `docs/dev/` (contributors), published to GitHub Pages; docs ship with the feature | NF-6 | Proposed 2026-12-22 |
 | D10 | Release channels: tagged releases cut by the owner, plus an `edge` pre-release from every green `main` | The owner can try each step on real hardware | Proposed 2026-12-22 |
 | D11 | Unsigned builds; document the first-launch steps for macOS and Windows; signing jobs only run if secrets appear later | Owner: sign up for Apple Developer if interest warrants it | Accepted 2026-12-22 |
-| D12 | Repo `moon127/jb7-toolkit` (public), app "JB7 Toolkit", binary `jb7`, MIT licence | Owner agreed | Accepted 2026-12-22 |
+| D12 | Repo `moon127/jb7-toolkit` (public), app "JB7 Toolkit", binary `jb7`, MIT licence | Owner agreed | Superseded by D21 |
 | D13 | `plan.md` (requirements, phases, decisions, Status) and `CLAUDE.md` (rules) at the repo root, rather than microcloud-ui's `agents.md` split | Owner agreed | Accepted 2026-12-22 |
 | D14 | The device facts in §2.0 drive the design: FAT32-safe names (LY-8), drive checks (SY-11), warnings for unplayable formats (SY-12). A real JB7 backup tree is the layout fixture | Research 2026-12-22; the JB7's filesystem is inflexible (owner) | Proposed 2026-12-22 |
 | D15 | The app never creates `hardfi`; it writes only into one the JB7 made, and otherwise stops with instructions | Owner: an OS-made `hardfi` is refused by the JB7 (FAT32 8.3 peculiarity) | Accepted 2026-12-22 |
 | D16 | Master library (computer, lossless ideal) vs device copy (JB7: WAV/MP3 only). Device rules live in a `device` profile (formats, layout, naming, `hardfi`), JB7 first; B2/B3 later | Owner: the JB7 plays only WAV/MP3; B2/B3 support planned | Accepted 2026-12-22 |
 | D17 | B2, B3 and BB1 support is Phase 8, after 1.0. From Phase 1 the engine is device-neutral and device rules sit only in profiles, so Phase 8 adds profiles rather than reworking the engine | Owner wants all three supported; they play FLAC and MP3 with a different layout; the owner has a BB1 (B2 code) to test on | Accepted 2026-12-22 |
+| D18 | No DRM removal or circumvention, now or later. Protected tracks are detected, listed (exportable) and skipped, and the docs explain the lawful route to DRM-free copies | Circumvention is unlawful in the UK and US whatever the purpose; the owner raised it 2026-12-22 | Accepted 2026-12-22 |
+| D19 | Device output copies the JB7's own conventions from the real stick (§2.0.1): `hardfi/music/`, JB7-style track names, ordered copy with album rewrites, `id` files with `CR CR LF` and `Various`, CD-format WAV. The old tools' variants that also work stay as options | Ground truth beats the old tools' assumptions; matching the device's own bytes is the safest choice for an inflexible firmware | Accepted 2026-12-22 |
+| D20 | Windows: build with `-H windowsgui` (no console window on double-click), and when started with arguments from a terminal, attach to the parent console (`AttachConsole(ATTACH_PARENT_PROCESS)`) so CLI output appears. The alternative is two executables (`jb7.exe` + `jb7-cli.exe`) | One download that works both ways; found in code review | Proposed 2026-12-22 |
+| D21 | Rename to **Brennan Toolkit**: repo `moon127/brennan-toolkit`, app "Brennan Toolkit" ("Toolkit for Brennan players"), command `brennan`, MIT. The brand is used descriptively, with an "Unofficial: not made by, endorsed by or affiliated with Brennan" disclaimer in the README, the docs, the app and the CLI help, and no Brennan logo | The app will serve the B2/B3/BB1 too (D17), so a JB7-only name would mislead. The brand in the repo name helps people find it, and the disclaimer avoids implying it's official. Renamed before any release, while it was cheap | Accepted 2026-12-22 (owner chose option A) |
 
 ## 13. Status
 
@@ -510,9 +651,53 @@ Open:
   are drafted. Q1–Q7, Q9 and Q10 are answered. JB7 research is in §2.0.
   B2/B3/BB1 support is recorded as Phase 8 (§2.8, D17).
 - **Plan signed off (2026-12-22).** Go 1.27.5 and golangci-lint 2.16.0 are installed
-  on the owner's Mac. The public repo `moon127/jb7-toolkit` was created with this
+  on the owner's Mac. The public repo was created as `moon127/jb7-toolkit` with this
   plan as its first commit.
-- **Now: Phase 0 (bootstrap).**
-- Waiting on the owner: Q8, a JB7-made USB stick, when the test JB7 is powered up.
-  Repo settings (rulesets) and publishing workflows need the owner's OK before
-  they're switched on.
+- **Now: Phase 0 (bootstrap).** Done locally:
+  - renamed to **Brennan Toolkit** (D21): repo `moon127/brennan-toolkit` (GitHub
+    redirects the old URL), module `github.com/moon127/brennan-toolkit`, command
+    `brennan`, app ID `io.github.moon127.brennantoolkit`, and an "unofficial"
+    disclaimer in the README, the docs, the app and the CLI help;
+  - the Go module, `cmd/brennan` (no args → GUI, a command → CLI);
+  - the `cli` (cobra: `version`), `ui` (Fyne home screen) and `version` packages,
+    all with tests;
+  - `make lint test check hooks`, the coverage gate script and the git hooks;
+  - `ci.yml` (lint, plus tests on ubuntu/macos/windows, the gate, and a build);
+  - the docs skeleton (index, glossary, how the JB7 stores music, the four
+    `docs/dev/` pages).
+
+  Reviewed by two code reviewers (2026-12-22), which led to these fixes:
+  - **Windows double-click would never open the GUI**: cobra's "mousetrap" exits
+    when started from Explorer. Now disabled, with a test;
+  - `.gitignore` no longer drops audio fixtures under `testdata/`;
+  - the coverage gate rejects a non-numeric threshold and explains an empty
+    profile; the commit-msg hook ignores comments and catches more forms;
+  - `scripts/test-scripts.sh` tests the gate, the hook and the ignore rules;
+  - the Makefile version comes from `v*` tags via `JB7_VERSION` (not `$VERSION`),
+    and `.exe` is added on Windows;
+  - CI: `make test` on Linux and macOS, coverage uploaded even on failure,
+    `govulncheck`, concurrency cancel, no CI rerun on release tags, and no
+    persisted checkout token;
+  - the home screen gets a plain-words line under each button and is centred;
+    cobra's `completion` command is hidden.
+
+  Known and accepted for now:
+  - the GUI-error exit path in `main.go` can't happen (Fyne's `ShowAndRun`
+    returns nothing): a start-up failure panics instead;
+  - the gate runs on Linux and macOS, so Windows-only files (`//go:build
+    windows`) won't be measured. Revisit D7 when the first one appears.
+
+  Still to do in Phase 0:
+  - the Windows console/GUI build mode (D20, proposed);
+  - the release and edge workflows, which need the owner's OK, with
+    third-party licence notices (`THIRD_PARTY_LICENSES`, e.g. via go-licenses),
+    since the BSD and Apache dependencies require notices in binaries;
+  - the ffmpeg build spike;
+  - evaluating the native-dialog library;
+  - repo rulesets (need the owner's OK);
+  - the README download section;
+  - the docs-review proposals (waiting for the owner's +1).
+- Waiting on the owner: the docs-review proposals (+1), live tests L-2 to L-5 when
+  the JB7 is next on, and a single-artist JB7 backup (Q13). Repo settings
+  (rulesets) and publishing workflows need the owner's OK before they're switched
+  on.

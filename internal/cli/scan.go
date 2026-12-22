@@ -78,7 +78,8 @@ func newScanCmd() *cobra.Command {
 			"or any folder of albums.",
 		Example: "  brennan scan ~/Music/Music/Media/Music\n" +
 			"  brennan scan --albums /Volumes/JB7STICK      (Windows: brennan scan --albums E:\\)\n" +
-			"  brennan scan --drm-list drm.csv ~/Music/iTunes\n" +
+			"  brennan scan --drm-list drm.csv ~/Music/Music/Media/Music\n" +
+			"      (Windows: brennan scan --drm-list drm.csv \"C:\\Users\\sam\\Music\\iTunes\\iTunes Media\\Music\")\n" +
 			"  brennan scan --json ~/Music > library.json",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -154,7 +155,7 @@ func runScan(ctx context.Context, dir string, f scanFlags, stdout, stderr io.Wri
 		return err
 	}
 	for _, s := range lib.Skipped {
-		_, _ = fmt.Fprintf(stderr, "Couldn't open %s: %v\n", s.Path, s.Err)
+		_, _ = fmt.Fprintf(stderr, "Couldn't open %s: %v\n", s.Path, reason(s.Err))
 	}
 	if f.drmList != "" {
 		if err := writeDRMList(f.drmList, lib.Protected()); err != nil {
@@ -165,6 +166,16 @@ func runScan(ctx context.Context, dir string, f scanFlags, stdout, stderr io.Wri
 		return writeJSON(stdout, lib)
 	}
 	return writeReport(stdout, lib, f)
+}
+
+// reason is an error without the operation and path a *fs.PathError adds,
+// for messages that already name the path.
+func reason(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
 }
 
 func ffmpegError(err error) error {

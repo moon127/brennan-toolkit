@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -165,7 +166,7 @@ func TestScanSkippedFolder(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
 	fakeEnv(t, p)
 	code, _, errOut := run(t, []string{"scan", root}, nil)
-	if code != 0 || !strings.Contains(errOut, "Couldn't open "+locked) {
+	if code != 0 || errOut != "Couldn't open "+locked+": permission denied\n" {
 		t.Errorf("code %d, stderr %q", code, errOut)
 	}
 	code, out, _ := run(t, []string{"scan", "--json", root}, nil)
@@ -483,5 +484,12 @@ func TestEmptyDRMList(t *testing.T) {
 	_, out, _ := run(t, []string{"scan", "--drm-list", list, root}, nil)
 	if !strings.Contains(out, "No copy-protected tracks; "+list+" lists none.") {
 		t.Errorf("report:\n%s", out)
+	}
+}
+
+func TestReason(t *testing.T) {
+	plain := errors.New("x")
+	if !errors.Is(reason(plain), plain) || reason(&fs.PathError{Op: "open", Path: "/a", Err: plain}).Error() != "x" {
+		t.Error("reason")
 	}
 }

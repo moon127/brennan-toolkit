@@ -8,6 +8,7 @@ Terms used in these docs, in a line each.
 | **AAC** | A lossy audio format used by Apple Music and iTunes, usually in `.m4a` files. The JB7 can't play it. |
 | **ALAC** | Apple Lossless: a lossless format, also in `.m4a` files. The JB7 can't play it. |
 | **Album folder** | On the JB7, a folder named `Artist   Album` (three spaces between them) holding one album's tracks. |
+| **Apple Music** | Both Apple's music app on a Mac (which replaced iTunes) and Apple's music subscription. Songs downloaded with the subscription are copy-protected. |
 | **Back up (on the JB7)** | The JB7 copies music from its internal disk to a USB drive. Nothing on the JB7 is deleted. |
 | **Bitrate** | How much data per second a lossy file uses, e.g. 320k. Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
@@ -16,7 +17,8 @@ Terms used in these docs, in a line each.
 | **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
 | **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
 | **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |
-| **DRM** | Copy protection on some older iTunes purchases (`.m4p` files). Protected tracks can't be converted. |
+| **DRM** | Copy protection on some music from Apple: older iTunes Store purchases and Apple Music subscription downloads (`.m4p` files). Protected tracks can't be converted. |
+| **EP** | A short release, usually four to six tracks. |
 | **exFAT** | A newer file system many large USB drives come with. The JB7 can't read it. |
 | **ffmpeg, ffprobe** | Free programs for reading and converting audio. Brennan Toolkit uses ffprobe to read your files and ffmpeg to convert them. |
 | **FAT32** | The file system the JB7 needs on a USB drive. Drives up to 2 TB. |
@@ -25,6 +27,8 @@ Terms used in these docs, in a line each.
 | **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
 | **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. |
+| **JB7 backup** | A USB drive the JB7 has backed music up to: a `hardfi` folder holding a folder per album. |
+| **JSON** | A text format for data that programs read, used by `brennan scan --json`. |
 | **Lossless** | A format that keeps every bit of the original sound (WAV, FLAC, ALAC). |
 | **Lossy** | A format that saves space by discarding sound you're unlikely to hear (MP3, AAC). |
 | **Long name (LFN)** | The full file or folder name FAT32 stores alongside the 8.3 name. The JB7 only recognises names stored this way. |
@@ -32,11 +36,13 @@ Terms used in these docs, in a line each.
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
+| **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Tags** | The details stored inside a music file: title, artist, album, track number and so on. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
+| **VinylStudio** | A program for recording vinyl and tapes into music files, one folder per album. |
 | **WAV** | Uncompressed CD-quality audio. The JB7 plays it, but it takes about four times the space of 320k MP3 (about 10 MB a minute). |
 
 ---

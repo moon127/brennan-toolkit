@@ -3,23 +3,30 @@
 This page shows you how to have Brennan Toolkit look through your music before you
 put any of it on your JB7. It tells you what formats you have, which albums need a
 look first, and which tracks are copy-protected and can't go on the JB7 at all.
-Checking changes nothing: it only reads your files.
+Checking changes nothing: it only reads your files. The one thing it can write is a
+list of the copy-protected tracks, and only if you ask for one.
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Before you start
 
 - **Brennan Toolkit** on your computer.
-- **Your music folder**, or a USB drive with a JB7 backup on it. Brennan Toolkit
-  understands these layouts:
-  - **Apple Music or iTunes**: `Artist/Album/tracks`. To find the folder, open the
-    Music app (Mac) and choose **Music → Settings → Files**, or open iTunes
-    (Windows) and choose **Edit → Preferences → Advanced**. The folder shown there
-    holds a **Music** folder: that's the one to check.
-  - **VinylStudio**, or any folder where each album is called `Artist   Album`.
-  - **A JB7 backup**: choose the USB drive itself. Brennan Toolkit finds the
-    `hardfi` folder on it.
-  - **Any folders of albums**: names are then taken from the tags inside the files.
+- **Your music folder**, or a USB drive with a JB7 backup on it. Not sure? Check
+  your Music app's folder:
+  - **Mac (Music app)**: in Finder, choose **Go → Home**, then open **Music →
+    Music → Media**. The **Music** folder inside it is the one to check.
+  - **Windows (iTunes)**: in File Explorer, open **Music → iTunes → iTunes
+    Media**. The **Music** folder inside it is the one to check.
+  - If you moved your library, the app shows where it is: **Music → Settings →
+    Files** in the Music app, or **Edit → Preferences → Advanced** in iTunes.
+
+  Only songs downloaded to your computer are in that folder. Songs that show a
+  cloud icon in the app aren't, so they aren't checked.
+
+  Brennan Toolkit also understands:
+  - **VinylStudio**, or any folder where each album is called `Artist   Album`;
+  - **a JB7 backup**: choose the USB drive itself, or its `hardfi` folder;
+  - **any folders of albums**: names are then taken from the tags inside the files.
 - **A terminal window**, for now. Checking is done with the `brennan` command.
   - Mac: open **Terminal** (in Applications → Utilities).
   - Windows: open **Command Prompt** or **PowerShell**, and use `brennan.exe`,
@@ -29,27 +36,36 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 ## Check a folder
 
 1. In the terminal, type `brennan scan` and a space. Don't press Return yet.
+
+   If typing `brennan` doesn't work (you get "command not found", or "is not
+   recognized" on Windows), drag the `brennan` program (`brennan.exe` on Windows)
+   from its folder into the terminal instead, then type a space, `scan` and
+   another space.
 2. Drag your music folder from Finder or File Explorer into the terminal window.
    Its full path appears after what you typed.
-3. Press **Return**.
+3. Press **Return** (**Enter** on Windows).
+
+If your Mac asks whether Terminal may access files in a folder or on a removable
+volume, click **Allow**.
 
 While it works, you see how many files it has read so far. A big library takes a
-few minutes, since every file is opened. To stop, press **Ctrl-C**.
+few minutes, since every file is opened. To stop, hold **Control** and press **C**
+(on a Mac too: Control, not Command).
 
-## What you see
+## Read the report
 
 When it's done, you get a report like this:
 
 ```
 Scanned /Users/sam/Music/Music/Media/Music
-1,204 tracks in 98 albums by 61 artists · 9.3 GB · 3 d 2 h
+1,204 tracks in 99 albums by 62 artists · 14.8 GB · 3 d 2 h
 
 Formats
   Format                 Tracks  Bitrate
-  AAC                    880     256k
+  AAC                    883     256k
   Apple Lossless (ALAC)  290     700k–1100k
   MP3                    30      128k–320k
-  Couldn't be read       4       -
+  Couldn't be read       1       -
 
 File types
   Type  Tracks  JB7 plays it              Notes
@@ -57,8 +73,9 @@ File types
   .m4p  3       no: can't be converted    3 copy-protected (DRM)
   .mp3  30      yes
 
-Needs a look: 3 albums
+Needs a look: 4 albums
   Abba             Gold         3 tracks copy-protected (DRM)
+  Adele            21           1 track possibly copy-protected
   Dido             No Angel     track order unknown
   Various Artists  Ladykillers  only 2 tracks (fewer than 4)
 
@@ -66,19 +83,32 @@ Found 3 tracks copy-protected (DRM) and 1 track possibly copy-protected (unreada
 To get a list of them, add --drm-list FILE.
 ```
 
+- The second line is the totals: tracks, albums, artists, the space they take, and
+  how long they'd take to play (here 3 days 2 hours).
 - **Formats** shows what's inside your files. The JB7 plays only MP3 and WAV, so
   anything else is converted when you add it. That's normal and needs nothing from
-  you.
+  you. **Couldn't be read** counts files that couldn't be opened at all.
 - **Needs a look** lists albums with something to check before you add them:
-  - **track order unknown**: some tracks have no track number, in their tags or
-    their file name, so Brennan Toolkit can't be sure what order they play in. Add
-    track numbers in the Music app, iTunes or a tag editor, or start the file names
-    with the number (`01 Here With Me.mp3`).
-  - **only N tracks**: a short album. Often it's fine (a single, an EP). Sometimes
-    it means the rest of the album is in another folder, or wasn't copied.
-  - **copy-protected**, **possibly copy-protected** or **unreadable**: see the
-    next section.
-- An album that isn't listed has nothing to check.
+  - **track order unknown**: some tracks have no track number, so Brennan Toolkit
+    can't be sure what order they play in. In the Music app, select the track,
+    choose **Song → Info → Details** and fill in **Track**. In iTunes, choose
+    **Get Info**, then **Details**. If you add the album anyway, the tracks without
+    a number play last, in file-name order.
+
+    > Don't rename files inside your Music app's folder: the app loses track of
+    > them. For other folders of music, starting each file name with its number
+    > (`01 Here With Me.mp3`) works too.
+  - **only N tracks**: a short album. Often it's fine (a single, or an EP).
+    Sometimes it means the rest of the album is in another folder, or wasn't
+    copied.
+  - **copy-protected** or **possibly copy-protected**: see
+    [Deal with copy-protected tracks](#deal-with-copy-protected-tracks). If you
+    add the album anyway, those tracks are left out and the rest is added.
+  - **unreadable**: a file that isn't copy-protected but couldn't be opened. It's
+    damaged, or isn't really music. Get a fresh copy: download it again, or rip
+    the CD again.
+- An album that isn't listed has nothing to check. **If no album needs a look,
+  there's no "Needs a look" section at all**: your music is ready to add.
 
 To see **every** album, with the folder name each one will have on your JB7, add
 `--albums`:
@@ -87,33 +117,44 @@ To see **every** album, with the folder name each one will have on your JB7, add
 brennan scan --albums /Users/sam/Music/Music/Media/Music
 ```
 
-## Copy-protected tracks
+## Deal with copy-protected tracks
 
 Some music from Apple is copy-protected (this is called **DRM**). Brennan Toolkit
-can't convert those tracks, and it never tries to remove the protection. The report
-says how many you have. To get a list you can open in a spreadsheet:
+can't convert those tracks, and it never tries to remove the protection.
+
+To get a list you can open in a spreadsheet, put `--drm-list` and a file name
+before the folder:
 
 ```
 brennan scan --drm-list drm-tracks.csv /Users/sam/Music/Music/Media/Music
 ```
 
-That writes `drm-tracks.csv` in the folder your terminal is in, with the artist,
-album, track and file of each one. The name must end `.csv`. Brennan Toolkit won't
-replace a file that's already there, unless it's a list it wrote before.
+That writes `drm-tracks.csv` in your home folder (the folder with your name; on a
+Mac, open it with **Go → Home** in Finder), with the artist, album, track and file
+of each one. The name must end `.csv`. Brennan Toolkit won't replace a file that's
+already there, unless it's a list it wrote before: if it says the file is already
+there, choose another name, such as `drm-tracks-2.csv`.
 
 What you can do about them:
 
-- **Music bought from the iTunes Store**: download it again from your purchase
-  history (in the Music app or iTunes, **Account → Purchased**). Music still on
-  sale in the store downloads without copy protection.
+- **Music bought from the iTunes Store**: download it again. In the Music app or
+  iTunes, right-click the track and choose **Remove Download** (not **Delete from
+  Library**), then click the cloud icon to download it again. Music still on sale
+  comes back without copy protection. Music that's no longer sold stays protected:
+  rip it from the CD instead (your JB7 can rip CDs itself).
 - **Apple Music subscription downloads** are always protected. To put an album on
-  your JB7, buy it, or rip it from CD.
-- **"Possibly copy-protected"** means an `.m4a` file couldn't be opened at
-  all. Try playing it in the Music app or iTunes. If it plays, it's protected; if
-  it doesn't, the file is damaged, and you'll need a fresh copy.
+  your JB7, buy it, or rip it from the CD.
+- **"Possibly copy-protected"** means an `.m4a` file couldn't be opened at all. To
+  find out which it is, select it in the Music app or iTunes and choose **Get
+  Info**. If **Kind** says *Protected AAC audio file* or *Apple Music AAC audio
+  file*, it's protected. If it won't play at all, the file is damaged: download
+  it again from your purchases, or rip the CD again.
 
 ## If something goes wrong
 
+- **"command not found"** (Mac, Linux) or **"is not recognized"** (Windows): the
+  terminal doesn't know where `brennan` is. Drag the program into the terminal
+  instead of typing its name, as in [Check a folder](#check-a-folder).
 - **"can't find ffmpeg and ffprobe"**: Brennan Toolkit uses these free programs
   to read music files. If yours didn't come with them, install ffmpeg, which
   includes both:
@@ -122,20 +163,29 @@ What you can do about them:
   - Linux: your package manager, for example `sudo apt install ffmpeg`
 
   Then run the check again.
-- **"ffprobe … won't run"**: ffprobe is there but can't start. It may be for a
-  different kind of computer, or blocked by antivirus software. Install ffmpeg
-  again as above, or point to a working one with `--ffmpeg`.
+- **"ffprobe … won't run"**: ffprobe is there but can't start. It may be made for
+  a different processor (for example Intel rather than Apple silicon), or blocked
+  by antivirus software. Install ffmpeg again as above, or point to a working one
+  with `--ffmpeg`.
 - **"can't open …: no such file or directory"**: the path is wrong. Drag the folder
-  into the terminal again rather than typing it. A path with spaces must be in
-  quotes, which dragging does for you.
-- **"Couldn't open …"** above the report: a folder Brennan Toolkit isn't allowed to
-  read. The rest is still checked. On a Mac, if it's your whole Music folder, allow
-  Terminal in **System Settings → Privacy & Security → Files and Folders** (or
-  **Full Disk Access**).
+  into the terminal again rather than typing it. A path with spaces needs quotes
+  (or a `\` before each space), and dragging adds them for you.
+- **"Error: … operation not permitted"** or **"permission denied"** (Mac):
+  Terminal isn't allowed to read that folder or drive. Open **System Settings →
+  Privacy & Security → Full Disk Access**, turn on **Terminal** (if it isn't
+  listed, click **+** and choose Applications → Utilities → Terminal), then quit
+  Terminal, open it again and run the check again.
+- **"Couldn't open …"** above the report: a folder inside the one you chose
+  couldn't be read. Everything else is still checked.
 - **Albums under the wrong artist**, or with "Unknown" names: Brennan Toolkit
   guessed the layout wrongly. Tell it which one it is; see **Advanced** below.
 - **"No music files found."**: check you chose the folder that holds the albums,
   not one above or inside it.
+
+## Next
+
+Fix anything under **Needs a look** that you want to, then
+[prepare a USB drive for your JB7](PREPARE-A-DRIVE.md).
 
 ## Advanced
 
@@ -167,12 +217,17 @@ Every option, the JSON format and the exit codes are in the
 
 - Every folder holding music files is an album. Folders called `CD1`, `CD2`,
   `Disc 1` and so on are discs of the album in the folder above.
+- A USB drive whose top level holds only the `hardfi` folder (apart from hidden
+  and system files) is read as a JB7 backup, from `hardfi/music`. If anything else
+  is at the top of the drive, the whole drive is checked.
 - An artist folder called `Various`, `Various Artists`, `VA` or `Compilations`, or
   tracks tagged as a compilation, make the album a compilation, shown as
   "Various Artists" (on a JB7, `Various   Album`).
-- The play order is: disc, then track number (from the tags, or the start of the
-  file name), then file name. Tracks with no number come last. In a JB7 backup, the
-  tracks keep the JB7's own order.
+- The play order is: disc (a track with no disc counts as disc 1), then track
+  number, then file name, with "2" before "10". The track number comes from the
+  tags or, failing that, from 1 to 3 digits at the start of the file name (after a
+  `1-` disc number, if there is one). Tracks with no number come last on their
+  disc; in a JB7 backup, those keep the order the JB7 plays them in.
 - Hidden files and folders, and Windows' own system folders, are left out.
 
 ---

@@ -2,8 +2,12 @@
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -30,10 +34,42 @@ func Run(args []string, stdout, stderr io.Writer, launchGUI func() error) int {
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	if err := root.Execute(); err != nil {
-		return 1
+	ctx := context.Background()
+	if len(args) > 0 {
+		// A command: Ctrl-C stops it cleanly. Not for the GUI, which must quit
+		// on Ctrl-C as usual. Once stopping, a second Ctrl-C works as normal,
+		// in case something hangs.
+		var stop context.CancelFunc
+		ctx, stop = notifyContext()
+		defer stop()
+		go func() { <-ctx.Done(); stop() }()
 	}
-	return 0
+	return exitCode(root.ExecuteContext(ctx), stderr)
+}
+
+// notifyContext is cancelled by Ctrl-C; tests replace it.
+var notifyContext = func() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt)
+}
+
+// Exit codes, as docs/CLI.md lists them.
+const (
+	exitOK        = 0
+	exitError     = 1
+	exitCancelled = 130 // stopped with Ctrl-C, as shells report for SIGINT
+)
+
+// exitCode says what went wrong, if anything, and gives the exit code.
+func exitCode(err error, stderr io.Writer) int {
+	switch {
+	case err == nil:
+		return exitOK
+	case errors.Is(err, context.Canceled):
+		_, _ = fmt.Fprintln(stderr, "Stopped.")
+		return exitCancelled
+	}
+	_, _ = fmt.Fprintln(stderr, "Error:", err)
+	return exitError
 }
 
 func newRoot(launchGUI func() error) *cobra.Command {
@@ -53,14 +89,14 @@ func newRoot(launchGUI func() error) *cobra.Command {
 		Version:       version.String(),
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
-		SilenceErrors: false,
+		SilenceErrors: true, // exitCode prints them
 		RunE: func(_ *cobra.Command, _ []string) error {
 			return launchGUI()
 		},
 	}
 	root.SetVersionTemplate("brennan {{.Version}}\n")
 	root.CompletionOptions.HiddenDefaultCmd = true
-	root.AddCommand(newVersionCmd())
+	root.AddCommand(newVersionCmd(), newScanCmd())
 	return root
 }
 

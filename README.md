@@ -9,6 +9,9 @@ Pick your albums, plug in a USB drive, and Brennan Toolkit converts and copies
 them so they play in the right order, with the album details the JB7 shows. It can
 also shrink music you already have, to save space.
 
+Before you add anything, it can check your library: which formats you have, which
+albums need a look, and which tracks are copy-protected.
+
 > **Status: early development.** There's nothing to download yet. Meanwhile, read
 > [how the JB7 stores music](docs/HOW-THE-JB7-WORKS.md) and
 > [prepare a USB drive for your JB7](docs/PREPARE-A-DRIVE.md).

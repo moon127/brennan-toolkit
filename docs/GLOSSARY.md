@@ -12,10 +12,13 @@ Terms used in these docs, in a line each.
 | **Bitrate** | How much data per second a lossy file uses, e.g. 320k. Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
 | **Brennan's CD database (`MYDB`)** | Brennan's file of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. (Not the same as the online CDDB service.) |
+| **Codec** | The method a file's sound is stored with, such as MP3, AAC or FLAC. A file's extension doesn't always say: an `.m4a` file can hold AAC or ALAC. |
 | **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
+| **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
 | **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |
 | **DRM** | Copy protection on some older iTunes purchases (`.m4p` files). Protected tracks can't be converted. |
 | **exFAT** | A newer file system many large USB drives come with. The JB7 can't read it. |
+| **ffmpeg, ffprobe** | Free programs for reading and converting audio. Brennan Toolkit uses ffprobe to read your files and ffmpeg to convert them. |
 | **FAT32** | The file system the JB7 needs on a USB drive. Drives up to 2 TB. |
 | **File system** | The way a drive organises its files. FAT32, exFAT, NTFS and APFS are file systems. |
 | **FLAC** | A lossless, compressed audio format. Good for keeping your master copies; the JB7 can't play it. |
@@ -32,6 +35,8 @@ Terms used in these docs, in a line each.
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
+| **Tags** | The details stored inside a music file: title, artist, album, track number and so on. |
+| **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
 | **WAV** | Uncompressed CD-quality audio. The JB7 plays it, but it takes about four times the space of 320k MP3 (about 10 MB a minute). |
 
 ---

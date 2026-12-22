@@ -1,6 +1,7 @@
 package drive
 
 import (
+	"os"
 	"path/filepath"
 
 	"golang.org/x/sys/windows"
@@ -11,6 +12,9 @@ import (
 func volumeInfo(path string) (fs string, free uint64, err error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
+		return "", 0, err
+	}
+	if _, err := os.Stat(abs); err != nil { // GetVolumePathName accepts a missing path
 		return "", 0, err
 	}
 	p, err := windows.UTF16PtrFromString(abs)

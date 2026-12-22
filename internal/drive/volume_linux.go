@@ -23,7 +23,7 @@ func volumeInfo(path string) (fs string, free uint64, err error) {
 		return "", 0, err
 	}
 	fs = linuxName(uint32(st.Type))              //nolint:gosec // a magic number, compared bit for bit
-	return fs, st.Bavail * uint64(st.Bsize), nil //nolint:gosec,unconvert // sizes are positive
+	return fs, st.Bavail * uint64(st.Bsize), nil //nolint:gosec // sizes are positive
 }
 
 // linuxName names a statfs magic number; "other" when it isn't known.

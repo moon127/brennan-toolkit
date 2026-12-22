@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	fyne.io/fyne/v2 v2.8.5
 	github.com/spf13/cobra v1.10.2
+	golang.org/x/text v0.45.0
 )
 
 require (
@@ -42,6 +43,5 @@ require (
 	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/net v0.35.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

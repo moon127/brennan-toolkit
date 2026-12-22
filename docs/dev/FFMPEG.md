@@ -92,6 +92,10 @@ The `ffmpeg` workflow (`.github/workflows/ffmpeg.yml`) runs when anything under
 
 ## When we bundle it
 
+Put `ffmpeg` and `ffprobe` beside the `brennan` program: the top folder of the
+Linux and Windows downloads, and `Contents/MacOS` in the macOS app. That's where
+the toolkit looks for a bundled copy (after a configured one, before `PATH`).
+
 Things the bundling step must get right:
 
 - artifacts lose the executable bit, so `chmod +x` the binaries, and test the

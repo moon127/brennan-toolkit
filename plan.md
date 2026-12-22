@@ -259,8 +259,8 @@ gives the menus (main menu → **USB Functions**):
 |---|---|---|---|
 | LY-1 | Device layout: `hardfi/music/Artist   Album/<track>.ext`, with **three spaces** between artist and album; `hardfi/playlists/` beside it (§2.0.1) | VS, IT, owner, JB7 stick | 1.0 |
 | LY-10 | Track names: JB7 style by default, with no number (`Title.ext`; VA `Track Artist   Title.ext`, three spaces), since play order comes from copy order (§2.0.1 #3). Optional `NN Title.ext` (the old tools' style, also works) | JB7 stick, owner | 1.0 |
-| LY-8 | FAT32-safe names: replace `" * / : < > ? \ |` and control characters, trim trailing dots and spaces, keep names ≤255 characters and paths within limits; files over 4 GB are refused | new | 1.0 |
-| LY-9 | Track filename = what the JB7 displays: `NN Title.ext`, with titles taken from tags where the filename is poor (e.g. iTunes `1-01 title.m4a`) | new | 1.0 |
+| LY-8 | FAT32-safe names: drop `" * / : < > ? \ |`, control and invisible format characters (as the JB7 does: "What Do I Do Now?" → `What Do I Do Now.wav`), normalise to NFC, read non-UTF-8 tags as Windows-1252, no leading dots or spaces, no trailing dots or spaces, no Windows reserved names, names ≤255 UTF-16 units (shortening the title, then the artist, never " CD<n>" or the suffix, which is capped at 64 units; room is kept for a " (2)" mark), and names unique in their folder ignoring case (`Name (2)`). Still to do: paths within limits; files over 4 GB refused (D26) | new | 1.0 |
+| LY-9 | Track filename = what the JB7 displays, with titles taken from tags where the filename is poor (e.g. iTunes `1-01 title.m4a`). The form is LY-10's (`Title.ext` by default; `NN Title.ext` optional) | new | 1.0 |
 | LY-2 | Album dir name: `Artist   Album`; `_` replaced with `-` in **every** dir and file name written to the JB7 (the JB7 doesn't support `_`) | IT, owner | 1.0 |
 | LY-3 | Multi-disc: file `D-NN Title.ext` → dir `Artist   Album CD<D>`, file `NN Title.ext` | IT | 1.0 |
 | LY-4 | Optional dir suffix (default `[DL]`): `Artist   Album [DL]` | IT | 1.0 |
@@ -452,7 +452,9 @@ Phase 8 requirement IDs get the prefix **B2-** when that phase is planned in det
 ```
 cmd/brennan/        main: no args → GUI; subcommand → CLI
 internal/
-  layout/           JB7 naming rules (LY-*)
+  layout/           device-neutral naming: clean tag text, fit FAT32 limits, unique
+                    names, parse track numbers and "Artist   Album" dirs (LY-*)
+  device/           device profiles: the JB7's music dir, formats and naming (D16)
   probe/            ffprobe wrapper: interface, real implementation, fake
   library/          scan → Artist → Album → Track model; flags (SC-*)
   ffmpeg/           find bundled/system binaries; version check
@@ -654,7 +656,7 @@ Open:
 | D4 | Bundle our own audio-only, LGPL-only ffmpeg/ffprobe, built in CI from pinned source, with the source shipped in each release; lookup order configured → bundled → `PATH` | Beginners install nothing; small; no third-party binaries; licence obligations met by construction (§3.3) | Accepted 2026-12-22 |
 | D5 | Every JB7 write goes through the paced copy, with encodes staged first | Fixes G-1; no half-written files on the device | Proposed 2026-12-22 |
 | D6 | `id` files from embedded tags by default; MusicBrainz optional | Offline, fast; iTunes tags are good (G-3) | Proposed 2026-12-22 |
-| D7 | ≥90% total coverage gate in CI, GUI included; only `main.go` excluded; exclusions need a D row | Owner's standard | Proposed 2026-12-22 |
+| D7 | ≥90% total coverage gate in CI, GUI included; only `main.go` excluded; exclusions need a D row. *Amended 2026-12-22:* the gate runs on Linux and macOS, so Windows-only files (`//go:build windows`) aren't measured. Keep them to a few lines with no branches, and have a test that runs them on the Windows CI job (the first is `internal/ffmpeg/hide_windows.go`, run by `TestExecRuns`) | Owner's standard | Proposed 2026-12-22 |
 | D8 | Way of working as microcloud-ui (§8): two-agent code review, docs review with an owner +1, commit on `main` when green, push and release only when asked | Owner's established practice | Proposed 2026-12-22 |
 | D9 | Docs in `docs/` (users) and `docs/dev/` (contributors), published to GitHub Pages; docs ship with the feature | NF-6 | Proposed 2026-12-22 |
 | D10 | Release channels: tagged releases cut by the owner, plus an `edge` pre-release from every green `main` | The owner can try each step on real hardware | Proposed 2026-12-22 |
@@ -673,6 +675,7 @@ Open:
 | D23 | Edge builds: `edge.yml` runs on every push to `main`. It calls `ci.yml` without the macOS test job, then builds with `make dist` (`scripts/package.sh`) on Linux x64 and arm64 (on Ubuntu 22.04, glibc 2.35, so Debian 12 and Raspberry Pi OS Bookworm can run them; 24.04 builds needed 2.38) and Windows x64, and in a **separate macOS job** that runs the tests first and builds a universal `.app`. `scripts/publish-edge.sh` replaces the files on one rolling `edge` pre-release, then updates the notes and moves the `edge` tag (creating either if missing). The macOS download is published by its own job, so a macOS job stuck in GitHub's queue holds nothing else up. Nothing is published if `main` has moved on. Downloads: `brennan-linux-<arch>.tar.gz`, `brennan-windows-x64.zip` (both programs, D20, checked by `pe-subsystem.py`), `brennan-macos-universal.zip` (ad-hoc-signed `Brennan Toolkit.app`, **macOS 13 or later**: Go 1.27's minimum, set explicitly so cgo code doesn't target the build machine's macOS, and checked with `vtool`), each with `LICENSE`, `THIRD_PARTY_LICENSES.txt` (every licence file in every module for all three systems, subfolders included for Fyne's fonts and GLFW's C code, plus Go's own) and a `.sha256` per file. `ci.yml` no longer runs separately for `main` | GitHub repeatedly had no macOS arm64 runner (jobs cancelled after 15 minutes, or queued for hours), which must not block the other systems; one build path (`make dist`) for edge and, later, releases | Accepted 2026-12-22 (owner +1) |
 | D24 | The ffmpeg build (realises D4): ffmpeg 9.1 and LAME 3.100, pinned by SHA-256 in `ffmpeg/build.sh`, with ffmpeg's release signature checked in CI against a committed key with a pinned fingerprint. `--disable-everything --disable-autodetect --disable-network`, then only the demuxers, decoders, encoders, muxers, parsers and filters listed in the script (plus the lavfi `sine` source, so tests can use our own build). Linux built natively on Ubuntu 22.04 (x64, arm64), Windows cross-compiled on Linux with mingw-w64 and linked statically, macOS universal (macOS 13) via `lipo`. `ffmpeg/smoke-test.sh` checks the licence and configuration and round-trips every format, on each system including Windows. The workflow keeps the binaries and an `ffmpeg-source` artifact; bundling into edge and release builds comes later | Built locally on macOS (both architectures, about 3.7 MB each, all smoke tests pass on both slices; Homebrew's GPL build fails the licence checks as it should). One build script for all systems keeps the source offer simple. *Amended after review, same day:* zlib 1.4 (pinned, static) added with the JPEG, PNG and BMP decoders, because the MP3 and M4A writers can't copy cover art they can't size; more PCM decoders (8-bit, 64-bit float, A-law, µ-law); `ffmpeg/testdata/` fixtures read and art-copied in the smoke test; `ffmpeg/check-linkage.sh` fails a build that needs a non-system library or glibc above 2.35; the signature check accepts only the pinned key | Accepted 2026-12-22 |
 | D25 | Releases: a tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, a pre-release) on `main` runs `release.yml`: the full CI including macOS, builds of all four downloads with `make dist` (the Linux build must report the tag's version), then `scripts/publish-release.sh` makes a **draft** GitHub release with a `.sha256` per file and notes from the commit subjects since the last stable release. A `gate` job checks the tag before any build. It refuses tags not on `main`, malformed tags, a tag moved while the builds ran, already-published releases, and carrying on when GitHub can't say whether the release exists; the build gets the tag's version explicitly and must report exactly it, on glibc 2.35 at most | Stable releases are the owner's call (D22): a draft adds a second gate, since publishing is a separate, deliberate step by the owner, and a mistaken tag can't publish anything. Unlike edge, a release waits for every system (no rolling partial uploads), so the macOS build is in the main matrix | Accepted 2026-12-22 (workflow built; no release cut) |
+| D26 | Names on the device are built from parts. Each tag value is cleaned on its own (`layout.Clean`: Windows-1252 for non-UTF-8, NFC, illegal, control and format characters dropped, whitespace collapsed), then the device's replacements, then a stand-in ("Unknown Artist", "Unknown Album", "Unknown Track") if nothing is left. The parts are shortened to fit (title first, but keeping half the room), joined with the separator, and finished (`layout.Finish`). Every name is then claimed in its folder (`layout.Taken`, ignoring case), so repeated titles become `Intro (2).mp3`. Profiles are built fresh by `device.JB7()` and looked up by ID | Code review found that cleaning the joined name let "AC / DC" become "AC  DC", which reads back as a separator; that shortening the joined name cut " CD2" so discs merged; that empty tags lost the separator; and that repeated titles, common with JB7-style names (no number), would overwrite each other. A mutable package-level profile could be changed for every caller | Accepted 2026-12-22 |
 
 ## 13. Status
 
@@ -789,6 +792,16 @@ Open:
   tested against a stand-in `gh` in a throwaway repo; `docs/dev/RELEASING.md`.
   No tag has been pushed: the first real run will be the first release, which is
   the owner's call.
+- **Phase 1 started**: `internal/layout` (naming helpers and the old tools' parsing
+  cases), `internal/device` (the JB7 profile: music dir, formats, album and track
+  names) and `internal/ffmpeg` (finding ffmpeg and ffprobe, running them, the
+  version). Reviewed by two agents, which led to D26 (names from cleaned parts,
+  stand-ins, lengths that keep " CD<n>", unique names), and in `ffmpeg`: a
+  cancelled run reports the cancel; a `Cmd`/`Run` shape that streams output, for
+  progress; errors keep ffmpeg's last three lines; a bundled copy without its
+  executable bit is skipped; a configured program is used as it is; the ffprobe
+  beside ffmpeg is preferred; Homebrew's folders are tried on macOS (an app opened
+  from Finder doesn't get them on PATH); D7 amended for Windows-only files.
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.
 - Waiting on the owner: the JB7 menus (above), live tests L-2 to L-5 when

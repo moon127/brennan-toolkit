@@ -1,0 +1,255 @@
+// Package layout holds device-neutral naming helpers: cleaning tag text into
+// FAT32-safe name parts, fitting names to FAT32's length limit, keeping names
+// unique, and reading track numbers, disc prefixes and "Artist   Album" folder
+// names (LY-3, LY-5..LY-8). Device rules, such as the JB7's three-space album
+// folders and its ban on "_", live in package device (D16).
+//
+// Names are built from parts: each tag value goes through Clean on its own, the
+// parts are shortened with Fit, joined, and finished with Finish. Cleaning the
+// parts before joining matters: dropping "/" from "AC / DC" after joining would
+// leave two spaces, which reads back as an "Artist   Album" separator.
+package layout
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/unicode/norm"
+)
+
+// MaxNameUnits is FAT32's limit for one long file name, in UTF-16 code units.
+const MaxNameUnits = 255
+
+// MarkRoom is the room name builders leave for Taken's " (2)" mark (up to
+// " (9999)"), so making a name unique never cuts its end.
+const MarkRoom = 7
+
+// fatIllegal are the characters FAT32 doesn't allow in names. They're dropped,
+// as the JB7 itself does ("What Do I Do Now?" becomes "What Do I Do Now.wav").
+const fatIllegal = `"*/:<>?\|`
+
+// reserved are names Windows can't create on any drive, with or without an
+// extension ("NUL.tar.gz" counts as NUL).
+var reserved = map[string]bool{
+	"CON": true, "PRN": true, "AUX": true, "NUL": true,
+	"COM1": true, "COM2": true, "COM3": true, "COM4": true, "COM5": true,
+	"COM6": true, "COM7": true, "COM8": true, "COM9": true,
+	"LPT1": true, "LPT2": true, "LPT3": true, "LPT4": true, "LPT5": true,
+	"LPT6": true, "LPT7": true, "LPT8": true, "LPT9": true,
+	"COM¹": true, "COM²": true, "COM³": true, "LPT¹": true, "LPT²": true, "LPT³": true,
+}
+
+// Clean turns one tag value into a safe name part (LY-8):
+//   - text that isn't valid UTF-8 is read as Windows-1252, which is what old ID3v1
+//     tags hold ("Bj\xf6rk" becomes "Björk");
+//   - it's normalised to NFC, so macOS's decomposed names match;
+//   - FAT32-illegal characters, control characters and invisible format
+//     characters (byte-order marks, zero-width and direction marks) are dropped;
+//   - whitespace is collapsed to single spaces and trimmed, so no part can fake a
+//     separator made of spaces.
+//
+// The result can be empty: the caller picks a stand-in such as "Unknown Artist".
+func Clean(s string) string {
+	s = norm.NFC.String(fixEncoding(s))
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case unicode.IsSpace(r):
+			b.WriteRune(' ')
+		case keepFormat(r):
+			b.WriteRune(r)
+		case unicode.Is(unicode.Cc, r), unicode.Is(unicode.Cf, r), r == utf8.RuneError,
+			strings.ContainsRune(fatIllegal, r):
+			// dropped
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// keepFormat: the invisible characters that change what text means, so stay:
+// zero-width joiner and non-joiner (emoji sequences, Persian and Indic spelling)
+// and the tag characters of subdivision flags such as England's.
+func keepFormat(r rune) bool {
+	return r == '\u200c' || r == '\u200d' || (r >= 0xe0020 && r <= 0xe007f)
+}
+
+// fixEncoding reads each byte that isn't part of valid UTF-8 as Windows-1252, and
+// keeps the valid parts: "Björk\xff" becomes "Björkÿ", not "BjÃ¶rkÿ".
+func fixEncoding(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			r = charmap.Windows1252.DecodeByte(s[i])
+		}
+		b.WriteRune(r)
+		i += size
+	}
+	return b.String()
+}
+
+// Units is the length of s in UTF-16 code units, as FAT32 counts it.
+func Units(s string) int { return len(utf16.Encode([]rune(s))) }
+
+// Fit shortens s to at most n UTF-16 units without splitting a character, and
+// trims any space or dot left at the cut.
+func Fit(s string, n int) string {
+	if Units(s) <= n {
+		return s
+	}
+	used := 0
+	for i, r := range s {
+		w := utf16.RuneLen(r)
+		if used+w > n {
+			return strings.TrimRight(s[:i], " .")
+		}
+		used += w
+	}
+	return s
+}
+
+// Finish makes a joined name usable as one file or folder name: no leading dots
+// or spaces (macOS and Linux hide dot names, and "._" names are AppleDouble
+// clutter), no trailing dots or spaces, not a Windows reserved name, and within
+// MaxNameUnits. ext ("mp3", or "" for a folder) is kept whole. Callers fit the
+// parts first, so the cut here is only a backstop.
+func Finish(name, ext string) string {
+	name = strings.TrimLeft(name, " .")
+	name = strings.TrimRight(name, " .")
+	if name == "" {
+		name = "Unknown"
+	}
+	first, rest, _ := strings.Cut(name, ".")
+	if reserved[strings.ToUpper(strings.TrimRight(first, " "))] {
+		name = strings.TrimRight(first, " ") + "-"
+		if rest != "" {
+			name += "." + rest
+		}
+	}
+	if ext == "" {
+		return Fit(name, MaxNameUnits)
+	}
+	ext = "." + ext
+	return Fit(name, MaxNameUnits-Units(ext)) + ext
+}
+
+// Taken records the names already used in one folder, compared as FAT32 (and
+// macOS) compare them: ignoring case. The zero value is not usable; use
+// make(Taken).
+type Taken map[string]bool
+
+func key(s string) string { return cases.Fold().String(norm.NFC.String(s)) }
+
+// Add records a name already in the folder.
+func (t Taken) Add(name string) { t[key(name)] = true }
+
+// ClaimFile claims a file name such as "Intro.mp3", keeping its extension
+// after any " (2)" mark.
+func (t Taken) ClaimFile(file string) string {
+	if i := strings.LastIndexByte(file, '.'); i > 0 {
+		return t.Claim(file[:i], file[i+1:])
+	}
+	return t.Claim(file, "")
+}
+
+// ClaimDir claims a folder name. Dots in it are not an extension.
+func (t Taken) ClaimDir(dir string) string { return t.Claim(dir, "") }
+
+// Claim returns name+"."+ext (or name, when ext is empty) if it's free, or else
+// the first free "name (2).ext", "name (3).ext", ..., and records it. So two
+// tracks called "Intro" never overwrite each other. name is finished first
+// (see Finish), so the result is always a usable name.
+func (t Taken) Claim(name, ext string) string {
+	name = Finish(name, "")
+	dot := ""
+	if ext != "" {
+		dot = "." + ext
+	}
+	for n := 1; ; n++ {
+		mark := ""
+		if n > 1 {
+			mark = " (" + strconv.Itoa(n) + ")"
+		}
+		candidate := Fit(name, MaxNameUnits-Units(mark+dot)) + mark + dot
+		if !t[key(candidate)] {
+			t[key(candidate)] = true
+			return candidate
+		}
+	}
+}
+
+// HasTrackNumber reports whether a file name starts with a track number: digits
+// followed by one of " . - _ )" (LY-5). "1-01 Title.m4a" (disc-track) counts.
+func HasTrackNumber(name string) bool {
+	stem := name
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		stem = name[:i]
+	}
+	i := 0
+	for i < len(stem) && stem[i] >= '0' && stem[i] <= '9' {
+		i++
+	}
+	if i == 0 || i == len(stem) {
+		return false
+	}
+	return strings.IndexByte(" .-_)", stem[i]) >= 0
+}
+
+var leadingNumber = regexp.MustCompile(`^\d+\s+`)
+
+// StripTrackNumber removes a leading "NN " track number (LY-6).
+func StripTrackNumber(name string) string {
+	return leadingNumber.ReplaceAllString(name, "")
+}
+
+var discPrefix = regexp.MustCompile(`^(\d+)-(\d+\s.*)$`)
+
+// ParseDiscPrefix splits iTunes' "D-NN Title.ext" into the disc number and
+// "NN Title.ext" (LY-3). ok is false if there's no such prefix.
+func ParseDiscPrefix(name string) (disc int, rest string, ok bool) {
+	m := discPrefix.FindStringSubmatch(name)
+	if m == nil {
+		return 0, name, false
+	}
+	d, err := strconv.Atoi(m[1])
+	if err != nil || d == 0 {
+		return 0, name, false
+	}
+	return d, m[2], true
+}
+
+var (
+	twoOrMoreSpaces = regexp.MustCompile(` {2,}`)
+	bracketSuffix   = regexp.MustCompile(`\s*\[[^\[\]]*\]\s*$`)
+)
+
+// ParseAlbumDir splits an "Artist   Album" folder name on its first run of two or
+// more spaces and strips trailing "[...]" suffixes such as "[DL]" from the album
+// (LY-7). A name with no such run is returned as both artist and album.
+func ParseAlbumDir(dir string) (artist, album string) {
+	dir = strings.TrimSpace(dir)
+	parts := twoOrMoreSpaces.Split(dir, 2)
+	if len(parts) != 2 {
+		return dir, dir
+	}
+	album = parts[1]
+	for {
+		s := bracketSuffix.ReplaceAllString(album, "")
+		if s == album {
+			break
+		}
+		album = s
+	}
+	return strings.TrimSpace(parts[0]), strings.TrimSpace(album)
+}

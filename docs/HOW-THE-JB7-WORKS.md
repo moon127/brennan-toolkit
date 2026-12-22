@@ -1,25 +1,37 @@
 # How the JB7 stores music
 
 This page explains what the Brennan JB7 expects to find on a USB drive: the
-folders, the names, the files and the formats. You don't need to know any of this
-to use Brennan Toolkit, which takes care of it for you. It's here if you're curious,
-or if something goes wrong and you want to understand why.
+folders, the names, the files and the formats. You don't need any of this to use
+Brennan Toolkit, which takes care of it for you. It's here if you're curious, or if
+something goes wrong and you want to understand why. Words you don't know are in
+the [glossary](GLOSSARY.md).
+
+## How music gets onto a JB7
+
+The JB7 keeps its music on its own internal disk. A USB drive is how music moves
+on and off it: the JB7 **backs up** music to a USB drive, and **restores** music
+from one. Brennan Toolkit prepares a USB drive with your albums laid out exactly
+as the JB7 expects, ready for the JB7 to restore from.
 
 ## The short version
 
-- The JB7 plays only **WAV** and **MP3** files.
-- The drive must be formatted **FAT32**.
+- The JB7 plays only **WAV** and **MP3** files. Not sure which? Use **MP3 320k**: it
+  sounds excellent and takes about a quarter of the space of WAV.
+- The USB drive must be formatted **FAT32** (not exFAT or NTFS), and at most
+  2 TB. See [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md).
 - Music lives in `hardfi/music/`, one folder per album, named
   `Artist   Album` with **three spaces** between the artist and the album.
-- The `hardfi` and `music` folders **must be made by the JB7 itself**. Folders
-  with the same names made on a Mac, Windows or Linux computer are ignored.
-- Tracks play in the order they were **copied into the album folder**, not in
-  alphabetical order. They need to be copied one at a time, in order.
+- The `hardfi` and `music` folders **must be made by the JB7 itself**. On a Mac or
+  Windows computer, folders with those names made by hand are ignored.
+- As far as we can tell, tracks play in the order they were **added to the album
+  folder**, not in alphabetical order. They need to be copied one at a time, in
+  order.
 
 ## What's on a drive the JB7 has backed up to
 
 ```
 USB drive (FAT32)
+├── MYDB            (only if you've put Brennan's CD database on the drive)
 └── hardfi/
     ├── playlists/
     └── music/
@@ -30,7 +42,7 @@ USB drive (FAT32)
             └── …
 ```
 
-- **`hardfi/`** is the JB7's own folder. Everything it reads or writes is in here.
+- **`hardfi/`** is the JB7's own folder. Everything it backs up goes in here.
 - **`music/`** holds one folder per album.
 - **Album folders** are named `Artist   Album`. For compilations the JB7 uses
   `Various` as the artist.
@@ -38,56 +50,72 @@ USB drive (FAT32)
   `Track Artist   Title.wav`, again with three spaces.
 - **`id`** is a small text file listing the album's details (see below).
 - **`playlists/`** holds playlists.
-
-You may also find a large file called `MYDB` at the top of the drive. That's
-Brennan's CD database (see the [glossary](GLOSSARY.md)), not part of your music.
+- **`MYDB`**, if present, is Brennan's CD database (see the [glossary](GLOSSARY.md)).
+  It isn't part of your music.
 
 ## Why you can't just drag and drop
 
 ### The `hardfi` and `music` folders must come from the JB7
 
-If you make a `hardfi` folder on your computer and copy music into it, the JB7
-won't see any of it. The easy fix is to let the JB7 create the folders: plug the
-drive into the JB7 and back up a few tracks to it. Then you can add albums inside
-the `hardfi/music` folder it made.
+If you make a `hardfi` folder on a Mac or Windows computer and copy music into it,
+the JB7 won't see any of it. The easy fix is to let the JB7 create the folders: see
+[Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md). After that, albums can be
+added inside the `hardfi/music` folder it made.
 
-### Play order comes from copy order
+### Play order comes from the order files are added
 
-The JB7 plays an album's tracks in the order their files were created in the
-album folder. If you drag a whole album at once, your computer may copy several
-files at the same time, in any order, and the album plays shuffled. Copying one
-file at a time, first track first, keeps the order right. This is what JB7
-Toolkit does.
+As far as we can tell, the JB7 plays an album's tracks in the order their files
+were added to the album folder, not by their names or dates. If you drag a whole
+album at once, your computer may copy several files at the same time, in any
+order, and the album can play shuffled. Copying one file at a time, first track
+first, keeps the order right. This is what Brennan Toolkit does.
 
 For the same reason, if you replace one track in an album that's already on the
-drive, it may end up playing out of place. Brennan Toolkit rewrites the whole album
-instead.
+drive, it may end up playing out of place. Brennan Toolkit rewrites the whole
+album instead.
+
+**Until Brennan Toolkit is ready**, you can do this by hand: copy an album's tracks
+into its folder one at a time, first track first, waiting for each copy to finish.
 
 ### Hidden files from your computer
 
-Macs add hidden files (whose names start with `._`) and folders such as
-`.Spotlight-V100` to any drive they touch. These can take up the "slots" in an
-album folder that set the play order, so Brennan Toolkit avoids creating them and
-removes any it finds.
+A Mac adds a hidden file whose name starts with `._` beside every file and folder
+it creates on the drive. It also adds hidden folders such as `.Spotlight-V100` and
+`.fseventsd` at the top of any drive it touches. The `._` files sit between your
+tracks in the album folder and can upset the play order, so Brennan Toolkit avoids
+creating them and removes any it finds. It only ever removes these hidden Mac
+files, never your music.
+
+## Names
+
+- Some characters can't be used in file names on a FAT32 drive (`" * / : < > ? \ |`).
+  They're dropped from file names, so `What Do I Do Now?` becomes the file
+  `What Do I Do Now.wav`, but they're kept in the `id` file.
+- The JB7 doesn't accept `_` in names, so Brennan Toolkit replaces it with `-`.
 
 ## Formats
 
+Not sure? Use **MP3 320k**. Choose WAV only if you have plenty of space and want an
+exact CD-quality copy.
+
 | Format | Plays on the JB7? | Notes |
 |---|---|---|
-| WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. Large: about 10 MB a minute. |
-| MP3 | Yes | About 2.4 MB a minute at 320k. Not sure which bitrate? Use 320k. |
-| FLAC | No | Keep these as your master copies; Brennan Toolkit converts them on the way. |
-| AAC / ALAC (`.m4a`) | No | Converted on the way. |
-| Protected iTunes files (`.m4p`) | No | Can't be converted. See your iTunes purchase history for DRM-free downloads. |
+| MP3 | Yes | About 2.4 MB a minute at 320k. |
+| WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. About 10 MB a minute. Higher-resolution sources (such as 24-bit, 96 kHz) are converted to CD quality. |
+| FLAC | No | Keep FLAC as your master copies on your computer. Brennan Toolkit converts it to MP3 or WAV when it copies to the drive. |
+| AAC / ALAC (`.m4a`) | No | Converted to MP3 or WAV when copied to the drive. |
+| Protected iTunes files (`.m4p`) | No | Can't be converted. If you bought them from Apple, you may be able to download them again without protection from your purchase history in the Music app or iTunes. |
 
 ## The `id` file
 
-Each album folder can hold a text file called `id`, describing the album:
+Each album folder can hold a text file called `id`, describing the album. Here's
+the one the JB7 wrote for the compilation above, where the year and genre lines
+are empty:
 
 ```
 Various / Ladykillers - 23 Tracks To Die For
-(year: may be empty)
-(genre: may be empty)
+
+
 Garbage / Stupid Girl
 Sleeper / What Do I Do Now?
 …
@@ -97,23 +125,34 @@ Sleeper / What Do I Do Now?
 - Line 2: the year. Line 3: the genre. Either may be empty.
 - Then one line per track: the title, or `Track Artist / Title` on a compilation.
 
-The JB7 doesn't need an `id` file to play an album.
+The JB7's own `id` files list every track on the CD, even tracks that aren't on
+the drive. As far as we know, the JB7 doesn't need an `id` file to play an album.
 
 ## Advanced
 
 ### Why the JB7 ignores computer-made `hardfi` folders
 
-FAT32 stores every name as an old-style 8.3 short name in capitals. Names that
-don't fit also get a separate long-name entry. A short, all-lowercase name like
-`hardfi` fits, so Windows, macOS and Linux store it as `HARDFI` with a
-"lowercase" flag and no long-name entry.
+FAT32 stores every name as an old-style 8.3 short name (up to 8 characters plus a
+3-character extension, in capitals). Names that aren't valid 8.3 names also get a
+separate long-name entry. A short, all-lowercase name like `hardfi` can be stored
+without one: Windows and macOS store it as `HARDFI` with a "lowercase" flag and no
+long-name entry.
 
-The JB7 always writes a long-name entry, even for `hardfi`, and it looks names up
-through those entries only. A computer-made `hardfi` has none, so the JB7 can't find
-it. Album folders and track names are long enough to always get a long-name entry,
-which is why they work wherever they were made.
+The JB7 always writes a long-name entry, even for `hardfi`, and it most likely looks
+names up through those entries only. A `hardfi` made on a Mac or Windows computer has
+none, so the JB7 can't find it.
 
-| Name | As the JB7 writes it | As a computer writes it |
+Album folder and track names contain spaces, capitals or more than 8 characters,
+so every operating system writes a long-name entry for them. That's why they work
+wherever they were made. A short all-lowercase name such as `id` or `intro.wav`
+doesn't get one. Whether the JB7 reads an `id` file made on a computer hasn't been
+tested yet.
+
+Linux is different: by default it writes a long-name entry for any name that isn't
+all capitals, so a `hardfi` made on Linux may be accepted. This hasn't been tested
+yet.
+
+| Name | As the JB7 writes it | As a Mac writes it |
 |---|---|---|
 | `hardfi` | long name `hardfi`, short name `HARDFGHJ` | short name `HARDFI` + lowercase flag, no long name |
 | `music` | long name `music`, short name `MUSICHAY` | short name `MUSIC` + lowercase flag, no long name |
@@ -127,7 +166,7 @@ same.
 
 ### WAV header
 
-WAV files written for the JB7 use a plain 44-byte header (`RIFF`, `fmt `, `data`),
+WAV files written for the JB7 use a plain 44-byte header (`RIFF`, `fmt `, `data`):
 PCM, 16-bit, 44,100 Hz, 2 channels, with no extra chunks.
 
 ---

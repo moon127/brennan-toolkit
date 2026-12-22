@@ -4,25 +4,35 @@ Terms used in these docs, in a line each.
 
 | Term | Meaning |
 |---|---|
-| **8.3 name** | The old DOS-style short name (up to 8 letters, a dot, 3 letters, in capitals) that FAT32 keeps for every file and folder, alongside any long name. |
+| **8.3 name** | The old DOS-style short name FAT32 keeps for every file and folder: up to 8 characters plus a 3-character extension, stored in capitals, alongside any long name. |
 | **AAC** | A lossy audio format used by Apple Music and iTunes, usually in `.m4a` files. The JB7 can't play it. |
 | **ALAC** | Apple Lossless: a lossless format, also in `.m4a` files. The JB7 can't play it. |
 | **Album folder** | On the JB7, a folder named `Artist   Album` (three spaces between them) holding one album's tracks. |
+| **Back up (on the JB7)** | The JB7 copies music from its internal disk to a USB drive. Nothing on the JB7 is deleted. |
 | **Bitrate** | How much data per second a lossy file uses, e.g. 320k. Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
-| **CDDB / `MYDB`** | Brennan's database of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. |
+| **Brennan's CD database (`MYDB`)** | Brennan's file of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. (Not the same as the online CDDB service.) |
+| **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
+| **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |
 | **DRM** | Copy protection on some older iTunes purchases (`.m4p` files). Protected tracks can't be converted. |
-| **FAT32** | The file system the JB7 needs on a USB drive. Most drives come formatted with it or with exFAT. |
+| **exFAT** | A newer file system many large USB drives come with. The JB7 can't read it. |
+| **FAT32** | The file system the JB7 needs on a USB drive. Drives up to 2 TB. |
+| **File system** | The way a drive organises its files. FAT32, exFAT, NTFS and APFS are file systems. |
 | **FLAC** | A lossless, compressed audio format. Good for keeping your master copies; the JB7 can't play it. |
+| **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
 | **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. |
 | **Lossless** | A format that keeps every bit of the original sound (WAV, FLAC, ALAC). |
 | **Lossy** | A format that saves space by discarding sound you're unlikely to hear (MP3, AAC). |
 | **Long name (LFN)** | The full file or folder name FAT32 stores alongside the 8.3 name. The JB7 only recognises names stored this way. |
+| **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
-| **VA (Various Artists)** | A compilation album; the JB7 writes these as `Various   Album`. |
-| **WAV** | Uncompressed CD-quality audio. The JB7 plays it, but it takes about ten times the space of MP3. |
+| **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
+| **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
+| **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
+| **Rip** | Copy the tracks from an audio CD into files. |
+| **WAV** | Uncompressed CD-quality audio. The JB7 plays it, but it takes about four times the space of 320k MP3 (about 10 MB a minute). |
 
 ---
 

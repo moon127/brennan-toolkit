@@ -548,8 +548,8 @@ heading, no decision IDs in user docs, a glossary, and a footer back to the inde
 - **Docs review** by two agents: a technical user who knows audio files and the
   command line but not the JB7, and a newcomer who just bought a JB7. Their
   findings go to the owner as a proposal, and nothing is applied before a +1.
-- Commit on `main` when a piece of work is done and green. Push only when asked.
-  Releases only when the owner says so.
+- Commit on `main` when a piece of work is done and green, and push it: CI and an
+  edge build follow automatically (D22). Releases only when agreed with the owner.
 - Plain, concise reports: what changed, what was verified, what's left, and what
   wasn't tested.
 
@@ -642,6 +642,7 @@ Open:
 | D19 | Device output copies the JB7's own conventions from the real stick (§2.0.1): `hardfi/music/`, JB7-style track names, ordered copy with album rewrites, `id` files with `CR CR LF` and `Various`, CD-format WAV. The old tools' variants that also work stay as options | Ground truth beats the old tools' assumptions; matching the device's own bytes is the safest choice for an inflexible firmware | Accepted 2026-12-22 |
 | D20 | Windows: build with `-H windowsgui` (no console window on double-click), and when started with arguments from a terminal, attach to the parent console (`AttachConsole(ATTACH_PARENT_PROCESS)`) so CLI output appears. The alternative is two executables (`jb7.exe` + `jb7-cli.exe`) | One download that works both ways; found in code review | Proposed 2026-12-22 |
 | D21 | Rename to **Brennan Toolkit**: repo `moon127/brennan-toolkit`, app "Brennan Toolkit" ("Toolkit for Brennan players"), command `brennan`, MIT. The brand is used descriptively, with an "Unofficial: not made by, endorsed by or affiliated with Brennan" disclaimer in the README, the docs, the app and the CLI help, and no Brennan logo | The app will serve the B2/B3/BB1 too (D17), so a JB7-only name would mislead. The brand in the repo name helps people find it, and the disclaimer avoids implying it's official. Renamed before any release, while it was cheap | Accepted 2026-12-22 (owner chose option A) |
+| D22 | Push to `main` whenever work is done and green. CI runs on every push, and every green `main` becomes an edge build automatically. Tagged releases are cut only when the owner and session agree | Owner, 2026-12-22: "auto push to edge and CI and we agree when to push releases like I did for microcloud" | Accepted 2026-12-22 |
 
 ## 13. Status
 
@@ -696,8 +697,12 @@ Open:
   - evaluating the native-dialog library;
   - repo rulesets (need the owner's OK);
   - the README download section;
-  - the docs-review proposals (waiting for the owner's +1).
-- Waiting on the owner: the docs-review proposals (+1), live tests L-2 to L-5 when
+  - the JB7's USB backup and restore menu steps for `docs/PREPARE-A-DRIVE.md`
+    (owner, tonight); confirm that restoring adds to the JB7's music rather than
+    replacing it (the glossary currently says it copies onto the internal disk).
+- Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
+  including a new beginner page, `docs/PREPARE-A-DRIVE.md`.
+- Waiting on the owner: the JB7 menus (above), live tests L-2 to L-5 when
   the JB7 is next on, and a single-artist JB7 backup (Q13). Repo settings
   (rulesets) and publishing workflows need the owner's OK before they're switched
   on.

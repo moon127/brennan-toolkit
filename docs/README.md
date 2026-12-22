@@ -16,6 +16,7 @@ New here? Words you don't know are in the [glossary](GLOSSARY.md).
 
 | Guide | What's in it |
 |---|---|
+| [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) | Check the drive is FAT32, and let the JB7 create the folders it needs |
 | [How the JB7 stores music](HOW-THE-JB7-WORKS.md) | The folders, names and files the JB7 expects on a USB drive, and why you can't just drag and drop |
 | [Glossary](GLOSSARY.md) | JB7, audio and file-system terms, in a line each |
 

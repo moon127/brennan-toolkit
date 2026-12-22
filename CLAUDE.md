@@ -19,9 +19,11 @@ that prepares music for **Brennan** players (the JB7 now; B2, B3 and BB1 in Phas
 
 - **Commits:** author and committer are the owner (repo-local `git config user.name`
   and `user.email` are already set). Commit on `main` when a piece of work is done and
-  green. **Don't push unless asked.** Messages end with the `Co-Authored-By` line only:
-  no `Claude-Session:` trailer and no claude.ai session URL (a commit-msg hook will
-  enforce this once `make hooks` exists). Use plain, descriptive subjects written for
+  green, **and push it** (owner, 2026-12-22, D22): CI runs and, once the edge
+  workflow exists, every green push becomes an edge build. Then check the CI run and
+  fix anything red straight away. Messages end with the `Co-Authored-By` line only:
+  no `Claude-Session:` trailer and no claude.ai session URL (`make hooks` installs a commit-msg
+  hook that enforces this). Use plain, descriptive subjects written for
   a reader, because they become the release notes.
 - **Tests in the same commit** as every change. Total coverage **≥90%**, enforced in
   CI. Adding a coverage exclusion needs a `D` row.
@@ -42,7 +44,7 @@ that prepares music for **Brennan** players (the JB7 now; B2, B3 and BB1 in Phas
     intro saying what the page covers;
   - "Before you start" lists what's needed; then say what success looks like and
     what the usual failures are;
-  - give a default for the unsure ("Not sure? Choose MP3 256k"), and put the deep
+  - give a default for the unsure ("Not sure? Choose MP3 320k"), and put the deep
     parts under an **Advanced** heading;
   - no decision or requirement IDs, phase names or release tags in user docs. Design
     history belongs in `plan.md` and `docs/dev/`;
@@ -53,10 +55,10 @@ that prepares music for **Brennan** players (the JB7 now; B2, B3 and BB1 in Phas
   **technical user** who knows audio formats and the command line but not the JB7.
   The other is a **newcomer** who has just bought a JB7. Put their findings to the
   owner as a proposal and wait for a +1 before applying them.
-- **Outward-facing actions** need the owner's say-so: creating the repo, changing
-  repo settings, pushing, tagging, releasing, publishing docs.
-- **Stable releases are the owner's call.** Edge builds from `main` are fine once
-  agreed.
+- **Outward-facing actions** beyond pushing `main` need the owner's say-so: repo
+  settings (rulesets, Pages, secrets), tags, releases, publishing docs.
+- **Stable releases are the owner's call** (D22), agreed each time, as in
+  microcloud-ui. Pushing to `main` and edge builds don't need asking.
 - **JB7 domain rules must not regress** (see plan §2.0.1, the real stick): albums go
   in `hardfi/music/Artist   Album/`, with three spaces. **Every write to a JB7 drive
   is one file at a time, in track order, into a fresh album dir** (the JB7 plays in

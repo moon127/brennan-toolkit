@@ -18,15 +18,17 @@ Each build will produce:
 - the bundled ffmpeg and its source;
 - a `SHA256SUMS` file.
 
-The builds are unsigned (see the getting-started guide for how to open them the
-first time).
+The builds are unsigned. How to open them the first time will be in the user
+guide.
 
 ## Steps (intended)
 
-1. Set the version, commit `Release X.Y.Z`, and run `make check`.
+1. Run `make check` on the commit to release. (The version comes from the tag:
+   the Makefile and the release build read it with `git describe`.)
 2. Tag and push: `git tag -a vX.Y.Z -m "Brennan Toolkit X.Y.Z"`, then
    `git push origin main vX.Y.Z`.
-3. Commit `Back to development: X.Y.(Z+1)-dev`.
+3. Untagged builds after that report the default version in
+   `internal/version/version.go`; bump it to the next `X.Y.(Z+1)-dev`.
 
 **Stable releases are the owner's call.** Commit subjects become the release
 notes, so write them for a reader.

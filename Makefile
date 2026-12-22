@@ -18,7 +18,7 @@ APP_LDFLAGS := $(LDFLAGS) -H windowsgui -X $(PKG)/internal/cli.AppOnly=true
 COVERAGE_MIN ?= 90
 DEFAULT_VERSION := $(shell sed -n 's/^var Version = "\(.*\)"/\1/p' internal/version/version.go)
 
-.PHONY: help build run test cover lint fmt check hooks clean licenses dist
+.PHONY: help build run test cover lint fmt check hooks clean licenses dist shell-scripts
 
 help:            ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -45,10 +45,16 @@ cover: test      ## write and open the HTML coverage report
 	$(GO) tool cover -html=coverage.gate.out -o coverage.html
 	@open coverage.html 2>/dev/null || xdg-open coverage.html
 
-lint:            ## gofmt check, go vet, golangci-lint
+SHELL_SCRIPTS := scripts/*.sh scripts/pre-commit scripts/commit-msg ffmpeg/*.sh
+
+shell-scripts:   ## list the shell scripts that shellcheck checks (CI uses this)
+	@echo $(SHELL_SCRIPTS)
+
+lint:            ## gofmt check, go vet, golangci-lint, shellcheck
 	@test -z "$$(gofmt -l .)" || { echo "gofmt needed on:"; gofmt -l .; exit 1; }
 	$(GO) vet ./...
 	golangci-lint run
+	shellcheck $(SHELL_SCRIPTS)
 
 fmt:             ## format the code
 	golangci-lint fmt

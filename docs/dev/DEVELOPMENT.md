@@ -12,6 +12,9 @@ How to build Brennan Toolkit from source and run its checks.
   - Windows: a MinGW-w64 GCC on `PATH`, plus `make` and bash (MSYS2 or Git Bash provide them).
 - **golangci-lint** v2.16.0, the version CI pins: `brew install golangci-lint`, or see
   <https://golangci-lint.run/welcome/install/>. An older v2 may disagree with CI.
+- **shellcheck**, for the shell scripts: `brew install shellcheck` or
+  `sudo apt-get install shellcheck`. With it installed, actionlint also checks the
+  shell inside the workflows, as CI does.
 
 ## Build and run
 
@@ -32,7 +35,7 @@ the app. A plain `go build` or `go run` gives the console program.
 ## Checks
 
 ```bash
-make lint       # gofmt, go vet, golangci-lint
+make lint       # gofmt, go vet, golangci-lint, shellcheck
 make test       # tests (race detector), the 90% coverage gate, the script tests
 make check      # both: exactly what CI runs
 make cover      # opens an HTML coverage report

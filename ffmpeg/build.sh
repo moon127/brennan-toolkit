@@ -132,9 +132,9 @@ linux-x64 | linux-arm64)
   ;;
 windows-x64)
   cross=x86_64-w64-mingw32
-  lame_host=(--host=$cross)
+  lame_host=("--host=$cross")
   export CC=$cross-gcc AR=$cross-ar RANLIB=$cross-ranlib
-  ff+=(--enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=$cross-
+  ff+=(--enable-cross-compile --target-os=mingw32 --arch=x86_64 "--cross-prefix=$cross-"
     --enable-w32threads --extra-ldflags=-static)
   exe=.exe
   ;;
@@ -163,6 +163,7 @@ fi
 (
   cd "$work/zlib-$ZLIB_VERSION" || exit 1
   for c in adler32 compress crc32 deflate gzclose gzlib gzread gzwrite infback inffast inflate inftrees trees uncompr zutil; do
+    # shellcheck disable=SC2086 # cflags is several flags, meant to split
     ${CC:-cc} $cflags -DHAVE_UNISTD_H -c "$c.c" -o "$c.o" || exit 1
   done
   ${AR:-ar} rcs libz.a ./*.o || exit 1
@@ -197,9 +198,9 @@ config=(
   --enable-avcodec --enable-avformat --enable-avfilter --enable-swresample
   --enable-avdevice --enable-indev=lavfi
   --enable-libmp3lame --enable-zlib
-  --enable-demuxer=$DEMUXERS --enable-decoder=$DECODERS --enable-encoder=$ENCODERS
-  --enable-muxer=$MUXERS --enable-parser=$PARSERS --enable-filter=$FILTERS
-  --enable-protocol=$PROTOCOLS
+  "--enable-demuxer=$DEMUXERS" "--enable-decoder=$DECODERS" "--enable-encoder=$ENCODERS"
+  "--enable-muxer=$MUXERS" "--enable-parser=$PARSERS" "--enable-filter=$FILTERS"
+  "--enable-protocol=$PROTOCOLS"
   --extra-cflags="$cflags -I$prefix/include" --extra-ldflags="-L$prefix/lib"
   "${ff[@]}"
 )

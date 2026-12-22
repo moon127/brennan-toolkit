@@ -2,7 +2,7 @@
 # Tests for the shell scripts (coverage gate, commit-msg hook) and .gitignore rules.
 # Run by `make test` and CI. Uses a temp dir; changes nothing in the repo.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fails=0
@@ -169,6 +169,99 @@ expect 0 "publish files: uploads" logged "release upload edge"
 expect 1 "publish files: leaves notes alone" logged "release edit"
 expect 1 "publish files: leaves the tag alone" logged "git/refs/tags/edge"
 expect 2 "publish: bad mode rejected" scripts/publish-edge.sh nope "$tmp/assets"
+
+# --- publish-release.sh, in a throwaway repo with tags, against a stand-in gh ---
+rel="$tmp/relrepo"
+mkdir -p "$rel/dist" "$tmp/relbin"
+(
+  cd "$rel" && git init -q && git config user.name t && git config user.email t@example.invalid &&
+    git commit -q --allow-empty -m "First feature" && git tag -a v0.1.0 -m v0.1.0 &&
+    git commit -q --allow-empty -m "Add the second feature" &&
+    git commit -q --allow-empty -m "Fix a bug users saw" && git tag -a v0.2.0 -m v0.2.0 &&
+    git tag -a v0.2.1-rc.1 -m rc && git tag -a v2-bad -m bad &&
+    git commit -q --allow-empty -m "Polish after the candidate" && git tag -a v0.2.1 -m v0.2.1 &&
+    git commit -q --allow-empty -m "Third" && git tag v9-junk && git commit -q --allow-empty -m "Fourth" &&
+    git tag -a v0.3.0 -m v0.3.0
+) >/dev/null
+touch "$rel/dist/brennan-linux-x64.tar.gz" "$rel/dist/brennan-windows-x64.zip"
+cat >"$tmp/relbin/gh" <<'GH'
+#!/usr/bin/env bash
+printf 'gh' >>"$GH_LOG"; printf ' [%s]' "$@" >>"$GH_LOG"; echo >>"$GH_LOG"
+case "$1 $2" in
+"api repos/o/r/commits/"*) echo "${FAKE_TAGSHA:-$GITHUB_SHA}" ;;
+"api repos/o/r/compare/"*) echo "${FAKE_COMPARE:-identical}" ;;
+"release view")
+  case ${FAKE_RELEASE:-} in
+  draft) [[ $* == *assets* ]] && printf 'brennan-linux-x64.tar.gz\nold-name.zip\n' || echo true ;;
+  published) echo false ;;
+  error) echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
+  *) echo "release not found" >&2; exit 1 ;;
+  esac ;;
+esac
+exit 0
+GH
+chmod +x "$tmp/relbin/gh"
+release() { # release <tag> <extra env...>
+  local tag=$1 sha
+  shift
+  sha=$(cd "$rel" && git rev-parse "$tag^{commit}" 2>/dev/null || echo none)
+  rm -f "$tmp/gh.log" "$rel/dist"/*.sha256
+  # /bin/bash, not env's: macOS's bash 3.2 must cope too (empty arrays, set -u).
+  (cd "$rel" && env PATH="$tmp/relbin:$PATH" GH_LOG="$tmp/gh.log" GH_REPO=o/r GITHUB_SHA="$sha" "$@" \
+    /bin/bash "$repo/scripts/publish-release.sh" "$tag" dist >/dev/null 2>&1)
+}
+check() { # check <tag> <extra env...>: the gate job's --check
+  local tag=$1 sha
+  shift
+  sha=$(cd "$rel" && git rev-parse "$tag^{commit}")
+  rm -f "$tmp/gh.log"
+  (cd "$rel" && env PATH="$tmp/relbin:$PATH" GH_LOG="$tmp/gh.log" GH_REPO=o/r GITHUB_SHA="$sha" "$@" \
+    "$repo/scripts/publish-release.sh" --check "$tag" >/dev/null 2>&1)
+}
+expect 0 "release: drafts a new release" release v0.2.0
+expect 0 "release: as a draft, verifying the tag" logged "\\[release\\] \\[create\\] \\[v0.2.0\\].*\\[--draft\\] \\[--verify-tag\\]"
+expect 1 "release: not marked pre-release" logged "\\[--prerelease\\]"
+expect 0 "release: compares the tag against main, in that order" logged "compare/main\\.\\.\\."
+expect 0 "release: uploads checksums" logged "brennan-windows-x64.zip.sha256"
+expect 0 "release: titled with the version" logged "\\[Brennan Toolkit 0.2.0\\]"
+expect 0 "release: notes list commits since the last release" logged "- Fix a bug users saw"
+expect 0 "release: ...including every one" logged "- Add the second feature"
+expect 1 "release: ...and none from before it" logged "- First feature"
+expect 0 "release: ...with a compare link" logged "compare/v0.1.0...v0.2.0"
+expect 0 "release: the first release lists everything" release v0.1.0
+expect 0 "release: ...with its first commit" logged "- First feature"
+expect 0 "release: a release candidate" release v0.2.1-rc.1
+expect 0 "release: ...is a pre-release" logged "\\[--prerelease\\]"
+expect 0 "release: after a candidate" release v0.2.1
+expect 0 "release: ...notes count from the last stable release" logged "compare/v0.2.0...v0.2.1"
+expect 0 "release: a stray tag isn't taken as the last release" release v0.3.0
+expect 0 "release: ...so notes count from v0.2.1" logged "compare/v0.2.1...v0.3.0"
+expect 1 "release: a non-release tag is refused" release v2-bad
+expect 1 "release: a tag not on main is refused" release v0.2.0 FAKE_COMPARE=diverged
+expect 1 "release: ...without creating anything" logged "release.*create"
+expect 1 "release: a tag ahead of main is refused" release v0.2.0 FAKE_COMPARE=ahead
+expect 0 "release: a tag behind main is fine" release v0.2.0 FAKE_COMPARE=behind
+expect 1 "release: a tag moved on GitHub is refused" release v0.2.0 FAKE_TAGSHA=0000
+expect 1 "release: ...without creating anything" logged "\\[create\\]"
+expect 1 "release: a tag that isn't the built commit is refused" release v0.2.0 GITHUB_SHA=0000
+expect 0 "release: a rerun refreshes the draft" release v0.2.0 FAKE_RELEASE=draft
+expect 0 "release: ...uploading over its files" logged "\\[upload\\] \\[v0.2.0\\].*\\[--clobber\\]"
+expect 0 "release: ...removing files this run didn't build" logged "\\[delete-asset\\] \\[v0.2.0\\] \\[old-name.zip\\]"
+expect 1 "release: ...keeping the ones it did" logged "\\[delete-asset\\].*linux-x64"
+expect 1 "release: ...without creating another" logged "\\[create\\]"
+expect 1 "release: a published release is never changed" release v0.2.0 FAKE_RELEASE=published
+expect 1 "release: ...not even its files" logged "\\[upload\\]"
+expect 1 "release: an API error doesn't risk a second draft" release v0.2.0 FAKE_RELEASE=error
+expect 1 "release: ...so nothing is created" logged "\\[create\\]"
+expect 0 "release check: a good tag passes" check v0.2.0
+expect 1 "release check: ...and touches no release" logged "\\[release\\]"
+expect 1 "release check: a tag not on main fails" check v0.2.0 FAKE_COMPARE=diverged
+expect 1 "release check: a bad tag fails" check v2-bad
+expect 2 "release: usage" scripts/publish-release.sh
+expect 2 "release: usage without a tag" scripts/publish-release.sh --check
+# The release build passes the tag's version to make, overriding git describe.
+mkver() { grep -q "internal/version.Version=7.8.9" <<<"$(make -n dist BRENNAN_VERSION=7.8.9 2>/dev/null)"; }
+expect 0 "release: make dist takes BRENNAN_VERSION" mkver
 
 # --- ffmpeg/build.sh (the builds themselves run in the ffmpeg workflow) ---
 ffv() { [[ "$(ffmpeg/build.sh version)" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; }

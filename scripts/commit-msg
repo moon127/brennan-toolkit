@@ -3,8 +3,10 @@
 # session link (CLAUDE.md rules). Comment lines and the `git commit -v` diff below the
 # scissors line are ignored, because git strips them before committing.
 set -euo pipefail
-if sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1" |
-  grep -qiE '^[[:space:]]*Claude-Session:|claude\.(ai|com)/(code|chat|share)/'; then
+# Not "sed | grep -q": grep stopping early can fail sed with SIGPIPE, which under
+# pipefail would make a match look like no match.
+msg=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+if grep -qiE '^[[:space:]]*Claude-Session:|claude\.(ai|com)/(code|chat|share)/' <<<"$msg"; then
   echo "commit-msg: remove the Claude-Session trailer / session link; end with Co-Authored-By only." >&2
   exit 1
 fi

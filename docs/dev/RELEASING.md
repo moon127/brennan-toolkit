@@ -5,8 +5,8 @@ There are two channels, both built by GitHub Actions with `make dist`
 
 | Channel | Built from | Where | Version |
 |---|---|---|---|
-| **edge** | every push to `main` that passes CI (`edge.yml`) | the rolling pre-release `edge` | the default in `internal/version` plus the commit |
-| **release** | a tag `vX.Y.Z` (not set up yet) | GitHub Release `vX.Y.Z` | `X.Y.Z` |
+| **edge** | every push to `main` that passes CI (`edge.yml`) | the rolling pre-release `edge` | `git describe`: the last release tag plus commits since, e.g. `0.2.0-5-gabc1234`; before the first tag, the default in `internal/version` |
+| **release** | a tag `vX.Y.Z` or `vX.Y.Z-rc.N` on `main` (`release.yml`) | a draft GitHub Release, published by hand | `X.Y.Z` |
 
 Each build produces:
 
@@ -41,17 +41,43 @@ guide.
 
 To package locally: `make dist` writes this machine's file into `dist/`.
 
-## Releases (intended)
+## Releases
 
-1. Run `make check` on the commit to release. (The version comes from the tag:
-   the Makefile and the release build read it with `git describe`.)
+**Stable releases are the owner's call**, agreed each time. Nothing here runs
+until someone pushes a tag, and even then the result is a draft only the owner
+publishes.
+
+1. Agree the release with the owner. Run `make check` on the commit, which must
+   be on `main` and already have a green edge build.
 2. Tag and push: `git tag -a vX.Y.Z -m "Brennan Toolkit X.Y.Z"`, then
-   `git push origin main vX.Y.Z`.
-3. Untagged builds after that report the default version in
-   `internal/version/version.go`; bump it to the next `X.Y.(Z+1)-dev`.
+   `git push origin vX.Y.Z`. For a release candidate use `vX.Y.Z-rc.N`: it's
+   marked as a pre-release.
+3. `release.yml` first checks the tag (`publish-release.sh --check`), so a bad
+   tag costs no builds. Then it runs the full CI (macOS included, so a release
+   waits for a macOS machine) and builds all four downloads with the tag's
+   version passed to `make` (the Linux build must report exactly that version).
+   Last, `scripts/publish-release.sh` creates a **draft** release with the files,
+   a `.sha256` for each, and notes listing the commit subjects since the last
+   stable release. The first release's notes list every commit: trim them.
+4. The owner reads the draft, edits the notes, and publishes it on GitHub.
+5. Optionally bump the default in `internal/version/version.go` to the next
+   `X.Y.(Z+1)-dev`. Builds made from git describe themselves after the tag; the
+   default only shows in builds made without git history.
 
-**Stable releases are the owner's call.** Commit subjects become the release
-notes, so write them for a reader.
+The script refuses:
+
+- a tag that isn't `vX.Y.Z` or `vX.Y.Z-rc.N`;
+- a tag that isn't on `main` (an older commit on `main` is allowed, so an old
+  commit can be released on purpose);
+- a tag that was moved while the builds ran;
+- a release that's already published: it never changes one;
+- carrying on when it can't tell whether a release exists, so a network error
+  can't make a second draft.
+
+Re-running the workflow on a draft replaces its files (removing any it didn't
+build) and notes.
+
+Commit subjects become the release notes, so write them for a reader.
 
 ---
 

@@ -45,7 +45,11 @@ jobs:
           version: ${{ env.GOLANGCI_LINT_VERSION }}
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }} ./...
-      - name: actionlint (the workflows themselves)
+      - name: shellcheck (the scripts)
+        run: |
+          read -ra scripts <<<"$(make -s shell-scripts)"
+          shellcheck "${scripts[@]}"
+      - name: actionlint (the workflows themselves, with shellcheck on their scripts)
         run: go run github.com/rhysd/actionlint/cmd/actionlint@${{ env.ACTIONLINT_VERSION }}
 
   test:

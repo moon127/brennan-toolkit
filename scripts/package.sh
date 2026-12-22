@@ -111,7 +111,7 @@ darwin)
   mkdir -p "$app/Contents/MacOS"
   # The CGO_ flags are part of Go's build cache key, so cached C objects built for
   # another target aren't reused; MACOSX_DEPLOYMENT_TARGET covers the linker.
-  min=(CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$MACOS_MIN
+  min=(CGO_ENABLED=1 "MACOSX_DEPLOYMENT_TARGET=$MACOS_MIN"
     CGO_CFLAGS="-O2 -g -mmacosx-version-min=$MACOS_MIN"
     CGO_LDFLAGS="-mmacosx-version-min=$MACOS_MIN")
   build "$dist/stage/brennan-amd64" "$LDFLAGS" "${min[@]}" GOARCH=amd64

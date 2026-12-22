@@ -66,6 +66,20 @@ expect 1 "audio under testdata/ is not ignored" git check-ignore -q internal/x/t
 expect 0 "audio elsewhere is ignored" git check-ignore -q music/a.flac
 expect 0 "coverage output is ignored" git check-ignore -q coverage.gate.out
 
+# --- pe-subsystem.py (CI's check of the two Windows programs, D20) ---
+printf 'package main\n\nfunc main() {}\n' >"$tmp/hello.go"
+xbuild() { (cd "$tmp" && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build "$@" hello.go); }
+expect 0 "cross-compile a Windows GUI test program" xbuild -ldflags "-H windowsgui" -o gui.exe
+expect 0 "cross-compile a Windows console test program" xbuild -o con.exe
+pe() { [[ "$(scripts/pe-subsystem.py "$1")" == "$2" ]]; }
+expect 0 "-H windowsgui build reads as gui" pe "$tmp/gui.exe" gui
+expect 0 "plain build reads as console" pe "$tmp/con.exe" console
+expect 1 "console build is not gui" pe "$tmp/con.exe" gui
+expect 1 "non-Windows file rejected" scripts/pe-subsystem.py go.mod
+expect 1 "missing file rejected" scripts/pe-subsystem.py "$tmp/nope.exe"
+head -c 64 "$tmp/con.exe" >"$tmp/short.exe"
+expect 1 "truncated program rejected" scripts/pe-subsystem.py "$tmp/short.exe"
+
 if [[ $fails -gt 0 ]]; then
   echo "$fails script test(s) failed"
   exit 1

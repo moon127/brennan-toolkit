@@ -13,7 +13,8 @@ There will be two channels, both built by GitHub Actions:
 Each build will produce:
 
 - a macOS universal app (`.zip`);
-- a Windows x64 `.zip`;
+- a Windows x64 `.zip` holding `Brennan Toolkit.exe` (the app) and `brennan.exe`
+  (the command line), built by `make build`;
 - Linux x64 and arm64 `.tar.gz` files;
 - the bundled ffmpeg and its source;
 - a `SHA256SUMS` file.

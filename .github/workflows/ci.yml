@@ -80,3 +80,11 @@ jobs:
         run: go build -trimpath -o bin/ ./cmd/brennan
       - name: Version smoke test
         run: ./bin/brennan version | grep -E '^brennan [0-9]+\.[0-9]+\.[0-9]+'
+      - name: Build the Windows app program (D20)
+        if: runner.os == 'Windows'
+        run: |
+          # No -trimpath here, so that `go version -m` records the link flags to check.
+          go build -ldflags "-H windowsgui -X github.com/moon127/brennan-toolkit/internal/cli.AppOnly=true" -o "bin/Brennan Toolkit.exe" ./cmd/brennan
+          go version -m "bin/Brennan Toolkit.exe" | grep -- 'cli.AppOnly=true'
+          test "$(python scripts/pe-subsystem.py "bin/Brennan Toolkit.exe")" = gui
+          test "$(python scripts/pe-subsystem.py bin/brennan.exe)" = console

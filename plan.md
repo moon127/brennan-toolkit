@@ -640,7 +640,7 @@ Open:
 | D17 | B2, B3 and BB1 support is Phase 8, after 1.0. From Phase 1 the engine is device-neutral and device rules sit only in profiles, so Phase 8 adds profiles rather than reworking the engine | Owner wants all three supported; they play FLAC and MP3 with a different layout; the owner has a BB1 (B2 code) to test on | Accepted 2026-12-22 |
 | D18 | No DRM removal or circumvention, now or later. Protected tracks are detected, listed (exportable) and skipped, and the docs explain the lawful route to DRM-free copies | Circumvention is unlawful in the UK and US whatever the purpose; the owner raised it 2026-12-22 | Accepted 2026-12-22 |
 | D19 | Device output copies the JB7's own conventions from the real stick (§2.0.1): `hardfi/music/`, JB7-style track names, ordered copy with album rewrites, `id` files with `CR CR LF` and `Various`, CD-format WAV. The old tools' variants that also work stay as options | Ground truth beats the old tools' assumptions; matching the device's own bytes is the safest choice for an inflexible firmware | Accepted 2026-12-22 |
-| D20 | Windows: build with `-H windowsgui` (no console window on double-click), and when started with arguments from a terminal, attach to the parent console (`AttachConsole(ATTACH_PARENT_PROCESS)`) so CLI output appears. The alternative is two executables (`jb7.exe` + `jb7-cli.exe`) | One download that works both ways; found in code review | Proposed 2026-12-22 |
+| D20 | Windows ships **two programs** from the same code, in one download: `Brennan Toolkit.exe`, the app (linked `-H windowsgui`, so a double-click opens no console window; built with `cli.AppOnly=true`, so it always opens the app and treats arguments, e.g. from drag and drop, as reserved for later), and `brennan.exe`, the command line (an ordinary console program; double-clicked from Explorer, it says to open the app instead and waits for Return, so no stray console window that would kill the app if closed). macOS and Linux keep one `brennan` program that does both. Rejected: one GUI-linked `.exe` that attaches to the parent console (built, then dropped after code review: Command Prompt and PowerShell don't wait for GUI programs, so the prompt returns mid-copy, scripts lose the exit code, keyboard input is shared with the shell, and errors from a drag-and-drop run vanish); a `brennan.com` console launcher (odd for beginners, flagged by some antivirus); one console program that hides its window (a console flashes on every launch) | Safe CLI behaviour for device writes, and an obvious double-click target for beginners. Godot ships the same pair | Accepted 2026-12-22 (owner chose option A) |
 | D21 | Rename to **Brennan Toolkit**: repo `moon127/brennan-toolkit`, app "Brennan Toolkit" ("Toolkit for Brennan players"), command `brennan`, MIT. The brand is used descriptively, with an "Unofficial: not made by, endorsed by or affiliated with Brennan" disclaimer in the README, the docs, the app and the CLI help, and no Brennan logo | The app will serve the B2/B3/BB1 too (D17), so a JB7-only name would mislead. The brand in the repo name helps people find it, and the disclaimer avoids implying it's official. Renamed before any release, while it was cheap | Accepted 2026-12-22 (owner chose option A) |
 | D22 | Push to `main` whenever work is done and green. CI runs on every push, and every green `main` becomes an edge build automatically. Tagged releases are cut only when the owner and session agree | Owner, 2026-12-22: "auto push to edge and CI and we agree when to push releases like I did for microcloud" | Accepted 2026-12-22 |
 
@@ -666,6 +666,23 @@ Open:
   - `ci.yml` (lint, plus tests on ubuntu/macos/windows, the gate, and a build);
   - the docs skeleton (index, glossary, how the JB7 stores music, the four
     `docs/dev/` pages).
+- **Pushed and on CI** (2026-12-22): the first CI runs found and fixed a push
+  trigger that skipped branch pushes, missing Wayland headers on Linux, and four
+  reachable `golang.org/x/image` vulnerabilities (govulncheck). Dependabot is on.
+  Lint, Linux and Windows are green. The macOS job has three times been cancelled
+  after 15 minutes because GitHub had no macOS arm64 runner ("not acquired by
+  Runner of type hosted"), so macOS has no CI result yet; to be handled with the
+  edge workflow so that capacity can't block edge builds.
+- **Windows programs (D20)**: `make build` on Windows also writes
+  `bin/Brennan Toolkit.exe`; CI builds it and checks, with `scripts/pe-subsystem.py`,
+  that it's a GUI program and `brennan.exe` a console program. The first design
+  (console attach) was reviewed by two agents and dropped; see D20. The second
+  review found and fixed: cobra reading `os.Args` when given nil arguments (the app
+  would have treated a dropped folder as a command and exited with no window);
+  a Go test now checks the Makefile and CI name the real `cli.AppOnly` (the linker
+  ignores `-X` on a missing symbol); a double-clicked `brennan.exe` points to the
+  app; `make run` opens the app on Windows; the PE check verifies the header magic
+  and avoids `\r` under Git Bash; the script tests check their cross-compile.
 
   Reviewed by two code reviewers (2026-12-22), which led to these fixes:
   - **Windows double-click would never open the GUI**: cobra's "mousetrap" exits
@@ -689,7 +706,19 @@ Open:
     windows`) won't be measured. Revisit D7 when the first one appears.
 
   Still to do in Phase 0:
-  - the Windows console/GUI build mode (D20, proposed);
+  - the user docs for Windows, once there's a download (README download section,
+    getting-started page): use "Extract All", not run from inside the zip (the
+    bundled ffmpeg needs its folder); unblock the zip so SmartScreen asks once,
+    not per program; open `Brennan Toolkit.exe` and pin that one; `brennan.exe` is
+    for terminals (put its folder on `PATH`); what to do if antivirus quarantines
+    an unsigned program; dragging files onto the app does nothing yet;
+  - before the first release: an icon, version information and a manifest in the
+    Windows programs (`fyne package` or a go-winres `.syso`), so the two are told
+    apart in Explorer and SmartScreen shows a product name.
+- Later, recorded from code review: a per-drive lock before the device-write phase
+  (the app and a `brennan` command could otherwise write to the same JB7 at once),
+  and a log file or error dialog before 1.0 (errors in the Windows app build have
+  no console to go to).
   - the release and edge workflows, which need the owner's OK, with
     third-party licence notices (`THIRD_PARTY_LICENSES`, e.g. via go-licenses),
     since the BSD and Apache dependencies require notices in binaries;

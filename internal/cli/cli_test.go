@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"errors"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -69,11 +71,69 @@ func TestHelpListsCommands(t *testing.T) {
 	}
 }
 
-// Double-clicking brennan.exe must open the GUI, not cobra's "command line tool" notice.
-func TestMousetrapDisabled(t *testing.T) {
+// Started from Explorer, the app build must open normally (no mousetrap), while a
+// double-clicked brennan.exe points to the app and waits for Return.
+func TestMousetrap(t *testing.T) {
+	orig := AppOnly
+	t.Cleanup(func() { AppOnly = orig })
+
+	AppOnly = "true"
 	cobra.MousetrapHelpText = "set by someone"
 	newRoot(func() error { return nil })
 	if cobra.MousetrapHelpText != "" {
-		t.Errorf("MousetrapHelpText = %q, want empty", cobra.MousetrapHelpText)
+		t.Errorf("app build: MousetrapHelpText = %q, want empty", cobra.MousetrapHelpText)
+	}
+
+	AppOnly = ""
+	newRoot(func() error { return nil })
+	if !strings.Contains(cobra.MousetrapHelpText, `double-click "Brennan Toolkit.exe"`) {
+		t.Errorf("command line build: MousetrapHelpText = %q, want a pointer to the app", cobra.MousetrapHelpText)
+	}
+	if cobra.MousetrapDisplayDuration != 0 {
+		t.Errorf("MousetrapDisplayDuration = %v, want 0 (wait for Return)", cobra.MousetrapDisplayDuration)
+	}
+}
+
+// The AppOnly variable and the app's file name are set from outside Go (Makefile
+// -X flag, CI). The linker silently ignores -X on a symbol that doesn't exist, so
+// check the build files name the real one.
+func TestBuildFilesNameAppOnly(t *testing.T) {
+	pkg := reflect.TypeOf(marker{}).PkgPath() // github.com/…/internal/cli
+	module := strings.TrimSuffix(pkg, "/internal/cli")
+	want := map[string][]string{
+		"../../Makefile":                 {"PKG      := " + module + "\n", "$(PKG)/internal/cli.AppOnly=true", AppProgram},
+		"../../.github/workflows/ci.yml": {pkg + ".AppOnly=true", AppProgram},
+	}
+	for file, needles := range want {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range needles {
+			if !strings.Contains(string(b), n) {
+				t.Errorf("%s doesn't contain %q", file, n)
+			}
+		}
+	}
+}
+
+type marker struct{}
+
+// The Windows app build has no console: whatever it is started with, it opens the
+// app instead of running a command whose output nobody would see.
+func TestAppOnlyBuildAlwaysLaunchesGUI(t *testing.T) {
+	orig, origArgs := AppOnly, os.Args
+	t.Cleanup(func() { AppOnly, os.Args = orig, origArgs })
+	AppOnly = "true"
+	for _, args := range [][]string{nil, {"version"}, {`C:\Music\Some Album`}, {"--help"}} {
+		// cobra reads os.Args when given nil args, so make the real command line
+		// match what the app was started with (not the test binary's flags).
+		os.Args = append([]string{"Brennan Toolkit.exe"}, args...)
+		launched := false
+		code, out, errOut := run(t, args, func() error { launched = true; return nil })
+		if code != 0 || !launched || out != "" || errOut != "" {
+			t.Errorf("args %q: code=%d launched=%v out=%q err=%q, want 0, true, no output",
+				args, code, launched, out, errOut)
+		}
 	}
 }

@@ -17,7 +17,7 @@ one, and note anything odd.
 
 | # | Steps | Expect |
 |---|---|---|
-| L-5 | Double-click `brennan.exe` on Windows, then run `brennan version` from a Command Prompt | The app's window opens with no console window; the command prints the version |
+| L-5 | On Windows: double-click `Brennan Toolkit.exe`; drag a folder onto it; double-click `brennan.exe`. In Command Prompt and PowerShell, run `brennan version`, then `brennan bogus` followed by `echo %ERRORLEVEL%` (PowerShell: `$LASTEXITCODE`) | The app opens with no console window both times. `brennan.exe` shows a console saying to open `Brennan Toolkit.exe`, and closes on Return. `brennan version` prints the version before the prompt returns; `brennan bogus` prints an error and the exit code is 1 |
 
 ## Already verified
 

@@ -10,9 +10,20 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/version"
 )
 
+// AppOnly is set to "true" at link time for the Windows app build, "Brennan
+// Toolkit.exe" (D20). That build is a GUI program with no console, so it always
+// opens the app: arguments (from drag and drop or "Open with") are not treated as
+// commands, whose output would go nowhere. The command line is brennan.exe.
+var AppOnly string
+
 // Run parses args and runs the chosen command, returning the process exit code.
-// With no arguments it calls launchGUI.
+// With no arguments, or in the app-only build, it calls launchGUI.
 func Run(args []string, stdout, stderr io.Writer, launchGUI func() error) int {
+	if AppOnly == "true" || args == nil {
+		// Not nil: cobra reads os.Args when given nil args, which would turn a
+		// folder dropped on the app into an unknown command.
+		args = []string{}
+	}
 	root := newRoot(launchGUI)
 	root.SetArgs(args)
 	root.SetOut(stdout)
@@ -24,9 +35,12 @@ func Run(args []string, stdout, stderr io.Writer, launchGUI func() error) int {
 }
 
 func newRoot(launchGUI func() error) *cobra.Command {
-	// On Windows, cobra otherwise refuses to run when started from Explorer
-	// ("This is a command line tool") and exits before the GUI can open.
-	cobra.MousetrapHelpText = ""
+	// cobra's "mousetrap" acts when a Windows program is started from Explorer.
+	// The app build must open normally then. A double-clicked brennan.exe (the
+	// command line) instead says which program to open and waits for Return, so
+	// no stray console window is left behind the app (D20).
+	cobra.MousetrapHelpText = mousetrapText()
+	cobra.MousetrapDisplayDuration = 0
 
 	root := &cobra.Command{
 		Use:   "brennan",
@@ -46,6 +60,17 @@ func newRoot(launchGUI func() error) *cobra.Command {
 	root.CompletionOptions.HiddenDefaultCmd = true
 	root.AddCommand(newVersionCmd())
 	return root
+}
+
+// AppProgram is the Windows app's file name, as built by the Makefile.
+const AppProgram = "Brennan Toolkit.exe"
+
+func mousetrapText() string {
+	if AppOnly == "true" {
+		return ""
+	}
+	return "This is Brennan Toolkit's command line, for use in a terminal.\n" +
+		"To open the app, double-click \"" + AppProgram + "\" instead.\n\n"
 }
 
 func newVersionCmd() *cobra.Command {

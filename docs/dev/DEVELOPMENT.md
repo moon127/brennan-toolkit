@@ -16,13 +16,18 @@ How to build Brennan Toolkit from source and run its checks.
 ## Build and run
 
 ```bash
-make build      # writes bin/brennan (bin/brennan.exe on Windows)
+make build      # writes bin/brennan (on Windows: bin/brennan.exe and bin/Brennan Toolkit.exe)
 make run        # builds and opens the app
 ./bin/brennan version
 ./bin/brennan --help
 ```
 
 With no arguments `brennan` opens the app; with a command it runs on the command line.
+
+On Windows the same code is built twice: `brennan.exe` is a console program for
+the command line, and `Brennan Toolkit.exe` is linked as a GUI program
+(`-H windowsgui`, so no console window) with `cli.AppOnly=true`, so it always opens
+the app. A plain `go build` or `go run` gives the console program.
 
 ## Checks
 

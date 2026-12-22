@@ -1,0 +1,28 @@
+# build output
+/dist/
+/bin/
+/build/
+*.exe
+*.app/
+fyne-cross/
+
+# coverage and test output
+coverage.out
+coverage.html
+*.test
+
+# bundled ffmpeg built or fetched locally
+/third_party/ffmpeg/out/
+
+# editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# never commit audio or secrets
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.env

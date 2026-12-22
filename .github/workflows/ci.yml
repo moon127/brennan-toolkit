@@ -2,6 +2,8 @@
 name: CI
 on:
   push:
+    # Both filters are needed: with only tags-ignore, GitHub skips branch pushes entirely.
+    branches: ["**"]
     tags-ignore: ["v*"] # release tags run CI through the release workflow
   pull_request:
   workflow_call: # the release workflow will run CI first

@@ -8,6 +8,7 @@ Terms used in these docs, in a line each.
 | **8.3 name** | The old DOS-style short name FAT32 keeps for every file and folder: up to 8 characters plus a 3-character extension, stored in capitals, alongside any long name. |
 | **AAC** | A lossy audio format used by Apple Music and iTunes, usually in `.m4a` files. The JB7 can't play it. |
 | **ALAC** | Apple Lossless: a lossless format, also in `.m4a` files. The JB7 can't play it. |
+| **Album artist** | A tag naming whose album it is, the same on every track. It matters most when the tracks are by different artists (a guest on one song, say): players use it to keep the album together. |
 | **Album details file** | What the app calls the `id` file (see **`id` file** below). |
 | **Album folder** | On the JB7, a folder named `Artist   Album` (three spaces between them) holding one album's tracks. |
 | **Apple Music** | Both Apple's music app on a Mac (which replaced iTunes) and Apple's music subscription. Songs downloaded with the subscription are copy-protected. |
@@ -19,7 +20,7 @@ Terms used in these docs, in a line each.
 | **CBR** | Constant bit rate: every second of an MP3 uses the same amount of data. Brennan Toolkit makes CBR MP3s. |
 | **CD quality** | 16-bit, 44.1 kHz stereo: the sound of an audio CD. The JB7 plays WAV only at CD quality; other WAVs (for example 24-bit or 96 kHz vinyl recordings, or mono) are converted when they're added: to MP3, or to CD-quality WAV if you choose. |
 | **Codec** | The method a file's sound is stored with, such as MP3, AAC or FLAC. A file's extension doesn't always say: an `.m4a` file can hold AAC or ALAC. |
-| **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
+| **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. A tag in each track (the Music app's "Album is a compilation of songs by various artists") marks an album as one. |
 | **Convert** | Make a new copy of a track in another format (for example FLAC to MP3), for the USB drive. The original is left as it is. |
 | **Copy-protected** | Music with DRM (see **DRM**), which only plays in Apple's apps: iTunes Store songs bought before 2009 (`.m4p` files) and Apple Music downloads. Brennan Toolkit can't convert or copy it. |
 | **Cover art** | The album's picture, stored inside each track's file. |

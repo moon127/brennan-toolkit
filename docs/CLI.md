@@ -22,6 +22,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
+| `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album. Changes nothing |
 | `brennan eject DRIVE` | Tidies up a JB7 drive and ejects it, ready to unplug |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
@@ -448,6 +449,64 @@ An album that couldn't be looked up for another reason, or whose `id` file
 couldn't be written, is listed, the others carry on, and the run exits `1`. Running out of answers
 (standard input closed) stops with exit code `1`.
 
+## `brennan fix FOLDER`
+
+Reads every audio file under `FOLDER`, as `scan` does, and lists the albums whose
+tags look wrong, each with one line per problem and why it's suspect, then a count
+of albums per kind of problem. It changes nothing. The guide is
+[Find mistakes in your music's tags](FIX-MY-MUSIC.md).
+
+The checks read only the tags (and whether a track has a picture in it). An album
+is one folder of tracks, found as `scan` finds them: folders called `CD1`,
+`Disc 2` and so on are discs of the album above. Track numbers are checked per
+disc: the disc-number tag, or else the disc folder or a `1-01` file name. Tracks
+ffprobe can't read aren't checked: the list ends with how many (`scan` lists
+them), and the JSON gives `unreadable_tracks`.
+
+Tags are read through ffprobe, keys in any case, the first found winning: `artist`;
+`album_artist`, `album artist` or `albumartist`; `album`; `title`; `genre`; the
+year from `date`, `year` or `originaldate`; the track from `track` or
+`tracknumber` (`3`, `3/12` or `3 of 12`); the disc from `disc` or `discnumber`,
+with the number of discs from `disctotal`, `totaldiscs` or the `/N` part; the
+compilation flag from `compilation`, `itunescompilation` or `tcmp` set to `1`,
+`true` or `yes` (ID3 `TCMP`, MP4 `cpil`, Vorbis `COMPILATION`). Cover art is an
+attached-picture stream.
+
+Artists are matched ignoring case, accents, a leading "The ", a standalone "&" or
+"+" (read as "and"), and anything that isn't a letter or digit, so "Simon &
+Garfunkel" matches "Simon and Garfunkel", but "Beatles, The" doesn't match "The
+Beatles". The library's usual spelling of an artist is the one on the most tags,
+counting each track's artist and its album artist (when different), on a tie the
+one with more capitals and accents, then the first alphabetically.
+
+| Kind | Reported when |
+|---|---|
+| `no-tags` | No track has any of the tags above (a file with only, say, an encoder tag counts as untagged). The album's other checks are skipped |
+| `one-artist-compilation` | The album is filed as a compilation (more than half its tracks carry the compilation flag, or its folder or album artist is "Various", "VA" and the like, as `scan` decides), there's more than one track, and every artist tag names the same artist (spelling aside) |
+| `no-album-artist` | Not filed as a compilation, tracks by more than one artist (spelling aside), and some have no album artist |
+| `album-title-differs` | Tracks give different album titles (compared exactly), or some give none |
+| `album-artist-differs` | Tracks give different album artists, or some give none (unless `no-album-artist` already says so) |
+| `artist-spelling` | The album's artist and album artist tags spell one artist more than one way; or its artist (its album artist, else its track artists; on a compilation, its track artists too) isn't the library's usual spelling, and the usual spelling isn't on the album at all |
+| `track-numbers` | Several tracks and no track-number tags (the reason says whether the file names are numbered); some tracks unnumbered; a number used twice on one disc; or numbers left out, counted from 1 on each disc up to the highest present, when fewer are left out than there are numbered tracks (more is a partial album, and isn't reported). Track totals aren't used |
+| `disc-numbers` | Some tracks have a disc number and some don't; tracks give different numbers of discs; or none has one, though they're in disc folders or named `1-01` |
+| `no-year` | No track has a year |
+| `no-cover-art` | No track has a picture in it (a picture file in the folder is mentioned) |
+| `no-titles` | Some or all tracks have no title tag |
+
+| Option | Default | What it does |
+|---|---|---|
+| `--only KINDS` | all | Lists only these kinds, separated by commas |
+| `--json` | off | Prints JSON instead of the list (below) |
+| `--kind KIND` | `auto` | As for `scan` |
+| `--ffmpeg LOCATION` | found by itself | As for `scan` |
+
+The JSON: `schema` (`1`), `root`, `albums_checked`, `unreadable_tracks`, and `problems`, a list (empty
+if none) of objects with `dir` (the album's folder), `artist`, `title`, `kind`
+(from the table) and `why` (the sentence the list shows). Keys may be added in
+later versions; `kind` values aren't renamed.
+
+Finding problems isn't an error: the exit code is `0`.
+
 ## `brennan eject DRIVE`
 
 Removes the hidden files computers leave on a JB7 drive, then ejects it so it can
@@ -506,7 +565,7 @@ reason is printed and the exit code is `1`.
 
 | Code | Meaning |
 |---|---|
-| `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
+| `0` | Done. A scan that found albums needing a look is still `0`, as is a `fix` that found problems, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
 | `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used or that another command is using, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, an album `idfile` couldn't look up or write, or a drive that couldn't be ejected. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 

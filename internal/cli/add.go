@@ -57,8 +57,14 @@ var addEnv = struct {
 	freeSpace func(path string) (uint64, error)
 	// eject ejects a drive (add --eject, brennan eject).
 	eject func(ctx context.Context, d *drive.Drive) error
+	// driveFree is the space free on the drive, read again once it's locked.
+	driveFree func(d *drive.Drive) (uint64, error)
+	// lock keeps other runs off the drive until unlock.
+	lock func(d *drive.Drive) (unlock func(), err error)
 }{
 	openDrive: drive.Open,
+	lock:      (*drive.Drive).Lock,
+	driveFree: func(d *drive.Drive) (uint64, error) { return drive.FreeSpace(d.Music) },
 	eject:     drive.Ejector{}.Eject,
 	converter: func(ff string, p library.Prober) converter { return encode.Encoder{FFmpeg: ff, Probe: p} },
 	staging:   newStaging,
@@ -221,6 +227,16 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	if err != nil {
 		return driveError(f.to, p, err)
 	}
+	if !f.dryRun {
+		unlock, err := lockDrive(stderr, d)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		if free, err := addEnv.driveFree(d); err == nil {
+			d.Free = free // another run may have written since the drive was opened
+		}
+	}
 	for _, src := range sources {
 		if err := checkFolder(src); err != nil {
 			return err
@@ -339,6 +355,20 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 // maxListed is how many things tidy lists that it couldn't remove: a drive
 // gone read-only after an error would otherwise list every one.
 const maxListed = 5
+
+// lockDrive keeps other runs off the drive. A lock that can't be made is a
+// warning, not an error: it's a guard against two runs at once, nothing more.
+func lockDrive(stderr io.Writer, d *drive.Drive) (unlock func(), err error) {
+	unlock, err = addEnv.lock(d)
+	switch {
+	case errors.Is(err, drive.ErrBusy):
+		return nil, err
+	case err != nil:
+		_, _ = fmt.Fprintf(stderr, "Warning: %v. Going on without it: don't add to or eject this drive from anywhere else meanwhile.\n", err)
+		return func() {}, nil
+	}
+	return unlock, nil
+}
 
 // tidy removes the files computers leave on a drive (SY-7), and says so.
 // ejecting: the drive is about to be ejected, so the Trash advice says to plug

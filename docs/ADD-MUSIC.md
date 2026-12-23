@@ -246,6 +246,10 @@ tracks and a small file called `id` that describes the album.
 - **"is on the drive you're adding to"**: the folder you gave is the JB7 drive
   itself, or inside its `hardfi` folder. Add from the copy on your computer
   instead.
+- **"another Brennan Toolkit window or command is using this drive"**: something
+  else is already adding to it (perhaps another Terminal window still waiting for
+  your answer to its question), or ejecting it. Let it finish (or stop it), then
+  try again.
 - **"couldn't eject"**: a window or program is still using the drive, such as a
   Finder or File Explorer window open on it, a music player, or a Terminal window
   you `cd`'d into the drive from. Close it (or `cd` out) and run `brennan eject`

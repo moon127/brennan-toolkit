@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -83,7 +84,7 @@ func TestEjectCmd(t *testing.T) {
 	appleDouble(t, filepath.Join(drv, "hardfi", "music", "Dido   No Angel", "._Hunter.mp3"))
 	got := ejects(t, nil)
 	var out bytes.Buffer
-	if err := runEject(context.Background(), drv, &out); err != nil || len(*got) != 1 ||
+	if err := runEject(context.Background(), drv, &out, io.Discard); err != nil || len(*got) != 1 ||
 		!strings.Contains(out.String(), "removed 1 hidden item") || !strings.Contains(out.String(), "Ejected") {
 		t.Errorf("%v %q\n%s", err, *got, out.String())
 	}
@@ -92,7 +93,7 @@ func TestEjectCmd(t *testing.T) {
 	}
 	// Not a JB7 drive: refused, as for add.
 	addEnv.openDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, drive.ErrNoMusicDir }
-	if err := runEject(context.Background(), drv, &out); err == nil || len(*got) != 1 {
+	if err := runEject(context.Background(), drv, &out, io.Discard); err == nil || len(*got) != 1 {
 		t.Errorf("%v %q", err, *got)
 	}
 	// Through the command line.
@@ -107,8 +108,8 @@ func TestEjectCmd(t *testing.T) {
 
 // Failures to tidy are harmless, so they're mentioned, not errors.
 func TestTidyFailed(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root ignores permissions")
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs Unix permissions")
 	}
 	drv := fakeDrive(t, 1<<30)
 	makeFiles(t, drv, "hardfi/music/A   B/.DS_Store")
@@ -173,5 +174,96 @@ func TestAddEjectAfterErrors(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || len(*got) != 0 || !strings.Contains(o.String(), "Not ejected, because of the error below.") ||
 		strings.Contains(o.String(), "Restore Music") {
 		t.Errorf("%v %q\n%s", err, *got, o.String())
+	}
+}
+
+// A drive another run is using is left alone: add and eject both stop.
+func TestDriveBusy(t *testing.T) {
+	lib, p := addLibrary(t)
+	fakeEnv(t, p)
+	drv := fakeDrive(t, 1<<30)
+	got := ejects(t, nil)
+	addEnv.lock = func(*drive.Drive) (func(), error) { return nil, drive.ErrBusy }
+	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); !errors.Is(err, drive.ErrBusy) {
+		t.Errorf("add: %v", err)
+	}
+	if out, err := addRun(t, []string{lib}, addFlags{to: drv, dryRun: true}, ""); err != nil {
+		t.Errorf("a dry run needs no lock: %v\n%s", err, out)
+	}
+	if err := runEject(context.Background(), drv, io.Discard, io.Discard); !errors.Is(err, drive.ErrBusy) || len(*got) != 0 {
+		t.Errorf("eject: %v", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(drv, "hardfi", "music")); len(entries) != 0 {
+		t.Errorf("written while busy: %v", entries)
+	}
+}
+
+// locks counts locks taken and freed.
+type locks struct{ taken, freed int }
+
+func (l *locks) fake(t *testing.T) {
+	t.Helper()
+	addEnv.lock = func(*drive.Drive) (func(), error) {
+		l.taken++
+		return func() { l.freed++ }, nil
+	}
+}
+
+// Every run that takes the lock frees it, after ejecting; a dry run takes none.
+func TestLockFreed(t *testing.T) {
+	lib, p := addLibrary(t)
+	fakeEnv(t, p)
+	drv := fakeDrive(t, 1<<30)
+	var l locks
+	l.fake(t)
+	var order []string
+	addEnv.eject = func(context.Context, *drive.Drive) error {
+		order = append(order, fmt.Sprintf("eject (freed %d)", l.freed))
+		return nil
+	}
+	if _, err := addRun(t, []string{lib}, addFlags{to: drv, dryRun: true}, ""); err != nil || l.taken != 0 {
+		t.Errorf("dry run: %v, %d taken", err, l.taken)
+	}
+	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, eject: true}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, eject: true}, ""); err != nil { // nothing to add
+		t.Fatal(err)
+	}
+	if err := runEject(context.Background(), drv, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if l.taken != 3 || l.freed != 3 || strings.Join(order, "|") != "eject (freed 0)|eject (freed 1)|eject (freed 2)" {
+		t.Errorf("%+v %q", l, order)
+	}
+}
+
+// A lock that can't be made (not busy) is a warning: the run goes on.
+func TestLockFails(t *testing.T) {
+	lib, p := addLibrary(t)
+	fakeEnv(t, p)
+	drv := fakeDrive(t, 1<<30)
+	got := ejects(t, nil)
+	addEnv.lock = func(*drive.Drive) (func(), error) { return nil, errors.New("can't lock the drive: no locks available") }
+	var out, errOut bytes.Buffer
+	err := runAdd(context.Background(), []string{lib}, addFlags{to: drv, yes: true}, strings.NewReader(""), &out, &errOut)
+	if err != nil || !strings.Contains(errOut.String(), "Warning: can't lock the drive: no locks available. Going on without it") ||
+		!strings.Contains(out.String(), "Done: 1 album folder added") {
+		t.Errorf("%v\n%s\n%s", err, out.String(), errOut.String())
+	}
+	errOut.Reset()
+	if err := runEject(context.Background(), drv, io.Discard, &errOut); err != nil || len(*got) != 1 || !strings.Contains(errOut.String(), "Warning") {
+		t.Errorf("%v %q %s", err, *got, errOut.String())
+	}
+}
+
+// Free space is read again once the drive is locked.
+func TestFreeSpaceAfterLock(t *testing.T) {
+	lib, p := addLibrary(t)
+	fakeEnv(t, p)
+	drv := fakeDrive(t, 1<<30)
+	addEnv.driveFree = func(*drive.Drive) (uint64, error) { return 10, nil }
+	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err == nil || !strings.Contains(err.Error(), "not enough space") {
+		t.Errorf("%v", err)
 	}
 }

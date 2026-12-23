@@ -20,17 +20,22 @@ func newEjectCmd() *cobra.Command {
 		Example: "  brennan eject /Volumes/JB7STICK\n      (Windows: brennan eject E:\\)",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runEject(cmd.Context(), args[0], cmd.OutOrStdout())
+			return runEject(cmd.Context(), args[0], cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
 }
 
-func runEject(ctx context.Context, path string, stdout io.Writer) error {
+func runEject(ctx context.Context, path string, stdout, stderr io.Writer) error {
 	p := device.JB7()
 	d, err := addEnv.openDrive(path, p)
 	if err != nil {
 		return driveError(path, p, err)
 	}
+	unlock, err := lockDrive(stderr, d)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
 	tidy(say, d, true)
 	return ejectDrive(ctx, say, d)

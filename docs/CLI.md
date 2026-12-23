@@ -277,6 +277,15 @@ chooses where new ones come from.
 | `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says it didn't eject. Not with `--dry-run` |
 | `--id-files SOURCE` | `tags` | Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
 
+From when it starts until it ends, including while it waits for your yes or a
+MusicBrainz choice (not on a dry run), `add` keeps other Brennan Toolkit commands
+and windows on the same computer, run by you, off the drive: a second `add` or
+`eject` to it stops at once with `DRIVE: another Brennan Toolkit window or
+command is using this drive` (exit code `1`). The lock is a small file in your
+user cache folder, never on the drive, and is freed when the command ends, even
+if it crashes. If the lock itself can't be made (for example, a home folder on a
+network drive that doesn't support locks), `add` warns and goes on without it.
+
 The free space check counts the albums to be written, including those that replace
 a copy on the drive (both copies are there until the new one is complete). It runs
 with `--dry-run` too. It adds up file sizes, not the space FAT32 rounds each file
@@ -456,7 +465,8 @@ Ejecting uses the system's own way:
 | Linux | `findmnt` finds the drive's device; `udisksctl unmount`, then `udisksctl power-off` (if powering off fails, the drive is still unmounted and safe to unplug) |
 | Windows | File Explorer's **Eject**, through PowerShell; then waits up to 15 seconds for the drive to go, since Windows doesn't say whether it worked. If it's still there, that's an error |
 
-The drive must be a JB7 drive, as for `add`, with its `hardfi/music` on the same
+If another Brennan Toolkit command is using the drive, `eject` stops at once
+without tidying or ejecting it: run it again when the other one has finished. The drive must be a JB7 drive, as for `add`, with its `hardfi/music` on the same
 drive as the folder given (not a link to another). If it can't be ejected
 (usually a window, a program, or a terminal whose current folder is on it), the
 reason is printed and the exit code is `1`.
@@ -466,7 +476,7 @@ reason is printed and the exit code is `1`.
 | Code | Meaning |
 |---|---|
 | `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, an album `idfile` couldn't look up or write, or a drive that couldn't be ejected. The reason is printed on standard error, after `Error:` |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used or that another command is using, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, an album `idfile` couldn't look up or write, or a drive that couldn't be ejected. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

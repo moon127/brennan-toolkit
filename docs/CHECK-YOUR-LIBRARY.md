@@ -14,7 +14,12 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **Your music folder**, or a USB drive with a JB7 backup on it. Not sure? Check
   your Music app's folder:
   - **Mac (Music app)**: in Finder, choose **Go → Home**, then open **Music →
-    Music → Media**. The **Music** folder inside it is the one to check.
+    Music → Media**. The **Music** folder inside it is the one to check. (In the
+    terminal its path is `/Users/sam/Music/Music/Media.localized/Music`, with your
+    name for `sam`: Finder hides the `.localized`. Dragging the folder in gets it
+    right.)
+  - **Windows (Apple Music app)**: in File Explorer, open **Music → Apple Music →
+    Media**. The **Music** folder inside it is the one to check.
   - **Windows (iTunes)**: in File Explorer, open **Music → iTunes → iTunes
     Media**. The **Music** folder inside it is the one to check.
   - If you moved your library, the app shows where it is: **Music → Settings →
@@ -57,7 +62,7 @@ few minutes, since every file is opened. To stop, hold **Control** and press **C
 When it's done, you get a report like this:
 
 ```
-Scanned /Users/sam/Music/Music/Media/Music
+Scanned /Users/sam/Music/Music/Media.localized/Music
 1,204 tracks in 99 albums by 62 artists · 14.8 GB · 3 d 2 h
 
 Formats
@@ -114,7 +119,7 @@ To see **every** album, with the folder name each one will have on your JB7, add
 `--albums`:
 
 ```
-brennan scan --albums /Users/sam/Music/Music/Media/Music
+brennan scan --albums /Users/sam/Music/Music/Media.localized/Music
 ```
 
 ## Deal with copy-protected tracks
@@ -126,7 +131,7 @@ To get a list you can open in a spreadsheet, put `--drm-list` and a file name
 before the folder:
 
 ```
-brennan scan --drm-list drm-tracks.csv /Users/sam/Music/Music/Media/Music
+brennan scan --drm-list drm-tracks.csv /Users/sam/Music/Music/Media.localized/Music
 ```
 
 That writes `drm-tracks.csv` in your home folder (the folder with your name; on a

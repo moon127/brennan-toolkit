@@ -9,9 +9,9 @@ Pick your albums, plug in a USB drive, and Brennan Toolkit converts and copies
 them so they play in the right order, with the album details the JB7 shows.
 
 Before you add anything, it can check your library: which formats you have, which
-albums need a look, and which tracks are copy-protected. And it can make your
-library itself take less space, turning WAVs into FLAC with every copy checked to
-sound exactly the same.
+albums need a look, and which tracks are copy-protected. And it can free up space on
+your computer, turning WAVs into FLAC with every copy checked to sound exactly the
+same.
 
 > **Status: early development.** There's nothing to download yet. Meanwhile, read
 > [how the JB7 stores music](docs/HOW-THE-JB7-WORKS.md) and

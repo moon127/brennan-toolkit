@@ -71,7 +71,7 @@ Note where it appears:
 What you typed looks something like this on a Mac:
 
 ```
-brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK --dry-run
+brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --dry-run
 ```
 
 and like this on Windows:
@@ -126,7 +126,7 @@ Run the same command without `--dry-run` (press the up arrow key to get it back,
 then delete `--dry-run`):
 
 ```
-brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK
+brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK
 ```
 
 It shows the same list, then asks:
@@ -336,8 +336,8 @@ Options can go anywhere after `brennan add`. Try them with a dry run first: the
 list shows how each album will be converted, and how much space it needs.
 
 ```
-brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK --as wav --dry-run
-brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK --bitrate 192k --dry-run
+brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --as wav --dry-run
+brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --bitrate 192k --dry-run
 ```
 
 An album already on the drive is found by its name, not its format, so adding it

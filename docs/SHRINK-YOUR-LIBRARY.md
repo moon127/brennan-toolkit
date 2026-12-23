@@ -4,9 +4,14 @@ This page shows you how to make the music on your computer take less space, with
 `brennan shrink`. It's for your own collection, such as a folder of WAVs from
 VinylStudio or a CD ripper, not for a JB7 drive.
 
+**You don't need this to use your JB7.** It's only for freeing up space on your
+computer. The JB7 can't play FLAC, but that's fine: when you
+[add albums](ADD-MUSIC.md), FLAC is converted on the way. If your music is only in
+the Music app or iTunes, bought or ripped as AAC, this page probably isn't for you.
+
 It converts your lossless tracks (WAV, AIFF, Apple Lossless and others) to
-**FLAC**, which keeps every bit of the sound in about 60% of the space of WAV.
-Each FLAC copy is checked to hold exactly the same sound, sample for sample,
+**FLAC**, which keeps every bit of the sound, usually in about 60% of the space of
+WAV. Each FLAC copy is checked to hold exactly the same sound, sample for sample,
 before anything else happens. If you need more space than that, it can make AAC or
 MP3 copies instead, which are smaller still but lose a little of the sound, so
 they're checked for their format and length instead. Every copy is also checked
@@ -14,6 +19,9 @@ for its original's tags and cover art.
 
 Your originals are kept unless you ask for them to be deleted, and then each one
 is deleted only once its copy has passed its check.
+
+**Not sure?** Make FLAC copies and keep your originals. Delete the originals only
+once you've listened to some of the copies, and have a backup.
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
@@ -23,27 +31,40 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   [Check your music library](CHECK-YOUR-LIBRARY.md#before-you-start).
 - **The folder you want to shrink.** It can be one album's folder, an artist's
   folder, or your whole library.
-- **A backup of that folder**, if you plan to delete the originals. Shrink checks
-  every copy, but a backup protects you from everything else.
-- **Free space for the copies**: they're made beside the originals, so you need
-  room for them first. Brennan Toolkit checks before it starts.
+- **Something that plays FLAC**, if you'll listen to the copies on your computer.
+  The Music app and iTunes can't. Before you delete any originals, check that
+  whatever you listen with plays the copies.
+- **A backup on another drive**, if you plan to delete the originals: for example
+  Time Machine, or a copy on a USB drive. Deleted originals don't go to the Trash
+  (or Recycle Bin). Shrink checks every copy, but a backup protects you from
+  everything else.
+- **Free space for the copies**: they're made beside the originals, so until you
+  delete the originals you need about two-thirds of the folder's size again (for
+  a 100 GB folder, about 60 GB). Deleting as you go needs room for only a few
+  copies at a time. Brennan Toolkit checks before it starts.
 
-**Is your music in the Music app or iTunes?** Then don't shrink the app's own
-folder in place: the app won't know about the copies, it can't play FLAC, and
-tracks whose originals are deleted will show as missing. Make a separate, smaller
-copy with `--out` instead ([Advanced](#put-the-copies-in-another-folder)).
-Brennan Toolkit warns you if the folder looks like the app's own (a `Media`
-folder in a `Music` folder, or `iTunes Media`), but doesn't stop you.
+**Do you play this music in the Music app or iTunes?** Then don't shrink the
+app's own folder (**Music → Music → Media** on a Mac; **Music → Apple Music →
+Media** or **Music → iTunes → iTunes Media** on Windows), and don't delete
+originals from any folder you've added to the app, such as VinylStudio's. The app
+can't play FLAC, it won't know about the copies, and tracks whose originals are
+deleted will show as missing. If you want a smaller copy, for example for a
+laptop, put it in another folder
+([Advanced](#put-the-copies-in-another-folder)). Brennan Toolkit warns you if the
+folder looks like the app's own, but doesn't stop you.
 
 ## 1. See what would be converted
 
-Run a dry run first. It changes nothing:
+Run a dry run first. It changes nothing. Type `brennan shrink` and a space, drag
+your music folder from Finder (File Explorer on Windows) into the terminal
+window, then type ` --dry-run` and press **Return** (**Enter** on Windows). It
+looks like this:
 
 ```
 brennan shrink /Users/sam/Music/VinylStudio --dry-run
 ```
 
-On Windows, use `brennan.exe` and a Windows folder, for example
+On Windows, use `brennan.exe`, for example
 `brennan.exe shrink "C:\Users\sam\Music\VinylStudio" --dry-run`.
 
 You'll see something like this:
@@ -53,27 +74,29 @@ Shrinking /Users/sam/Music/VinylStudio: lossless tracks to FLAC, beside the orig
 
 To convert:
   Album              Tracks  From  Now       As FLAC
-  Dido   No Angel    13      WAV   612.4 MB  about 367.4 MB
-  Moby   Play        18      WAV   780.1 MB  about 468.1 MB
-Total: 31 tracks, 1.4 GB now, about 835.5 MB as FLAC.
+  Dido   No Angel    13      WAV   612.4 MB  about 368.3 MB
+  Moby   Play        18      WAV   780.1 MB  about 469.3 MB
+Total: 31 tracks, 1.4 GB now, about 837.6 MB as FLAC.
 
 Dry run: nothing was changed. Run again without --dry-run to convert them.
 ```
 
 - **To convert** lists each album folder, how many tracks it has to convert, and
-  about how big they'll be. The sizes are estimates until the copies are made.
+  about how big they'll be. The sizes are estimates until the copies are made:
+  24-bit vinyl recordings usually save less than CD-quality ones.
 - **Already converted** (if shown) counts tracks with a file of their copy's name
   already beside them, usually from an earlier run. They're skipped.
 - **Left out** (if shown) lists tracks that can't be converted, and why, and
   leaves them as they are. For example: copy-protected tracks; damaged files that
-  can't be read; music videos; 32-bit or floating-point WAVs, which FLAC can't
-  hold exactly.
+  can't be read; music videos; 32-bit or floating-point WAVs (some recording
+  programs make these), which FLAC can't hold exactly.
 
 MP3s are never converted again: that would only lose more of the sound.
 
 ## 2. Make the copies
 
-Run the same command without `--dry-run`:
+Run the same command without `--dry-run` (press the up arrow key to get it back,
+then delete `--dry-run`):
 
 ```
 brennan shrink /Users/sam/Music/VinylStudio
@@ -101,14 +124,19 @@ Several tracks are converted at once, so they finish in any order. Each copy sit
 beside its original, with the same name and a new extension: `01 Here With
 Me.flac` next to `01 Here With Me.wav`.
 
+**That's success**, even though your music folder is now bigger, not smaller: the
+space is freed when you delete the originals, in step 3.
+
 To stop, hold **Control** and press **C**. The tracks finished so far are kept,
 and any copies being made are removed. Run the same command again later to go
 on: tracks already converted are skipped.
 
 ## 3. Delete the originals (when you're ready)
 
-Listen to a few of the copies first. When you're happy, run the command again
-with `--delete-originals`:
+Listen to a few of the copies first. On a Mac, select a `.flac` file in Finder and
+press the **Space bar**. On Windows, double-click it to open it in Media Player.
+When you're happy, and have a backup, run the command again with
+`--delete-originals`:
 
 ```
 brennan shrink /Users/sam/Music/VinylStudio --delete-originals
@@ -125,8 +153,30 @@ kept, and listed.
 You can also delete as you go: add `--delete-originals` the first time, and each
 original is deleted as soon as its copy is made and checked.
 
+> **With AAC or MP3, deleting the originals throws away sound for good.** An AAC
+> or MP3 copy is checked for its format, length, tags and cover art, but it can't
+> sound exactly the same as the original, and once the original is deleted you
+> can't get that sound back. Not sure? Keep your lossless originals, and make AAC
+> or MP3 copies in another folder with `--out`.
+
+### What's left afterwards, and how to undo
+
+- **Before you delete the originals**, undo is easy: delete the new `.flac` (or
+  `.m4a` or `.mp3`) files.
+- **After deleting**, a FLAC still holds exactly the same sound, so you can turn
+  it back into a WAV with any converter if you need to (the file won't be
+  byte-for-byte the old one, but the sound will). AAC and MP3 can't be undone:
+  restore from your backup.
+- Cover pictures, `.cue`, `.log` and other files stay where they are.
+- **Anything that points at the old file names stops working** once the
+  originals are deleted: playlists (`.m3u`), `.cue` sheets, and programs that keep
+  a list of your files, such as the Music app, or VinylStudio for the albums you
+  recorded in it. Check those before deleting.
+
 ## If something goes wrong
 
+- **"Nothing to convert"**: your tracks are already MP3, AAC or FLAC (or whatever
+  you chose), so there's nothing to shrink.
 - **"couldn't convert …"**: that track's copy couldn't be made, or failed its
   check, so its original is untouched. The others carry on. The message says
   what went wrong: often the original is damaged ("Invalid data found"), or its
@@ -135,6 +185,13 @@ original is deleted as soon as its copy is made and checked.
   was already there but isn't the same sound, or lacks the original's tags. The
   original is kept. If that file isn't one you want, move or delete it and run
   again to make a new copy.
+- **"the original couldn't be deleted"**: the copy is made and checked, but the
+  original is open in a player (often on Windows), or the folder is read-only.
+  Close the player and run the same command with `--delete-originals` again: the
+  copy is checked once more and the original deleted.
+- **"a file with its name appeared meanwhile"**: another program wrote a file with
+  the copy's name while it was being made. The copy was removed, and both files
+  are as they were. Run again once the other program has finished.
 - **"not enough space"**: free some space, use `--delete-originals` (which needs
   room for only a few copies at a time), or put the copies on another disk with
   `--out`.
@@ -142,10 +199,19 @@ original is deleted as soon as its copy is made and checked.
   albums on a JB7 drive smaller, add them again from your computer with
   `brennan add --as mp3 --existing replace` ([Add albums](ADD-MUSIC.md)).
 - **"its copy would take its name"**: an Apple Lossless `.m4a` converted to AAC
-  would also be an `.m4a`. Use `--out`, or `--delete-originals` to have the copy
-  replace the original once it's checked.
+  would also be an `.m4a`. Use `--out` to put the copies in another folder. (With
+  `--delete-originals`, the AAC copy would replace your Apple Lossless file, which
+  loses sound for good.)
+- **Tracks show as missing (with a "!") in the Music app**: their originals were
+  deleted from a folder the app uses. Put them back from your backup.
+- **Files ending `.brennan-partial`**: unfinished copies left by a crash. On
+  Windows you can see them in File Explorer. They're deleted the next time you run
+  shrink on that folder, or you can delete them yourself.
 - **"can't find ffmpeg and ffprobe"**: see
   [Check your music library](CHECK-YOUR-LIBRARY.md#if-something-goes-wrong).
+
+When it finishes, the command exits with `0` if everything worked and `1` if any
+track failed, for scripts.
 
 ## Advanced
 
@@ -156,15 +222,30 @@ smaller copies later.
 
 | `--as` | What you get | Size of an hour of CD-quality music |
 |---|---|---|
-| `flac` (default) | Lossless: exactly the same sound. Keeps the sample rate and bit depth (24-bit, 96 kHz stays so) | about 380 MB (WAV: about 635 MB) |
+| `flac` (default) | Lossless: exactly the same sound | about 380 MB (WAV: about 635 MB) |
 | `aac` | Lossy, at 256k unless you choose otherwise. Plays in the Music app and on Apple devices | about 115 MB |
-| `mp3` | Lossy, 44.1 kHz stereo, at 320k unless you choose otherwise. Plays almost anywhere, including the JB7 | about 145 MB |
+| `mp3` | Lossy, at 320k unless you choose otherwise. Plays almost anywhere, including the JB7 | about 145 MB |
 
 `--bitrate` sets the quality of AAC or MP3 copies: `128k`, `160k`, `192k`,
-`224k`, `256k` or `320k`. Every copy keeps the tags and cover art of its original;
-a copy that can't is counted as failed, and its original kept.
-An AAC copy of a recording above 48 kHz is brought down to 48 kHz, or to 44.1 kHz
-for 88.2 kHz and 176.4 kHz recordings.
+`224k`, `256k` or `320k`.
+
+What changes and what doesn't:
+
+| | FLAC | AAC | MP3 |
+|---|---|---|---|
+| Sample rate | kept | kept up to 48 kHz; higher rates become 48 kHz (44.1 kHz for 88.2 and 176.4 kHz) | 44.1 kHz |
+| Bit depth | kept (24-bit stays 24-bit) | not applicable | not applicable |
+| Channels | kept (mono, stereo or surround) | kept | stereo: mono plays the same in both speakers; surround is mixed down |
+| Tags and cover art | kept, and checked | kept, and checked | kept, and checked |
+
+Every copy carries its original's title, artist, album artist, album, genre,
+year, track and disc numbers, and cover picture (the first, if there are
+several), and is checked for them: a copy that can't keep them counts as failed,
+and its original is kept. Other tags, such as ReplayGain, are carried where the
+format allows, but aren't checked: if they matter to you, look at a few copies
+before deleting the originals. WAV markers and cue points
+aren't carried. Whether gapless albums stay gapless as AAC or MP3 hasn't been
+tested yet.
 
 ### Choose which tracks are converted
 
@@ -172,8 +253,8 @@ for 88.2 kHz and 176.4 kHz recordings.
 
 | `--from` | Tracks converted |
 |---|---|
-| `lossless` (default) | WAV, AIFF, Apple Lossless, FLAC (not to FLAC), WavPack, Monkey's Audio, WMA Lossless |
-| `aac` | AAC, as bought from or ripped by the Music app or iTunes. Not to FLAC, which would be bigger and sound no better |
+| `lossless` (default) | WAV, AIFF, Apple Lossless, WavPack, Monkey's Audio, WMA Lossless, and FLAC (only when making AAC or MP3) |
+| `aac` | AAC, as bought from or ripped by the Music app or iTunes. Only to MP3: a FLAC of an AAC would be bigger and sound no better. Converting AAC to MP3 loses a little more of the sound, as it's lossy twice over |
 | `all` | Both |
 
 Tracks already in the format you've chosen are left as they are.
@@ -184,12 +265,16 @@ Tracks already in the format you've chosen are left as they are.
 as the originals, and leaves the original folder exactly as it was:
 
 ```
-brennan shrink /Users/sam/Music/Music/Media/Music --from all --as aac --out /Users/sam/Music/Small
+brennan shrink /Users/sam/Music/Music/Media.localized/Music --from all --as aac --out /Users/sam/Music/Small
 ```
 
-Only the converted tracks go there: MP3s, cover pictures and other files aren't
-copied. `--out` can't be used with `--delete-originals`, and can't be inside the
-folder you're shrinking.
+(That's the Music app's own folder on a Mac: Finder shows it as **Music → Music →
+Media → Music**.)
+
+Only the converted tracks go there. MP3s, tracks already in the format you chose
+(such as AAC from the iTunes Store when you choose AAC), cover pictures and other
+files aren't copied. `--out` can't be used with `--delete-originals`, and can't
+be inside the folder you're shrinking, or hold it.
 
 ### How copies are checked
 
@@ -200,10 +285,11 @@ damaged original stops its conversion instead of being skipped over. Then the
 copy is read back with ffprobe: the format it should be, the right sample rate
 and channels, as long as the original, and the original's title, artist, album
 artist, album, genre, year, track and disc numbers, and cover art. A FLAC copy is
-also decoded and compared with its original, sample for sample. Only a copy that
-passes gets its real name, and only then can its original be deleted. On drives
-that aren't the Mac's own format, the `._` file macOS keeps beside a deleted
-original is deleted with it.
+also decoded and compared with its original, sample for sample: both are decoded
+to 24-bit and compared by checksum, which is exact, because only tracks of 24 bits
+or fewer are made into FLAC. Only a copy that passes gets its real name, and only
+then can its original be deleted. On drives that aren't the Mac's own format, the
+`._` file macOS keeps beside a deleted original is deleted with it.
 
 When you run again with `--delete-originals`, existing FLAC copies are checked
 the same way before their originals go. Existing AAC or MP3 copies aren't: an

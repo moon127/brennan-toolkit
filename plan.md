@@ -857,7 +857,11 @@ Open:
   `--delete-originals` after each copy's check. Replaces `jb7-hardfi-encode`.
   Real FLAC and AAC conversions tested with our ffmpeg; checked end to end on a
   scratch library (FLAC, then delete; ALAC replaced by AAC). New user page
-  `docs/SHRINK-YOUR-LIBRARY.md`. Next: Phase 4 (`id` files, MusicBrainz), eject,
+  `docs/SHRINK-YOUR-LIBRARY.md`; its two-persona docs review (proposals A–K) got
+  the owner's +1 (2026-12-23) and is applied, including the Music app's real
+  folder name on a Mac (`Media.localized`) in every example. Its code part (K: the
+  art estimate uses the real cover size, at least 64 KB, where the audio's bit
+  rate is known) comes with the next reviewed code commit. Next: Phase 4 (`id` files, MusicBrainz), eject,
   then the GUI.
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,
   including a new beginner page, `docs/PREPARE-A-DRIVE.md`.

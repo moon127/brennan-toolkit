@@ -42,9 +42,17 @@ func TestScreenshots(t *testing.T) {
 	s := h.Add
 	test.Tap(s.ChooseSource)
 	m.until(t, "the scan", func() bool { return s.albumCount() == 2 })
+	s.albums()[1].Small = true // to show a note
+	s.Albums.Refresh()
 	s.Source.SetText("/Users/sam/Music/iTunes/iTunes Media/Music")
 	s.Drive.SetText("/Volumes/JB7STICK")
 	s.DriveInfo.SetText("14.2 GB free")
 	h.Window.Resize(fyne.NewSize(1100, 720))
 	shot(h.Window, "app-add.png")
+
+	test.Tap(button(s.Content, "Back"))
+	test.Tap(h.ShrinkButton)
+	h.Shrink.Folder.SetText("/Users/sam/Music/VinylStudio")
+	h.Window.Resize(fyne.NewSize(760, 600))
+	shot(h.Window, "app-shrink.png")
 }

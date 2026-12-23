@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 
 	"fyne.io/fyne/v2"
@@ -64,12 +65,16 @@ func findTools(ctx context.Context, configured string) (ffmpeg.Tools, library.Pr
 	if err != nil {
 		var ce *ffmpeg.ConfiguredError
 		if errors.As(err, &ce) {
-			return tools, nil, err
+			return tools, nil, fmt.Errorf("%w. Change it under Advanced > ffmpeg, or leave that empty to use the one "+
+				"that comes with Brennan Toolkit", err)
 		}
 		return tools, nil, errNoFFmpeg
 	}
 	if _, err := ffmpeg.Version(ctx, ffmpeg.Exec{}, tools.FFprobe); err != nil {
-		return tools, nil, err
+		if ctx.Err() != nil {
+			return tools, nil, ctx.Err()
+		}
+		return tools, nil, fmt.Errorf("ffprobe (%s) won't run: %w. Choose another under Advanced > ffmpeg", tools.FFprobe, err)
 	}
 	return tools, probe.Prober{FFprobe: tools.FFprobe}, nil
 }

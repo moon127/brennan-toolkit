@@ -336,7 +336,7 @@ func CheckConverter(ctx context.Context, check func(context.Context, []encode.Ta
 			return ctx.Err()
 		}
 		return fmt.Errorf("%w.\nThe ffmpeg used is %s. Use the ffmpeg that comes with Brennan Toolkit (keep it in the same\n"+
-			"folder as brennan), or give a newer one (version 5.1 or later, with LAME) %s", err, ff, choose)
+			"folder as Brennan Toolkit), or give a newer one (version 5.1 or later, with LAME) %s", err, ff, choose)
 	}
 	return nil
 }

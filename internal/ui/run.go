@@ -37,11 +37,28 @@ type Run struct {
 	answer   chan bool
 	declined bool   // the user said no: nothing was done
 	closing  func() // asks before closing the window mid-task
+	notes    runNotes
+}
+
+// runNotes say what stopping a task leaves, and how it can end.
+type runNotes struct {
+	stopping, stopped string // the status while stopping, and once stopped
+	closing           string // why closing mid-task asks first
+	declined          string // the status when the user says no
+	partly            string // the status when some of it couldn't be done
+}
+
+var addNotes = runNotes{
+	stopping: "Stopping… (the album being written is removed, so the drive holds only whole albums)",
+	stopped:  "Stopped. Eject the drive before unplugging it.",
+	closing:  "The album being written is removed, so the drive holds only whole albums.",
+	declined: "Nothing was written.",
+	partly:   "Finished, but some albums couldn't be added: see the end of the report.",
 }
 
 // newRun builds the run screen. back is called by Close.
-func newRun(w fyne.Window, title string, back func()) (*Run, fyne.CanvasObject) {
-	r := &Run{w: w, Log: widget.NewLabel(""), Status: widget.NewLabel("Working…"), Done: make(chan struct{})}
+func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyne.CanvasObject) {
+	r := &Run{w: w, notes: notes, Log: widget.NewLabel(""), Status: widget.NewLabel("Working…"), Done: make(chan struct{})}
 	r.Log.Wrapping = fyne.TextWrapWord
 	r.Log.TextStyle = fyne.TextStyle{Monospace: true}
 	r.scroll = container.NewVScroll(r.Log)
@@ -68,7 +85,7 @@ func newRun(w fyne.Window, title string, back func()) (*Run, fyne.CanvasObject) 
 func (r *Run) stop() {
 	r.Stop.Disable()
 	r.showQuestion(false)
-	r.Status.SetText("Stopping… (the album being written is removed, so the drive holds only whole albums)")
+	r.Status.SetText(r.notes.stopping)
 	if r.cancel != nil {
 		r.cancel()
 	}
@@ -101,7 +118,7 @@ func (r *Run) start(task func(ctx context.Context, ui pipeline.UI) error) {
 	// then stop the task and wait for it before closing.
 	r.closing = func() {
 		d := dialog.NewConfirm("Stop and close?", "Brennan Toolkit is still working. Stop it and close? "+
-			"The album being written is removed, so the drive holds only whole albums.", func(ok bool) {
+			r.notes.closing, func(ok bool) {
 			if !ok {
 				return
 			}
@@ -131,12 +148,12 @@ func (r *Run) finish(err error) {
 	r.Close.Show()
 	switch {
 	case errors.Is(err, context.Canceled):
-		r.Status.SetText("Stopped. Eject the drive before unplugging it.")
-	case errors.Is(err, pipeline.ErrNotConverted):
-		r.Status.SetText("Finished, but some albums couldn't be added: see the end of the report.")
+		r.Status.SetText(r.notes.stopped)
+	case errors.Is(err, pipeline.ErrNotConverted) || errors.Is(err, pipeline.ErrNotShrunk):
+		r.Status.SetText(r.notes.partly)
 		r.say("\n%v\n", err)
 	case err == nil && r.declined:
-		r.Status.SetText("Nothing was written.")
+		r.Status.SetText(r.notes.declined)
 	case err != nil:
 		r.Status.SetText("It didn't finish: see the end of the report.")
 		r.say("\nError: %v\n", err)
@@ -270,4 +287,12 @@ func (a asker) Confirm(question string) (bool, error) {
 }
 
 // terms name the app's choices in the pipeline's messages.
-var terms = pipeline.Terms{Existing: "\"Albums already there\"", FFmpeg: "under Advanced > ffmpeg"}
+var terms = pipeline.Terms{
+	Existing: `"Albums already there"`,
+	FFmpeg:   "under Advanced > ffmpeg",
+	Out:      `"Put the copies" (a folder of their own)`,
+	Deleting: `"Delete each original once its copy is checked"`,
+	Again:    "shrink the folder again",
+	Delete:   `shrink the folder again with "Delete each original once its copy is checked" ticked`,
+	ReAdd:    `add them again with "Add music to my JB7", choosing "All MP3 (takes less space)" and "Replace them with the new copy"`,
+}

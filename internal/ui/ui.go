@@ -5,7 +5,6 @@ package ui
 import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
-	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -18,7 +17,7 @@ const AppID = "io.github.moon127.brennantoolkit"
 // Descriptions shown under the home screen's buttons, in plain words for beginners.
 const (
 	AddDescription    = "Copy albums from your computer to a USB drive for the JB7, converted and in the right order."
-	ShrinkDescription = "Make music take less space: as MP3 on a JB7 drive, or as FLAC on your computer."
+	ShrinkDescription = "Make the music on your computer take less space: as FLAC, which sounds exactly the same, or as AAC or MP3."
 )
 
 // Home is the first screen: the two things a user comes to do.
@@ -26,7 +25,8 @@ type Home struct {
 	Window       fyne.Window
 	AddButton    *widget.Button
 	ShrinkButton *widget.Button
-	Add          *Add // the Add screen, once opened
+	Add          *Add    // the Add screen, once opened
+	Shrink       *Shrink // the Shrink screen, once opened
 	content      fyne.CanvasObject
 }
 
@@ -48,7 +48,9 @@ func NewHome(a fyne.App, env Env) *Home {
 	})
 	h.AddButton.Importance = widget.HighImportance
 	h.ShrinkButton = widget.NewButtonWithIcon("Shrink music", theme.DownloadIcon(), func() {
-		comingSoon(w)
+		h.Shrink = newShrink(w, env, home)
+		w.SetContent(h.Shrink.Content)
+		w.Resize(fyne.NewSize(760, 600))
 	})
 
 	footer := widget.NewLabelWithStyle("Version "+version.String()+"\n"+version.Disclaimer, fyne.TextAlignCenter, fyne.TextStyle{Italic: true})
@@ -70,8 +72,4 @@ func description(text string) *widget.Label {
 	l.Wrapping = fyne.TextWrapWord
 	l.Alignment = fyne.TextAlignCenter
 	return l
-}
-
-func comingSoon(w fyne.Window) {
-	dialog.ShowInformation("Coming soon", "This part of Brennan Toolkit isn't built yet.", w)
 }

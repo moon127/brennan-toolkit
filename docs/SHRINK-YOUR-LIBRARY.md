@@ -1,7 +1,7 @@
 # Make your music library take less space
 
 This page shows you how to make the music on your computer take less space, with
-`brennan shrink`. It's for your own collection, such as a folder of WAVs from
+the Brennan Toolkit app or the `brennan shrink` command. It's for your own collection, such as a folder of WAVs from
 VinylStudio or a CD ripper, not for a JB7 drive.
 
 **You don't need this to use your JB7.** It's only for freeing up space on your
@@ -27,8 +27,8 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Before you start
 
-- **Brennan Toolkit** on your computer, and a terminal window, as in
-  [Check your music library](CHECK-YOUR-LIBRARY.md#before-you-start).
+- **Brennan Toolkit** on your computer. For the command line, a terminal window
+  too, as in [Check your music library](CHECK-YOUR-LIBRARY.md#before-you-start).
 - **The folder you want to shrink.** It can be one album's folder, an artist's
   folder, or your whole library.
 - **Something that plays FLAC**, if you'll listen to the copies on your computer.
@@ -53,7 +53,41 @@ laptop, put it in another folder
 ([Advanced](#put-the-copies-in-another-folder)). Brennan Toolkit warns you if the
 folder looks like the app's own, but doesn't stop you.
 
-## 1. See what would be converted
+## Shrink with the app
+
+Open Brennan Toolkit and click **Shrink music**. The screen has three parts:
+
+![The Shrink music screen: the folder, what the copies become, and where they go](images/app-shrink.png)
+
+1. **Your music**: click **Choose…** and pick the folder to shrink.
+2. **Copies**: what tracks become, and which tracks are converted. Not sure?
+   Leave them as they are: lossless tracks become FLAC. **Quality** is for AAC
+   and MP3 copies only ([Advanced](#choose-what-tracks-become)).
+3. **Where**: leave **Put the copies** as **Beside the originals**, and leave
+   **Delete each original once its copy is checked** unticked the first time.
+
+Click **Shrink**. Brennan Toolkit reads the folder and lists what it will convert,
+as in step 1 below, then asks below the list before changing anything: read it,
+then click **Yes**. Each track is listed as its copy is made and checked. At the
+top it says **Finished.**, and the list ends with what was converted. Click
+**Done** to go back.
+
+To stop part way, click **Stop**. Copies already made are kept, and any copy
+being made is removed. Shrink the folder again later to go on: tracks already
+converted are skipped.
+
+When you're happy with the FLAC copies, and have a backup, delete the originals
+as in step 3 below: shrink the folder again with **Delete each original once its
+copy is checked** ticked. Each FLAC is checked again before its original goes.
+This works for FLAC copies only: originals of AAC or MP3 copies made earlier are
+left for you to delete yourself. The box unticks itself after each run, so you
+tick it each time.
+
+The app remembers your other choices and the folder for next time.
+
+## Or: use the command line
+
+### 1. See what would be converted
 
 Run a dry run first. It changes nothing. Type `brennan shrink` and a space, drag
 your music folder from Finder (File Explorer on Windows) into the terminal
@@ -93,7 +127,7 @@ Dry run: nothing was changed. Run again without --dry-run to convert them.
 
 MP3s are never converted again: that would only lose more of the sound.
 
-## 2. Make the copies
+### 2. Make the copies
 
 Run the same command without `--dry-run` (press the up arrow key to get it back,
 then delete `--dry-run`):
@@ -131,7 +165,7 @@ To stop, hold **Control** and press **C**. The tracks finished so far are kept,
 and any copies being made are removed. Run the same command again later to go
 on: tracks already converted are skipped.
 
-## 3. Delete the originals (when you're ready)
+### 3. Delete the originals (when you're ready)
 
 Listen to a few of the copies first. On a Mac, select a `.flac` file in Finder and
 press the **Space bar**. On Windows, double-click it to open it in Media Player.
@@ -159,7 +193,7 @@ original is deleted as soon as its copy is made and checked.
 > can't get that sound back. Not sure? Keep your lossless originals, and make AAC
 > or MP3 copies in another folder with `--out`.
 
-### What's left afterwards, and how to undo
+## What's left afterwards, and how to undo
 
 - **Before you delete the originals**, undo is easy: delete the new `.flac` (or
   `.m4a` or `.mp3`) files.
@@ -218,7 +252,8 @@ track failed, for scripts.
 ### Choose what tracks become
 
 Not sure? Leave it at FLAC: nothing of the sound is lost, so you can always make
-smaller copies later.
+smaller copies later. In the app, this is **Tracks become**, and the quality is
+**Quality**; on the command line, `--as` and `--bitrate`.
 
 | `--as` | What you get | Size of an hour of CD-quality music |
 |---|---|---|
@@ -249,7 +284,8 @@ tested yet.
 
 ### Choose which tracks are converted
 
-`--from` says which tracks are converted:
+`--from` (in the app, **Convert**) says which tracks are converted. In the app,
+**Lossless ones** is `lossless`, **AAC ones** is `aac`, and **Both** is `all`:
 
 | `--from` | Tracks converted |
 |---|---|
@@ -261,7 +297,7 @@ Tracks already in the format you've chosen are left as they are.
 
 ### Put the copies in another folder
 
-`--out` puts the copies in another folder, in the same artist and album folders
+`--out` (in the app, **Put the copies**: **Choose…**) puts the copies in another folder, in the same artist and album folders
 as the originals, and leaves the original folder exactly as it was:
 
 ```

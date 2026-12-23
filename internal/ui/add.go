@@ -118,7 +118,7 @@ type Add struct {
 // newAdd builds the Add screen; back returns to the home screen.
 func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s := &Add{w: w, env: env, back: back, Picked: map[*library.Album]bool{}}
-	saved := s.load()
+	saved := loadSettings(env, w)
 
 	s.Source = widget.NewLabel(cmpOr(saved.Add.Library, "No folder chosen"))
 	s.Source.Wrapping = fyne.TextWrapBreak
@@ -233,29 +233,35 @@ func existingOf(s string) drive.Existing {
 	return drive.Skip
 }
 
-func (s *Add) load() settings.Settings {
-	if s.env.Settings == nil {
+// loadSettings is what was remembered; a damaged file is said, and the
+// defaults used.
+func loadSettings(env Env, w fyne.Window) settings.Settings {
+	if env.Settings == nil {
 		return settings.Settings{}
 	}
-	saved, err := s.env.Settings.Load()
+	saved, err := env.Settings.Load()
 	if err != nil {
-		onMain(func() { dialog.ShowError(err, s.w) })
+		onMain(func() { dialog.ShowError(err, w) })
 	}
 	return saved
 }
 
-// choose asks for a folder into label, then calls then.
 func (s *Add) choose(title string, label *widget.Label, then func()) {
+	choose(s.env, s.w, title, label, then)
+}
+
+// choose asks for a folder into label, then calls then.
+func choose(env Env, w fyne.Window, title string, label *widget.Label, then func()) {
 	start := label.Text
 	if !strings.ContainsAny(start, `/\`) {
 		start = ""
 	}
 	go func() {
-		path, err := s.env.PickFolder(title, start)
+		path, err := env.PickFolder(title, start)
 		onMain(func() {
 			switch {
 			case err != nil:
-				dialog.ShowError(err, s.w)
+				dialog.ShowError(err, w)
 			case path != "":
 				label.SetText(path)
 				then()
@@ -558,7 +564,7 @@ func (s *Add) start() {
 	path, root := s.Drive.Text, s.library.Root
 	ff, findTools := strings.TrimSpace(s.FFmpeg.Text), s.env.Tools
 	newFF := ff != s.scannedFF // chosen since the music was read
-	run, content := newRun(s.w, "Adding albums to "+path, func() { s.w.SetContent(s.Content) })
+	run, content := newRun(s.w, "Adding albums to "+path, addNotes, func() { s.w.SetContent(s.Content) })
 	s.Run = run
 	s.w.SetContent(content)
 	run.start(func(ctx context.Context, ui pipeline.UI) error {

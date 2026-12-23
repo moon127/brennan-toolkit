@@ -352,7 +352,7 @@ func CheckShrink(o shrink.Options, terms Terms) error {
 		}
 		// The folder for copies may not exist yet: judged by its nearest folder that does.
 		if Within(ExistingParent(o.Out), o.Root) || Within(o.Root, o.Out) {
-			return fmt.Errorf("%s %s: use a folder outside %s, and not holding it", terms.out(), o.Out, o.Root)
+			return fmt.Errorf("the copies can't go in %s (%s): use a folder outside %s, and not holding it", o.Out, terms.out(), o.Root)
 		}
 	}
 	for _, p := range []string{o.Root, ExistingParent(o.Out)} {
@@ -422,6 +422,9 @@ func shrinkQuestion(plan shrink.Plan, o shrink.Options) string {
 	switch checks := len(plan.Jobs) - n; {
 	case !o.Delete:
 		return fmt.Sprintf("Convert %s? The originals are kept.", Plural(n, "track"))
+	case o.Target.Format != encode.FLAC:
+		return fmt.Sprintf("Convert %s to %s, and delete each original once its copy is checked? %s loses a little of the sound, "+
+			"and once the originals are deleted it can't be got back.", Plural(n, "track"), o.Target.Format, o.Target.Format)
 	case checks > 0:
 		return fmt.Sprintf("Convert %s, check %s already made, and delete each original once its copy is checked?",
 			Plural(n, "track"), copies(checks))

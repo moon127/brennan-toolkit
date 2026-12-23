@@ -167,7 +167,7 @@ func TestShrinkTerms(t *testing.T) {
 		want string
 	}{
 		{shrink.Options{Root: root, Out: filepath.Join(t.TempDir(), "o"), Delete: true}, `"Delete each original" works only with copies beside their originals, not with "Put the copies in"`},
-		{shrink.Options{Root: root, Out: filepath.Join(root, "o")}, `"Put the copies in" ` + filepath.Join(root, "o") + ": use a folder outside"},
+		{shrink.Options{Root: root, Out: filepath.Join(root, "o")}, "the copies can't go in " + filepath.Join(root, "o") + ` ("Put the copies in"): use a folder outside`},
 		{shrink.Options{Root: filepath.Join(root, "hardfi", "music")}, "add them again with Add music"},
 		{shrink.Options{Root: "music"}, "must be full paths"},
 		{shrink.Options{Root: root, Out: "copies"}, "must be full paths"},
@@ -182,14 +182,18 @@ func TestShrinkTerms(t *testing.T) {
 func TestShrinkQuestion(t *testing.T) {
 	p := shrink.Plan{Jobs: []shrink.Job{{}, {Verify: true}}}
 	for o, want := range map[shrink.Options]string{
-		{}:             "Convert 1 track? The originals are kept.",
-		{Delete: true}: "Convert 1 track, check 1 copy already made, and delete each original once its copy is checked?",
+		{}: "Convert 1 track? The originals are kept.",
+		{Delete: true, Target: encode.Target{Format: encode.FLAC}}: "Convert 1 track, check 1 copy already made, and delete each original once its copy is checked?",
 	} {
 		if got := shrinkQuestion(p, o); got != want {
 			t.Errorf("%q", got)
 		}
 	}
-	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true}); got != "Convert 1 track, and delete each original once its copy is checked?" {
+	flac := encode.Target{Format: encode.FLAC}
+	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true, Target: flac}); got != "Convert 1 track, and delete each original once its copy is checked?" {
+		t.Errorf("%q", got)
+	}
+	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true, Target: encode.Target{Format: encode.MP3}}); !strings.Contains(got, "can't be got back") {
 		t.Errorf("%q", got)
 	}
 }

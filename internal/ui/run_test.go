@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -61,7 +64,7 @@ func TestAskerDialogues(t *testing.T) {
 	w := test.NewTempApp(t).NewWindow("x")
 	w.Resize(fyne.NewSize(800, 600))
 	w.Show()
-	r, content := newRun(w, "Adding", func() {})
+	r, content := newRun(w, "Adding", addNotes, func() {})
 	w.SetContent(content)
 	r.ctx = context.Background()
 	a := asker{r}
@@ -130,7 +133,7 @@ func TestAskerDialogues(t *testing.T) {
 func TestRunFails(t *testing.T) {
 	m := fakeMain(t)
 	w := test.NewTempApp(t).NewWindow("x")
-	r, content := newRun(w, "Adding", func() {})
+	r, content := newRun(w, "Adding", addNotes, func() {})
 	w.SetContent(content)
 	r.start(func(_ context.Context, ui pipeline.UI) error {
 		ui.Say("Writing...")
@@ -148,8 +151,25 @@ func TestEnv(t *testing.T) {
 	if e.PickFolder == nil || e.Tools == nil || e.Scan == nil || e.MusicBrainz() == nil {
 		t.Error("missing", e)
 	}
-	if _, _, err := findTools(context.Background(), t.TempDir()); err == nil {
-		t.Error("an empty folder has ffmpeg")
+	if _, _, err := findTools(context.Background(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "Change it under Advanced > ffmpeg") {
+		t.Error("an empty folder has ffmpeg:", err)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	dir := t.TempDir()
+	for _, name := range []string{"ffmpeg", "ffprobe"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := findTools(context.Background(), dir); err == nil || !strings.Contains(err.Error(), "won't run") {
+		t.Error("a broken ffprobe runs:", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := findTools(ctx, dir); !errors.Is(err, context.Canceled) {
+		t.Error("stopped:", err)
 	}
 }
 
@@ -157,7 +177,7 @@ func TestEnv(t *testing.T) {
 func TestRunSomeNotConverted(t *testing.T) {
 	m := fakeMain(t)
 	w := test.NewTempApp(t).NewWindow("x")
-	r, content := newRun(w, "Adding", func() {})
+	r, content := newRun(w, "Adding", addNotes, func() {})
 	w.SetContent(content)
 	r.start(func(context.Context, pipeline.UI) error {
 		return fmt.Errorf("x: %w", pipeline.ErrNotConverted)

@@ -334,7 +334,7 @@ func TestShrinkCopyTheRest(t *testing.T) {
 	}
 	for _, want := range []string{
 		"To copy as they are, each checked byte for byte: 1 track and 1 other file, 12 bytes.",
-		"  A/B/02 y.m4a\n", "  copied ", "  converted ",
+		"  " + filepath.FromSlash("A/B/02 y.m4a") + "\n", "  copied ", "  converted ",
 		"Done: 1 track converted", "1 track and 1 other file copied as they are",
 		"The originals are kept, as they were.",
 	} {
@@ -373,7 +373,7 @@ func TestShrinkCopyTheRest(t *testing.T) {
 	if question != "Copy 2 tracks and 2 other files as they are? The originals are kept." {
 		t.Errorf("question: %q", question)
 	}
-	if !strings.Contains(got.String(), "couldn't copy A/B/03 gone.mp3") {
+	if !strings.Contains(got.String(), "couldn't copy "+filepath.FromSlash("A/B/03 gone.mp3")) {
 		t.Errorf("no failed copy in:\n%s", got.String())
 	}
 	if strings.Contains(got.String(), "0 tracks converted") {

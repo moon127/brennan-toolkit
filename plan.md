@@ -377,6 +377,34 @@ Design consequences now, so Phase 8 doesn't need rework (D17):
 
 Phase 8 requirement IDs get the prefix **B2-** when that phase is planned in detail.
 
+### 2.9 Fix my music (FX, proposed 2026-12-23)
+
+The owner's idea (2026-12-23): old libraries merged over the years, and records
+ripped with VinylStudio, are full of tag mistakes (an album marked "Part of a
+compilation" when it's one artist's, an artist spelt two ways, missing years and
+art). Add, Shrink and the JB7 all follow the tags as they are (D54), so the place
+to fix them is the master library, once. A third home-screen button, **Fix my
+music**, would find likely mistakes, propose corrections, and write the ones you
+accept. It grows two things the app already has: the library check (read-only,
+"Check your library") and the MusicBrainz lookup (now used only for `id` files).
+
+| ID | Requirement | Source | Prio |
+|---|---|---|---|
+| FX-1 | Read a library (any kind the scan reads) and list likely tag problems per album, each with why it's suspect: see FX-2. Reading changes nothing | owner | 1 |
+| FX-2 | Checks that need no network: a "compilation" whose tracks are all one artist; no album artist where tracks differ; the album title or album artist differing between tracks of one album; the same artist spelt differently across the library (case, "The", "&"/"and", accents, extra spaces); track numbers missing, repeated or with gaps; disc numbers missing or inconsistent; no year; no cover art; titles only in the file names (common in rips) | owner | 1 |
+| FX-3 | Look an album up (MusicBrainz, as the `id` files do; Q-FX3 for others) by its tags, track count and lengths, and propose its tags from the best match, with how sure the match is. Cover art from the Cover Art Archive | owner | 1 |
+| FX-4 | Show each album's current tags beside the proposed ones, field by field; you accept or reject per album, per field, or a whole kind of fix at once ("all one-artist compilations"). Nothing is written without that | owner | 1 |
+| FX-5 | Write only tags (and art), never the audio: each file is rewritten to a new copy beside it, and replaces the original only when its decoded audio is checked to be bit-for-bit the same and its new tags read back as wanted (as Shrink checks its copies, D33). A failure leaves the original as it was | safety | 1 |
+| FX-6 | Every change is logged (file, field, old and new value) so a run can be undone, file by file, by the app | safety | 1 |
+| FX-7 | Refuses, or warns hard about, folders another program manages (the Music app's or iTunes's own folder, as Shrink does; others per Q-FX7), where changing files behind its back leaves it showing the old details | safety | 1 |
+| FX-8 | Formats whose tags can be written: MP3 (ID3v2), FLAC (Vorbis comments), M4A (iTunes tags), AIFF (ID3); WAV per Q-FX4 | owner | 1 |
+| FX-9 | CLI: `brennan fix FOLDER` with a dry run and the same review in text; GUI: the third home-screen button | NF | 1 |
+
+Safety rules, the same as for deleting originals: nothing changes without an
+explicit yes; nothing is half-written (a new copy, checked, then swapped); the
+audio is never re-encoded; every change can be undone. Tests use generated
+fixtures only, and the first live run is on a copy of a library.
+
 ### 2.7 Gaps found in the old tools (fixed by the requirements above)
 
 - **G-1**: itunes-to-jb7 does a plain `copy2`, so the JB7's timestamp ordering breaks
@@ -599,6 +627,7 @@ heading, no decision IDs in user docs, a glossary, and a footer back to the inde
 | 6 | GUI | Fyne screens and dialogs, generated screenshots | GUI tests; the docs review's newcomer walkthrough passes |
 | 7 | 1.0 | bundled ffmpeg, full docs, Pages site, signing if chosen | LIVE-TESTS signed off; the owner cuts 1.0 |
 | 8 | B2 / B3 / BB1 (after 1.0) | research the layout from a real BB1 stick; B2/B3/BB1 device profiles; FLAC device copies; docs | live test on the owner's BB1 |
+| 9 | Fix my music (§2.9; the owner wants it next: where it goes against 1.0 is Q-FX1) | `fix` package: checks, lookup, tag writing with its checks, undo log; `brennan fix`; the third home-screen button; docs | FX-* tested on generated fixtures on 3 OSes; the owner's live run on a copy of a library |
 
 Each phase ships its docs. A phase isn't done until its user docs are written.
 
@@ -638,6 +667,40 @@ Open:
 - **Q13.** A single-artist album backed up by the JB7, to confirm its track naming.
 - **Q11 (Phase 8).** A backup or export stick from the owner's BB1, listed the same
   way, to learn the B2-family layout.
+
+Fix my music (§2.9, Phase 9), to discuss before building:
+
+- **Q-FX1 (when).** Before 1.0, as part of it, or as the first thing after it?
+  Proposed: first after 1.0, so 1.0 isn't held up, unless you want 1.0 to have it.
+- **Q-FX2 (checks).** Which of FX-2's checks matter most to you, and what's
+  missing? Proposed first: one-artist compilations, artist spellings, album
+  artist, track and disc numbers, art.
+- **Q-FX3 (where corrections come from).** MusicBrainz only (no account needed,
+  as now), or Discogs too? Discogs is strong on vinyl pressings but needs a
+  personal access token from your Discogs account. Proposed: MusicBrainz first;
+  Discogs later if MusicBrainz misses your records.
+- **Q-FX4 (WAV).** WAV has no standard tags (some programs add `LIST` or `id3 `
+  chunks). Leave WAVs alone, or write an `id3 ` chunk? Proposed: leave them, and
+  say so.
+- **Q-FX5 (how tags are written).** With our ffmpeg (copy the audio stream, new
+  tags; slower, as each file is rewritten, but nothing new to trust), or a Go tag
+  library (in place and fast, but a new dependency writing into your files).
+  Proposed: ffmpeg, with the audio checked bit for bit before the swap.
+- **Q-FX6 (undo and backups).** Where should the undo log live: beside the music
+  (`.brennan-fix-log`) or in the app's own folder? And keep the original files in
+  a backup folder too, or rely on the log? Proposed: the log in the app's folder,
+  plus an optional backup folder.
+- **Q-FX7 (other programs).** Do you re-export from VinylStudio, which would undo
+  fixes made to its exported files? If so, should the app write a list of
+  corrections to make in VinylStudio instead, for those albums? Any other program
+  whose folders should be refused (Plex, Roon, foobar2000 keep their own
+  databases but reread tags)?
+- **Q-FX8 (renaming).** Once tags are fixed, rename files and folders to match
+  them (`Artist/Album/01 Title.flac`), or leave names alone? Proposed: names left
+  alone at first; renaming as a later option.
+- **Q-FX9 (scope of a run).** A whole library at once, or album by album as you
+  go? Proposed: the whole library is checked, and you review it album by album,
+  writing as you go, so a long session can stop and resume.
 
 ## 11. Risks
 
@@ -933,6 +996,9 @@ Open:
   originals untouched). Feedback from those runs, not yet done: say why AAC is
   left out when making FLAC; warn when the copies will be bigger than the
   originals (AAC to 320k MP3); list copy-protected tracks as a count per album.
+- **Fix my music** is planned as Phase 9 (§2.9, FX-1 to FX-9), with questions
+  Q-FX1 to Q-FX9 for the owner before it's built (owner, 2026-12-23: plan it,
+  discuss the questions, then build it as the next phase).
 - Add's **Tracks become** has **Best sound** (lossless stays lossless as WAV,
   lossy becomes MP3), with MP3 still the default (D53); compilations follow the
   tags as they are (D54). To do: a loading-time estimate (owner to time a JB7

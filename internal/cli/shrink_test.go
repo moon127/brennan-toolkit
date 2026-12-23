@@ -163,8 +163,17 @@ func TestShrinkOut(t *testing.T) {
 	if got := exist(t, out, "Bjork/Homogenic/01 Hunter.mp3", "Dido/No Angel/01 Here With Me.mp3"); strings.Count(got, "|") != 1 {
 		t.Errorf("out: %s\n%s", got, so)
 	}
-	if !strings.Contains(so, "MP3 192k, in "+out) || !strings.Contains(so, "delete them yourself") {
+	if !strings.Contains(so, "MP3 192k, in "+out) || !strings.Contains(so, "The originals are kept, as they were.") {
 		t.Errorf("output:\n%s", so)
+	}
+	// --copy-the-rest: only with --out.
+	if code, _, errOut := run(t, []string{"shrink", root, "--copy-the-rest", "--dry-run"}, nil); code == 0 ||
+		!strings.Contains(errOut, "--copy-the-rest works only") {
+		t.Errorf("code %d: %s", code, errOut)
+	}
+	code, so, errOut = run(t, []string{"shrink", root, "--out", out, "--copy-the-rest", "--dry-run"}, nil)
+	if code != 0 || !strings.Contains(so, "To copy as they are") {
+		t.Errorf("code %d: %s\n%s", code, errOut, so)
 	}
 }
 

@@ -398,6 +398,10 @@ func compareFold(a, b string) int { return strings.Compare(strings.ToLower(a), s
 var systemFolders = []string{"$recycle.bin", "recycler", "system volume information"}
 
 // skip reports whether a file or folder is hidden or the system's own.
+// Hidden: a scan passes over it, as hidden (a leading "." or, on Windows, the
+// hidden attribute) or a folder the system keeps for itself.
+func Hidden(e fs.DirEntry) bool { return skip(e.Name()) || hiddenByAttribute(e) }
+
 func skip(name string) bool {
 	return strings.HasPrefix(name, ".") || slices.Contains(systemFolders, strings.ToLower(name))
 }

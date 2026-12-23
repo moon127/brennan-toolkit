@@ -8,13 +8,18 @@
 package shrink
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -44,6 +49,10 @@ type Options struct {
 	// Delete removes each original once its copy is checked (EN-5); only
 	// without Out.
 	Delete bool
+	// CopyRest copies, as they are, the tracks not converted and the album
+	// folders' other files (cover pictures and so on), making a complete
+	// library in Out; only with Out (D49).
+	CopyRest bool
 }
 
 // Job is one track to convert, or with Verify only, one whose copy exists, to
@@ -57,8 +66,11 @@ type Job struct {
 	Replace bool
 	// Verify: the copy is already there (made by an earlier run); it's checked
 	// and the original deleted. Only for FLAC, whose check is exact.
-	Verify   bool
-	Estimate int64
+	Verify bool
+	// Copy: copied as it is, under its own name, and checked byte for byte
+	// (CopyRest). Other: a file that isn't a track, such as a cover picture.
+	Copy, Other bool
+	Estimate    int64
 }
 
 // LeftOut is a track that won't be converted, and why.
@@ -70,8 +82,10 @@ type LeftOut struct {
 type Plan struct {
 	Jobs []Job
 	Left []LeftOut
-	// Done are tracks whose copy is already there, left as they are (EN-4).
-	Done []*library.Track
+	// Done are tracks whose copy is already there, left as they are (EN-4);
+	// DoneOther counts other files whose copy is there (CopyRest).
+	Done      []*library.Track
+	DoneOther int
 }
 
 // wanted: the track is one the options convert. MP3s never are: converting a
@@ -96,10 +110,24 @@ func wanted(t *library.Track, o Options) bool {
 func Make(albums []*library.Album, o Options) Plan {
 	var p Plan
 	outs := map[string]string{} // output path (folded) → the source taking it
+	tracks := map[string]bool{} // every track, so a folder's other files are told apart
+	music := map[string]bool{}  // folders holding tracks, and the folders around them
+	for _, a := range albums {
+		for _, t := range a.Tracks {
+			tracks[t.Path] = true
+			for d := filepath.Dir(t.Path); !music[d]; d = filepath.Dir(d) {
+				music[d] = true
+				if d == o.Root || d == filepath.Dir(d) {
+					break
+				}
+			}
+		}
+	}
+	dirs := map[string]bool{} // album folders whose other files are planned
 	for _, a := range albums {
 		for _, t := range a.Tracks {
 			if t.Protected {
-				if t.Info.Codec == "aac" || t.Info.Lossless() || strings.EqualFold(filepath.Ext(t.Name), ".m4p") {
+				if o.CopyRest || t.Info.Codec == "aac" || t.Info.Lossless() || strings.EqualFold(filepath.Ext(t.Name), ".m4p") {
 					p.Left = append(p.Left, LeftOut{t.Path, "copy-protected, so it can't be converted"})
 				}
 				continue
@@ -109,9 +137,16 @@ func Make(albums []*library.Album, o Options) Plan {
 				continue
 			}
 			if !wanted(t, o) {
+				if o.CopyRest {
+					p.copy(t, a, false, o, outs)
+				}
 				continue
 			}
 			if reason := leaveOut(t, o); reason != "" {
+				if o.CopyRest {
+					p.copy(t, a, false, o, outs) // kept exactly as it is, which is better
+					continue
+				}
 				p.Left = append(p.Left, LeftOut{t.Path, reason})
 				continue
 			}
@@ -142,8 +177,87 @@ func Make(albums []*library.Album, o Options) Plan {
 			}
 			p.Jobs = append(p.Jobs, j)
 		}
+		if o.CopyRest {
+			// The album's folder and each folder of its tracks (disc folders).
+			for _, d := range albumFolders(a) {
+				if !dirs[d] {
+					dirs[d] = true
+					p.others(d, a, music, tracks, o, outs)
+				}
+			}
+		}
 	}
 	return p
+}
+
+// albumFolders are the album's folder and the folders its tracks are in.
+func albumFolders(a *library.Album) []string {
+	ds := []string{a.Dir}
+	for _, t := range a.Tracks {
+		if d := filepath.Dir(t.Path); !slices.Contains(ds, d) {
+			ds = append(ds, d)
+		}
+	}
+	return ds
+}
+
+// copy plans copying t as it is, under its own name in Out.
+func (p *Plan) copy(t *library.Track, a *library.Album, other bool, o Options, outs map[string]string) {
+	out := filepath.Join(filepath.Dir(OutPath(t.Path, o)), filepath.Base(t.Path))
+	key := strings.ToLower(norm.NFC.String(out))
+	if first, ok := outs[key]; ok {
+		p.Left = append(p.Left, LeftOut{t.Path, fmt.Sprintf("its copy would have the same name as %s's", filepath.Base(first))})
+		return
+	}
+	outs[key] = t.Path
+	if st, err := os.Lstat(out); err == nil && st.Size() != t.Size {
+		p.Left = append(p.Left, LeftOut{t.Path, "a different file with its name is already in " + o.Out})
+		return
+	}
+	switch {
+	case exists(out) && other:
+		p.DoneOther++
+	case exists(out):
+		p.Done = append(p.Done, t)
+	default:
+		p.Jobs = append(p.Jobs, Job{Track: t, Album: a, Out: out, Copy: true, Other: other, Estimate: t.Size})
+	}
+}
+
+// skipped are files a computer makes for itself, not worth copying.
+var skipped = map[string]bool{"thumbs.db": true, "desktop.ini": true, "icon\r": true}
+
+// others plans copying the files that aren't tracks in a folder holding
+// tracks: cover pictures, booklets and so on, and whole folders inside it
+// that hold no music (such as Scans). Hidden files are left, as a scan leaves
+// them. In the folder shrunk itself, only its own files are taken.
+func (p *Plan) others(dir string, a *library.Album, music map[string]bool, tracks map[string]bool, o Options,
+	outs map[string]string) {
+	err := filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			p.Left = append(p.Left, LeftOut{path, "couldn't be read, so the files in it aren't copied"})
+			return nil
+		case path == dir:
+			return nil
+		case library.Hidden(e) || skipped[strings.ToLower(e.Name())]:
+			if e.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		case e.IsDir() && (music[path] || dir == o.Root):
+			return filepath.SkipDir // its own album, planned on its own; or beside the albums
+		case e.IsDir() || tracks[path]:
+			return nil
+		}
+		info, err := os.Stat(path) // a link to a file is copied as the file, as a scan reads it
+		if err != nil || !info.Mode().IsRegular() {
+			return nil
+		}
+		p.copy(&library.Track{Path: path, Name: e.Name(), Size: info.Size()}, a, true, o, outs)
+		return nil
+	})
+	_ = err // WalkDir's own errors are each listed above
 }
 
 // SameName is the reason a track is left out when its copy would have its
@@ -281,6 +395,9 @@ func one(ctx context.Context, c Converter, j Job, o Options) Result {
 		return Result{Err: err}
 	}
 	src := j.Track.Path
+	if j.Copy {
+		return copyOne(ctx, j)
+	}
 	if j.Verify {
 		if err := c.Verify(ctx, src, j.Track.Info, j.Out, o.Target); err != nil {
 			return Result{Err: fmt.Errorf("its existing copy %s: %w", filepath.Base(j.Out), err)}
@@ -321,6 +438,91 @@ func one(ctx context.Context, c Converter, j Job, o Options) Result {
 		return Result{Size: n}
 	}
 	return deleted(n, src)
+}
+
+// ErrNotSame is a copy that, read back, isn't the same as its original.
+var ErrNotSame = errors.New("its copy, read back, wasn't the same as the original, so it was removed")
+
+// copyOne copies a file as it is, checks the copy byte for byte, and gives it
+// the original's date. The original is never changed.
+func copyOne(ctx context.Context, j Job) Result {
+	if err := os.MkdirAll(filepath.Dir(j.Out), 0o755); err != nil {
+		return Result{Err: err}
+	}
+	tmp := partial(j.Out)
+	n, err := copyChecked(ctx, j.Track.Path, tmp)
+	if err != nil {
+		_ = os.Remove(tmp)
+		return Result{Err: err}
+	}
+	if exists(j.Out) {
+		_ = os.Remove(tmp)
+		return Result{Err: ErrAppeared}
+	}
+	if err := os.Rename(tmp, j.Out); err != nil {
+		_ = os.Remove(tmp)
+		return Result{Err: err}
+	}
+	return Result{Size: n}
+}
+
+// copyChecked copies src to dst (a new file), reading src once, then reads
+// dst back and compares the two by SHA-256.
+func copyChecked(ctx context.Context, src, dst string) (int64, error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = in.Close() }()
+	st, err := in.Stat()
+	if err != nil {
+		return 0, err
+	}
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return 0, err
+	}
+	want := sha256.New()
+	n, err := io.Copy(out, io.TeeReader(ctxReader{ctx, in}, want))
+	if err == nil {
+		err = out.Sync() // on the disk before it's named: a crash then leaves no short copy under its name
+	}
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return 0, err
+	}
+	back, err := readBack(dst)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = back.Close() }()
+	got := sha256.New()
+	if _, err := io.Copy(got, ctxReader{ctx, back}); err != nil {
+		return 0, err
+	}
+	if n != st.Size() || !bytes.Equal(got.Sum(nil), want.Sum(nil)) {
+		return 0, ErrNotSame
+	}
+	_ = os.Chtimes(dst, st.ModTime(), st.ModTime()) // a date that can't be kept isn't worth failing over
+	return n, nil
+}
+
+// readBack opens a copy to check it (a test makes it read something else).
+var readBack = os.Open
+
+// ctxReader stops reading once ctx is cancelled.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (c ctxReader) Read(b []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return c.r.Read(b)
 }
 
 // deleted removes a checked original, and the "._" file macOS keeps beside it

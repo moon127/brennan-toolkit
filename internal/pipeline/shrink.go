@@ -59,15 +59,42 @@ func JB7Albums(albums []*library.Album, advice string) error {
 	return nil
 }
 
-// converting counts the jobs that make a copy (not those checking one).
+// converting counts the jobs that convert (not those checking or copying).
 func converting(p shrink.Plan) int {
 	n := 0
 	for _, j := range p.Jobs {
-		if !j.Verify {
+		if !j.Verify && !j.Copy {
 			n++
 		}
 	}
 	return n
+}
+
+// copying counts the jobs that copy as it is: tracks, other files, and bytes.
+func copying(p shrink.Plan) (tracks, others int, size int64) {
+	for _, j := range p.Jobs {
+		switch {
+		case j.Copy && j.Other:
+			others++
+		case j.Copy:
+			tracks++
+		default:
+			continue
+		}
+		size += j.Estimate
+	}
+	return tracks, others, size
+}
+
+// filesNamed is "3 tracks and 2 other files", "3 tracks", "2 files".
+func filesNamed(tracks, others int) string {
+	switch {
+	case tracks == 0:
+		return Plural(others, "file")
+	case others == 0:
+		return Plural(tracks, "track")
+	}
+	return Plural(tracks, "track") + " and " + Plural(others, "other file")
 }
 
 // ExistingParent is path, or its nearest folder that exists (--out may not yet).
@@ -114,6 +141,9 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 	var was, will int64
 	var sizes []int64
 	for _, j := range p.Jobs {
+		if j.Copy {
+			continue // listed below, in one line
+		}
 		r := byAlbum[j.Album]
 		if r == nil {
 			r = &row{name: AlbumName(j.Album, o.Root)}
@@ -154,7 +184,14 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 			say("Total: %s, %s now, about %s as %s.\n", Plural(n, "track"), Size(was), Size(will), o.Target)
 		}
 	}
-	if len(p.Done) > 0 {
+	if tracks, others, size := copying(p); tracks+others > 0 {
+		say("\nTo copy as they are, each checked byte for byte: %s, %s.\n", filesNamed(tracks, others), Size(size))
+		will += size
+	}
+	switch {
+	case o.CopyRest && len(p.Done)+p.DoneOther > 0:
+		say("\nAlready there: %s (the copy is there; left as it is).\n", filesNamed(len(p.Done), p.DoneOther))
+	case len(p.Done) > 0:
 		say("\nAlready converted: %s (the copy is there; left as %s).\n", Plural(len(p.Done), "track"),
 			map[bool]string{true: "they are, originals and all", false: "they are"}[o.Delete])
 	}
@@ -247,7 +284,8 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 	say("\n")
 	n := len(p.Jobs)
 	var made, checked, failed, deleted, undeleted, finished int
-	var was, now int64
+	var copiedTracks, copiedOthers, uncopied int
+	var was, now, copiedSize int64
 	shrink.Run(ctx, conv, p.Jobs, o, Env.Workers(), func(i int, r shrink.Result) {
 		j := p.Jobs[i]
 		name := rel(o.Root, j.Track.Path)
@@ -268,6 +306,19 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 				now += r.Size
 			}
 			say("  %s: %v\n", name, r.Err)
+			return
+		case r.Err != nil && j.Copy:
+			uncopied++
+			say("  couldn't copy %s: %v\n", name, r.Err)
+			return
+		case j.Copy:
+			if j.Other {
+				copiedOthers++
+			} else {
+				copiedTracks++
+			}
+			copiedSize += r.Size
+			say("  copied %d/%d  %s\n", finished, n, name)
 			return
 		case r.Err != nil && j.Verify:
 			failed++
@@ -293,19 +344,35 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 	})
 	took := time.Since(start).Round(time.Second)
 	if ctx.Err() != nil {
-		say("\nStopped: %s converted before you stopped. To go on, %s: tracks already\n"+
-			"converted are skipped.\n", Plural(made, "track"), terms.again())
+		var did []string
+		switch {
+		case made > 0 || copiedTracks+copiedOthers == 0 && !o.CopyRest:
+			did = append(did, Plural(made, "track")+" converted")
+		case copiedTracks+copiedOthers == 0:
+			did = append(did, "nothing converted or copied")
+		}
+		if copiedTracks+copiedOthers > 0 {
+			did = append(did, filesNamed(copiedTracks, copiedOthers)+" copied")
+		}
+		skipped := "tracks already\nconverted are skipped"
+		if o.CopyRest {
+			skipped = "what's already\nthere is skipped"
+		}
+		say("\nStopped: %s before you stopped. To go on, %s: %s.\n", strings.Join(did, " and "), terms.again(), skipped)
 		if o.Delete {
 			say("%s deleted before you stopped.\n", Plural(deleted, "original"))
 		}
 		return ctx.Err()
 	}
 	var done []string
-	if made > 0 || checked == 0 && failed == 0 {
+	if made > 0 || checked == 0 && failed == 0 && uncopied == 0 && copiedTracks+copiedOthers == 0 {
 		done = append(done, fmt.Sprintf("%s converted (%s → %s)", Plural(made, "track"), Size(was), Size(now)))
 	}
 	if checked > 0 {
 		done = append(done, copies(checked)+" checked")
+	}
+	if copiedTracks+copiedOthers > 0 {
+		done = append(done, fmt.Sprintf("%s copied as they are (%s)", filesNamed(copiedTracks, copiedOthers), Size(copiedSize)))
 	}
 	if len(done) == 0 {
 		done = append(done, "nothing converted")
@@ -314,7 +381,9 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 	switch {
 	case o.Delete:
 		say("%s deleted.\n", Plural(deleted, "original"))
-	case made == 0:
+	case made == 0 && copiedTracks+copiedOthers == 0:
+	case o.Out != "":
+		say("The originals are kept, as they were.\n")
 	case o.Target.Format == encode.FLAC:
 		say("The originals are kept. Once you're happy with the copies, " + terms.delete() +
 			" to delete each original whose FLAC is there (each is checked first).\n")
@@ -325,6 +394,9 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 	if failed > 0 {
 		problems = append(problems, Plural(failed, "track")+" couldn't be converted or checked; "+
 			map[bool]string{true: "its original is", false: "their originals are"}[failed == 1]+" as before")
+	}
+	if uncopied > 0 {
+		problems = append(problems, Plural(uncopied, "file")+" couldn't be copied")
 	}
 	if undeleted > 0 {
 		problems = append(problems, Plural(undeleted, "original")+" couldn't be deleted, though their copies are made and checked")
@@ -350,6 +422,9 @@ func CheckShrink(o shrink.Options, terms Terms) error {
 	}
 	if o.Target.Format == encode.FLAC && o.From == shrink.FromAAC {
 		return errors.New("a FLAC copy of an AAC track would be bigger, and sound no better: make AAC or MP3 copies, or convert lossless tracks")
+	}
+	if o.CopyRest && o.Out == "" {
+		return fmt.Errorf("%s works only with the copies in a folder of their own (%s)", terms.copyRest(), terms.out())
 	}
 	if o.Out != "" {
 		if o.Delete {
@@ -390,7 +465,7 @@ func Shrink(ctx context.Context, albums []*library.Album, o shrink.Options, r Sh
 	plan := shrink.Make(albums, o)
 	need := showShrinkPlan(say, plan, o, ui.Terms)
 	if len(plan.Jobs) == 0 {
-		say("\nNothing to convert.\n")
+		say("\nNothing to %s.\n", map[bool]string{true: "convert or copy", false: "convert"}[o.CopyRest])
 		return nil
 	}
 	where := cmp.Or(o.Out, o.Root)
@@ -406,7 +481,8 @@ func Shrink(ctx context.Context, albums []*library.Album, o shrink.Options, r Sh
 		return err
 	}
 	if r.DryRun {
-		say("\nDry run: nothing was changed. Run again without --dry-run to convert them.\n")
+		say("\nDry run: nothing was changed. Run again without --dry-run to %s.\n",
+			map[bool]string{true: "make the copies", false: "convert them"}[o.CopyRest])
 		return nil
 	}
 	if ui.Confirm != nil {
@@ -426,7 +502,15 @@ func Shrink(ctx context.Context, albums []*library.Album, o shrink.Options, r Sh
 func shrinkQuestion(plan shrink.Plan, o shrink.Options) string {
 	n := converting(plan)
 	if !o.Delete {
-		return fmt.Sprintf("Convert %s? The originals are kept.", Plural(n, "track"))
+		var do []string
+		if n > 0 || !o.CopyRest {
+			do = append(do, "convert "+Plural(n, "track"))
+		}
+		if tracks, others, _ := copying(plan); tracks+others > 0 {
+			do = append(do, "copy "+filesNamed(tracks, others)+" as they are")
+		}
+		q := strings.Join(do, " and ")
+		return strings.ToUpper(q[:1]) + q[1:] + "? The originals are kept."
 	}
 	var q string
 	switch checks := len(plan.Jobs) - n; {

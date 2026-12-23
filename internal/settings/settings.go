@@ -54,6 +54,8 @@ type Shrink struct {
 	From    string `json:"from,omitempty"`    // lossless, aac or all
 	Bitrate string `json:"bitrate,omitempty"` // AAC or MP3 bit rate
 	Out     string `json:"out,omitempty"`     // where copies go; "" beside the originals
+	// CopyRest: with Out, the rest is copied as it is too (a complete library).
+	CopyRest bool `json:"copyRest,omitempty"`
 }
 
 // MaxPause is the longest pause between tracks kept; a longer one is dropped.

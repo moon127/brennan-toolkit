@@ -95,12 +95,14 @@ type Terms struct {
 	Delete   string // doing it again, deleting originals: "run the same command with --delete-originals"
 	ReAdd    string // changing albums on a drive: "add them again with brennan add …"
 	Deleting string // the choice to delete originals: "--delete-originals"
+	CopyRest string // the choice to copy the rest as it is: "--copy-the-rest"
 }
 
 func (t Terms) existing() string { return cmp.Or(t.Existing, "--existing") }
 func (t Terms) ffmpeg() string   { return cmp.Or(t.FFmpeg, "with --ffmpeg") }
 func (t Terms) out() string      { return cmp.Or(t.Out, "--out") }
 func (t Terms) deleting() string { return cmp.Or(t.Deleting, "--delete-originals") }
+func (t Terms) copyRest() string { return cmp.Or(t.CopyRest, "--copy-the-rest") }
 func (t Terms) again() string    { return cmp.Or(t.Again, "run the same command again") }
 func (t Terms) delete() string {
 	return cmp.Or(t.Delete, "run the same command with\n--delete-originals")

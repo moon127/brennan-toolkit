@@ -358,6 +358,7 @@ The free space check is on the disk the copies go to: all the copies, or with
 | `--from WHICH` | `lossless` | Which tracks: `lossless` (PCM in WAV, AIFF and others, FLAC, Apple Lossless, WavPack, Monkey's Audio, WMA Lossless), `aac`, or `all`. `--from aac` is refused with `--as flac` |
 | `--bitrate RATE` | `256k` (AAC), `320k` (MP3) | As for `add`. Refused with `--as flac` |
 | `--out FOLDER` | none | Puts the copies under FOLDER instead of beside their originals. Refused inside FOLDER, around it, or with `--delete-originals` |
+| `--copy-the-rest` | off | Also copies, as they are, the tracks not converted (except copy-protected ones) and the other files in the albums' folders (such as cover pictures), each checked byte for byte: a complete library in FOLDER. Refused without `--out` |
 | `--delete-originals` | off | Deletes each original once its copy is checked |
 | `--dry-run` | off | Shows what would be converted, and changes nothing |
 | `--yes`, `-y` | off | Doesn't ask. As for `add`, without it `shrink` needs a terminal |

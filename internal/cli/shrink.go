@@ -18,7 +18,7 @@ import (
 
 type shrinkFlags struct {
 	as, from, bitrate, out, ffmpeg string
-	delete, dryRun, yes            bool
+	delete, dryRun, yes, copyRest  bool
 	bitrateSet                     bool
 }
 
@@ -38,10 +38,14 @@ func newShrinkCmd() *cobra.Command {
 			"Each copy is made beside its original (or under --out), checked, and only then given its name.\n" +
 			"Originals are kept, unless you add --delete-originals: then each is deleted once its copy has\n" +
 			"passed its check. A FLAC copy is checked to hold exactly the same sound.\n\n" +
+			"With --out and --copy-the-rest, the tracks not converted (such as AAC and MP3) and the album\n" +
+			"folders' other files (such as cover pictures) are copied there as they are, each checked byte\n" +
+			"for byte: a complete new copy of the library, the originals left as they were.\n\n" +
 			"Shrink is for your music library, not a JB7 drive: to change albums on a drive, add them again.",
 		Example: "  brennan shrink ~/Music/VinylStudio --dry-run\n" +
 			"  brennan shrink ~/Music/VinylStudio --delete-originals\n" +
-			"  brennan shrink ~/Music/Music/Media/Music --from all --as aac --out ~/Music/Small",
+			"  brennan shrink ~/Music/Music/Media/Music --from all --as aac --out ~/Music/Small\n" +
+			"  brennan shrink /Volumes/Backup/iTunes/Music --out ~/Music/Library --copy-the-rest",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f.bitrateSet = cmd.Flags().Changed("bitrate")
@@ -54,6 +58,7 @@ func newShrinkCmd() *cobra.Command {
 	fl.StringVar(&f.bitrate, "bitrate", "", "the `RATE` of AAC or MP3 copies: "+bitrateNames()+" (default 256k for AAC, 320k for MP3)")
 	fl.StringVar(&f.out, "out", "", "put the copies in `FOLDER`, in the same folders as the originals, instead of beside them")
 	fl.BoolVar(&f.delete, "delete-originals", false, "delete each original once its copy is made and checked")
+	fl.BoolVar(&f.copyRest, "copy-the-rest", false, "with --out: also copy the tracks not converted, and the album folders' other files, as they are")
 	fl.BoolVar(&f.dryRun, "dry-run", false, "show what would be converted, and change nothing")
 	fl.BoolVarP(&f.yes, "yes", "y", false, "don't ask before converting")
 	fl.StringVar(&f.ffmpeg, "ffmpeg", "", "use the ffmpeg and ffprobe at `LOCATION` (their folder, or the ffmpeg program)")
@@ -85,7 +90,7 @@ func shrinkOptions(dir string, f shrinkFlags) (shrink.Options, error) {
 	case format != encode.FLAC:
 		t.Bitrate = pipeline.ShrinkBitrate(format)
 	}
-	o := shrink.Options{From: from, Target: t, Delete: f.delete}
+	o := shrink.Options{From: from, Target: t, Delete: f.delete, CopyRest: f.copyRest}
 	var err error
 	if o.Root, err = filepath.Abs(dir); err != nil {
 		return o, err

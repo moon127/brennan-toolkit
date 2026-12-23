@@ -155,16 +155,25 @@ func TestShrinkChoices(t *testing.T) {
 	if s.Delete.Checked || !s.Delete.Disabled() || !s.Beside.Visible() {
 		t.Error("deleting originals is offered with copies elsewhere")
 	}
+	if !s.CopyRest.Visible() {
+		t.Error("copying the rest isn't offered with copies elsewhere")
+	}
+	s.CopyRest.SetChecked(true)
 	o, err := s.options()
-	if err != nil || o.Out != out || o.Target != (encode.Target{Format: encode.AAC, Bitrate: 192}) || o.From != shrink.FromAll {
+	if err != nil || o.Out != out || o.Target != (encode.Target{Format: encode.AAC, Bitrate: 192}) || o.From != shrink.FromAll ||
+		!o.CopyRest {
 		t.Errorf("%+v %v", o, err)
 	}
 	s.FFmpeg.SetText(" /opt/ffmpeg ")
 	s.save(o)
 	saved, _ := f.store.Load()
 	if saved.Shrink.As != "aac" || saved.Shrink.From != "all" || saved.Shrink.Bitrate != "192k" || saved.Shrink.Out != out ||
-		saved.FFmpeg != "/opt/ffmpeg" {
+		saved.FFmpeg != "/opt/ffmpeg" || !saved.Shrink.CopyRest {
 		t.Errorf("%+v %q", saved.Shrink, saved.FFmpeg)
+	}
+	// Reopened, the box is ticked and shown with the copies' folder.
+	if again := newShrink(h.Window, f.env, func() {}); !again.CopyRest.Checked || !again.CopyRest.Visible() {
+		t.Error("copy the rest not restored")
 	}
 	// FLAC has no quality: the AAC one is kept for next time.
 	s.As.SetSelected(labelOf(formatChoices, encode.FLAC))
@@ -174,8 +183,17 @@ func TestShrinkChoices(t *testing.T) {
 		t.Errorf("quality lost: %q", saved.Shrink.Bitrate)
 	}
 	test.Tap(s.Beside)
-	if s.Out.Text != besideOriginals || s.Delete.Disabled() {
+	if s.Out.Text != besideOriginals || s.Delete.Disabled() || s.CopyRest.Visible() {
 		t.Error("not back beside the originals")
+	}
+	// Ticked but hidden, beside the originals: not used.
+	if o, err := s.options(); err != nil || o.CopyRest {
+		t.Errorf("copy the rest beside the originals: %+v %v", o, err)
+	}
+	// ...nor remembered.
+	s.save(shrink.Options{Root: f.music, From: shrink.FromLossless, Target: encode.Target{Format: encode.FLAC}})
+	if saved, _ := f.store.Load(); saved.Shrink.CopyRest {
+		t.Error("a hidden box remembered as ticked")
 	}
 
 	for _, c := range []struct {

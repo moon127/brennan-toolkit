@@ -54,6 +54,7 @@ type Shrink struct {
 	ChooseOut    *widget.Button
 	Beside       *widget.Button // puts the copies back beside the originals
 	Delete       *widget.Check  // never remembered: chosen afresh each time
+	CopyRest     *widget.Check  // only with the copies in a folder of their own
 	Go           *widget.Button
 	Run          *Run // the last run started
 	Content      fyne.CanvasObject
@@ -94,6 +95,8 @@ func newShrink(w fyne.Window, env Env, back func()) *Shrink {
 	s.ChooseOut = widget.NewButton("Choose…", func() { choose(s.env, w, "Choose a folder for the copies", s.Out, s.shown) })
 	s.Beside = widget.NewButton("Put them back", func() { s.Out.SetText(besideOriginals); s.shown() })
 	s.Delete = widget.NewCheck("Delete each original once its copy is checked", nil)
+	s.CopyRest = widget.NewCheck("Copy the rest as it is (a complete library)", nil)
+	s.CopyRest.SetChecked(saved.Shrink.CopyRest)
 	s.shown()
 
 	s.Go = widget.NewButton("Shrink", s.start)
@@ -108,7 +111,7 @@ func newShrink(w fyne.Window, env Env, back func()) *Shrink {
 	))
 	where := widget.NewCard("3. Where", "Not sure? Keep the copies beside the originals, and keep the originals",
 		container.NewVBox(widget.NewForm(widget.NewFormItem("Put the copies",
-			container.NewBorder(nil, nil, nil, container.NewHBox(s.ChooseOut, s.Beside), s.Out))), s.Delete,
+			container.NewBorder(nil, nil, nil, container.NewHBox(s.ChooseOut, s.Beside), s.Out))), s.CopyRest, s.Delete,
 			widget.NewAccordion(widget.NewAccordionItem("Advanced", widget.NewForm(widget.NewFormItem("ffmpeg",
 				container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)))))))
 	s.Content = container.NewBorder(nil, container.NewBorder(nil, nil, widget.NewButton("Back", back), s.Go), nil, nil,
@@ -157,9 +160,11 @@ func (s *Shrink) shown() {
 	s.format = format
 	if s.Out.Text == besideOriginals {
 		s.Beside.Hide()
+		s.CopyRest.Hide()
 		s.Delete.Enable()
 	} else {
 		s.Beside.Show()
+		s.CopyRest.Show()
 		s.Delete.SetChecked(false)
 		s.Delete.Disable()
 	}
@@ -174,6 +179,7 @@ func (s *Shrink) options() (shrink.Options, error) {
 	o := shrink.Options{Root: s.Folder.Text, From: pick(fromChoices, s.From.Selected), Target: t, Delete: s.Delete.Checked}
 	if s.Out.Text != besideOriginals {
 		o.Out = s.Out.Text
+		o.CopyRest = s.CopyRest.Checked
 	}
 	return o, pipeline.CheckShrink(o, terms)
 }
@@ -189,7 +195,7 @@ func (s *Shrink) save(o shrink.Options) {
 		bitrate = saved.Shrink.Bitrate // FLAC has none: the AAC or MP3 rate stays for next time
 	}
 	saved.Shrink = settings.Shrink{Folder: o.Root, As: formatNames[o.Target.Format], From: fromNames[o.From],
-		Bitrate: bitrate, Out: o.Out}
+		Bitrate: bitrate, Out: o.Out, CopyRest: o.CopyRest}
 	saved.FFmpeg = strings.TrimSpace(s.FFmpeg.Text)
 	if err := s.env.Settings.Save(saved); err != nil {
 		showError(err, s.w)

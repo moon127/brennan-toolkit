@@ -349,11 +349,52 @@ brennan shrink /Users/sam/Music/Music/Media.localized/Music --from all --as aac 
 (That's the Music app's own folder on a Mac: Finder shows it as **Music → Music →
 Media → Music**.)
 
-Only the converted tracks go there. MP3s, tracks already in the format you chose
-(such as AAC from the iTunes Store when you choose AAC), cover pictures and other
-files aren't copied. `--out` can't be used with `--delete-originals` (in the app,
-the delete box is greyed out), and can't be inside the folder you're shrinking,
-or hold it.
+Only the converted tracks go there, unless you also copy the rest (below). MP3s,
+tracks already in the format you chose (such as AAC from the iTunes Store when you
+choose AAC), cover pictures and other files aren't copied. `--out` can't be used
+with `--delete-originals` (in the app, the delete box is greyed out), and can't be
+inside the folder you're shrinking, or hold it.
+
+### Make a complete new copy of an old library
+
+To turn an old library (say, a backup of an old iTunes folder) into a new, complete
+one, choose **Tracks become: FLAC** and **Convert: Lossless ones** (the defaults;
+the app remembers your last choices, so check them), and choose another folder
+under **Put the copies**. A box, **Copy the rest as it is**, then appears below
+it: tick it. On the command line, add `--out` and `--copy-the-rest`:
+
+```
+brennan shrink "/Volumes/Backup/iTunes/iTunes Music" --out /Users/sam/Music/Library --copy-the-rest
+```
+
+With those choices, the new folder gets:
+
+- **Lossless tracks** (WAV, AIFF, Apple Lossless and other lossless formats) as
+  FLAC, each checked to hold exactly the same sound, with their tags and cover art.
+- **Everything else, exactly as it is:** AAC and MP3 tracks (so they don't lose
+  any more sound by being converted again), tracks that are FLAC already, lossless
+  tracks FLAC can't hold exactly (such as 32-bit floating-point WAV), and the
+  other files in the album's folders, disc folders included, and in folders
+  inside them with no music (such as a **Scans** folder of cover pictures). Each
+  copy is identical to its original, tags and cover art included: it's read back
+  and compared with the original, and keeps the original's date.
+
+If you choose AAC or MP3 instead, the tracks you chose are converted and the rest
+copied.
+
+Not copied: copy-protected tracks and AAC or lossless tracks that couldn't be read
+(both listed as left out), hidden files, and Windows' `Thumbs.db` and
+`desktop.ini`. Of the folder you chose, only the albums' folders and its own loose
+files are copied, not other folders in it with no music, so an iTunes folder's
+library file and playlists aren't. The old library is left exactly as it was.
+The folder and file names stay as they were; only a converted track's extension
+changes.
+
+Run it again later and a file already in the new folder is skipped, as it is
+(not compared again), so you can stop and go on; a file there under the same name
+but a different size is listed as left out instead. The plan before it starts
+says how many tracks will be converted, how many tracks and other files will be
+copied as they are, and how much space they take.
 
 ### How copies are checked
 

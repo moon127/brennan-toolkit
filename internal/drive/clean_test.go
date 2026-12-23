@@ -113,14 +113,22 @@ func TestCleanFails(t *testing.T) {
 		t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
 	}
 	c := d.Clean()
-	if len(c.Failed) != 2 || !strings.Contains(c.Failed[0], "hardfi/music/A   B/.DS_Store: permission denied") ||
-		!strings.HasPrefix(c.Failed[1], ".fseventsd: ") {
+	// Junk in the music folder that can't go is said; a system folder at the
+	// top that the computer guards is left quietly (the player never sees it).
+	if len(c.Failed) != 1 || !strings.Contains(c.Failed[0], "hardfi/music/A   B/.DS_Store: permission denied") ||
+		!slices.Equal(c.Protected, []string{".fseventsd"}) {
 		t.Errorf("%+v", c)
+	}
+	// Any other failure to remove one is still said.
+	var other Cleaned
+	other.system(".Trashes", errors.New("input/output error"))
+	if !slices.Equal(other.Failed, []string{".Trashes: input/output error"}) || other.Protected != nil {
+		t.Errorf("%+v", other)
 	}
 	// A file gone by the time it's removed (macOS takes "._x" with "x") isn't a failure.
 	removeFile = func(string) error { return &os.PathError{Op: "remove", Path: "x", Err: os.ErrNotExist} }
 	t.Cleanup(func() { removeFile = os.Remove })
-	if c := d.Clean(); len(c.Removed) != 0 || len(c.Failed) != 1 {
+	if c := d.Clean(); len(c.Removed) != 0 || len(c.Failed) != 0 || len(c.Protected) != 1 {
 		t.Errorf("%+v", c)
 	}
 	if reason(errors.New("plain")) != "plain" {

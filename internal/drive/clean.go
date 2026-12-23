@@ -60,6 +60,11 @@ type Cleaned struct {
 	Failed []string
 	// TrashFiles counts the files in the drive's Trash, which is kept.
 	TrashFiles int
+	// Protected are the system folders at the drive's top that the computer
+	// wouldn't let go of (macOS guards .Spotlight-V100 and .Trashes while the
+	// drive is mounted): left, and not worth showing, as the player never
+	// looks outside its music folder.
+	Protected []string
 }
 
 // Clean removes the junk computers leave on the drive (SY-7): junk files
@@ -128,7 +133,7 @@ func (d *Drive) Clean() Cleaned {
 			continue
 		}
 		if err := os.RemoveAll(p); err != nil {
-			c.Failed = append(c.Failed, name+": "+reason(err))
+			c.system(name, err)
 			continue
 		}
 		c.Removed = append(c.Removed, name)
@@ -144,13 +149,23 @@ func (d *Drive) Clean() Cleaned {
 		})
 		if c.TrashFiles == 0 {
 			if err := os.RemoveAll(p); err != nil {
-				c.Failed = append(c.Failed, trashDir+": "+reason(err))
+				c.system(trashDir, err)
 			} else {
 				c.Removed = append(c.Removed, trashDir)
 			}
 		}
 	}
 	return c
+}
+
+// system notes a system folder at the drive's top that couldn't be removed:
+// Protected when the computer refuses, else Failed.
+func (c *Cleaned) system(name string, err error) {
+	if errors.Is(err, fs.ErrPermission) {
+		c.Protected = append(c.Protected, name)
+		return
+	}
+	c.Failed = append(c.Failed, name+": "+reason(err))
 }
 
 // reason is an error without the path it names.

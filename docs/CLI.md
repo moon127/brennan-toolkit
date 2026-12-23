@@ -475,8 +475,10 @@ What's removed, and nothing else:
 
 Links aren't followed, and other folders on the drive (outside `hardfi`) aren't
 looked in, apart from its top. A file that can't be removed is listed and
-harmless. macOS may make `.fseventsd` again as it ejects the drive; the JB7
-ignores it.
+harmless. A folder at the drive's top that the computer won't let go of (a Mac
+guards `.Spotlight-V100` and `.Trashes` while the drive is mounted) is left,
+perhaps partly emptied, without a message, as the JB7 never looks there. macOS
+may make `.fseventsd` again as it ejects the drive; the JB7 ignores it.
 
 Ejecting uses the system's own way:
 

@@ -276,7 +276,9 @@ then stops with an error), `add` removes the [hidden files](GLOSSARY.md)
 computers leave anywhere in the drive's `hardfi/music` and at its top: `.DS_Store`
 and `._` files from a Mac, `Thumbs.db` from Windows, the Mac's `.fseventsd` and
 `.Spotlight-V100` folders, and the drive's Trash if it's empty. The JB7 doesn't
-need them. Your music and anything else on the drive are left alone.
+need them. Your music and anything else on the drive are left alone. A Mac
+sometimes won't let these folders go while the drive is plugged in: they're then
+left, perhaps partly emptied, without a message, as the JB7 never looks at them.
 
 Converting takes time: a few seconds a track. A whole library can take hours, so
 try one album first. You can stop at any time and run the same command later:

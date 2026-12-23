@@ -83,7 +83,7 @@ func (p *pause) Set(s string) error {
 	return nil
 }
 
-var asModes = map[string]transfer.As{"auto": transfer.AsAuto, "mp3": transfer.AsMP3, "wav": transfer.AsWAV}
+var asModes = map[string]transfer.As{"auto": transfer.AsAuto, "best": transfer.AsBest, "mp3": transfer.AsMP3, "wav": transfer.AsWAV}
 
 // parseBitrate reads --bitrate: "320k" or "320".
 func parseBitrate(s string) (int, error) {
@@ -137,7 +137,8 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.kind, "kind", string(library.KindAuto), "`KIND` of layout: "+kindNames())
 	fl.StringVar(&f.ffmpeg, "ffmpeg", "", "use the ffmpeg and ffprobe at `LOCATION` (their folder, or the ffmpeg program)")
 	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, tagged WAVs rewritten, "+
-		"the rest MP3), mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
+		"the rest MP3), best (as auto, but lossless tracks such as FLAC become CD-quality WAV), "+
+		"mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
 	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
 	fl.StringVar(&f.suffix, "suffix", "", "add `TEXT` in square brackets to the end of each album folder's name, such as "+
 		"\"[DL]\" for downloads (albums whose source folder name already ends in [...] keep theirs)")
@@ -168,7 +169,7 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	f.bitrate = cmp.Or(f.bitrate, "320k")
 	as, ok := asModes[f.as]
 	if !ok {
-		return fmt.Errorf("--as %q: use auto, mp3 or wav", f.as)
+		return fmt.Errorf("--as %q: use auto, best, mp3 or wav", f.as)
 	}
 	bitrate, err := parseBitrate(f.bitrate)
 	if err != nil {

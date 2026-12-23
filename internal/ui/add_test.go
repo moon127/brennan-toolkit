@@ -22,6 +22,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 	"github.com/moon127/brennan-toolkit/internal/settings"
+	"github.com/moon127/brennan-toolkit/internal/transfer"
 )
 
 // fakes is a music folder, a JB7 drive and the app's Env around them.
@@ -336,10 +337,13 @@ func TestAddChecksFirst(t *testing.T) {
 			t.Errorf("%+v: %q", bad, got)
 		}
 	}
-	// WAV has no MP3 quality to choose.
-	s.As.SetSelected(asChoices[2].label)
-	if !s.Bitrate.Disabled() {
-		t.Error("bitrate enabled for WAV")
+	// Every choice may make MP3s (Best sound makes AAC into MP3), so the
+	// quality can always be chosen.
+	for _, c := range asChoices {
+		s.As.SetSelected(c.label)
+		if s.Bitrate.Disabled() {
+			t.Errorf("%s: no MP3 quality", c.label)
+		}
 	}
 	// A drive the JB7 didn't prepare is refused when chosen.
 	f.env.PickFolder = func(string, string) (string, error) { return filepath.Join(f.drive, "nope"), nil }
@@ -627,5 +631,33 @@ func TestAddRememberedDriveQuiet(t *testing.T) {
 		if h.Window.Canvas().Overlays().Top() != nil {
 			t.Errorf("%s: a dialogue on opening", path)
 		}
+	}
+}
+
+// What tracks become: Best sound is saved as itself, and the app's old "All
+// CD-quality WAV" reopens as Best sound, its nearest choice.
+func TestAddFormatChoices(t *testing.T) {
+	f := newFakes(t)
+	w := test.NewTempWindow(t, nil)
+	for saved, want := range map[string]transfer.As{"wav": transfer.AsBest, "best": transfer.AsBest, "mp3": transfer.AsMP3, "": transfer.AsAuto} {
+		if err := f.store.Save(settings.Settings{Add: settings.Add{As: saved}}); err != nil {
+			t.Fatal(err)
+		}
+		s := newAdd(w, f.env, func() {})
+		if got := pick(asChoices, s.As.Selected); got != want {
+			t.Errorf("saved %q: shows %q", saved, got)
+		}
+	}
+	s := newAdd(w, f.env, func() {})
+	// The hint under the choice says what it costs, and follows the choice.
+	for _, c := range asChoices {
+		s.As.SetSelected(c.label)
+		if s.asItem.HintText != asHints[c.value] || s.asItem.HintText == "" {
+			t.Errorf("%s: hint %q", c.label, s.asItem.HintText)
+		}
+	}
+	s.save(pipeline.AddOptions{Plan: transfer.Options{As: transfer.AsBest}})
+	if got, err := f.store.Load(); err != nil || got.Add.As != "best" {
+		t.Errorf("saved %q, %v", got.Add.As, err)
 	}
 }

@@ -33,9 +33,9 @@ var (
 		{"Any folders (names from the tags)", library.KindFolder},
 	}
 	asChoices = []choice[transfer.As]{
-		{"Only converted if needed (recommended)", transfer.AsAuto},
-		{"All MP3 (takes less space)", transfer.AsMP3},
-		{"All CD-quality WAV (most space)", transfer.AsWAV},
+		{"MP3 where needed (recommended)", transfer.AsAuto},
+		{"Best sound: lossless as WAV", transfer.AsBest},
+		{"Smallest: everything MP3", transfer.AsMP3},
 	}
 	idChoices = []choice[pipeline.IDFiles]{
 		{"From the music's tags (recommended)", pipeline.IDFromTags},
@@ -86,6 +86,9 @@ const defaultPause = 500 * time.Millisecond
 
 // Add is the "Add music to my JB7" screen.
 type Add struct {
+	asItem *widget.FormItem // Tracks become, whose hint follows the choice
+	form   *widget.Form     // the options, refreshed when that hint changes
+
 	Source, Drive   *widget.Label
 	DriveInfo       *widget.Label // its free space, once checked
 	ChooseSource    *widget.Button
@@ -139,15 +142,22 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.All = widget.NewButton("Select all", func() { s.selectAll(true) })
 	s.None = widget.NewButton("Select none", func() { s.selectAll(false) })
 
-	s.As = widget.NewSelect(labels(asChoices), func(string) { s.bitrateShown() })
-	s.As.SetSelected(labelOf(asChoices, transfer.As(saved.Add.As)))
+	// Every choice may make MP3s, so the quality always applies. The hint under
+	// the choice says what it costs, which its short label can't.
+	s.asItem = widget.NewFormItem("Tracks become", nil)
+	s.As = widget.NewSelect(labels(asChoices), func(string) { s.asHint() })
+	s.asItem.Widget = s.As
+	as := transfer.As(saved.Add.As)
+	if as == transfer.AsWAV { // the app's old "All CD-quality WAV": the nearest is Best sound
+		as = transfer.AsBest
+	}
+	s.As.SetSelected(labelOf(asChoices, as))
 	var rates []string
 	for _, n := range encode.Bitrates {
 		rates = append(rates, strconv.Itoa(n)+"k")
 	}
 	s.Bitrate = widget.NewSelect(rates, nil)
 	s.Bitrate.SetSelected(cmpOr(saved.Add.Bitrate, "320k"))
-	s.bitrateShown()
 	s.IDFiles = widget.NewSelect(labels(idChoices), nil)
 	s.IDFiles.SetSelected(labelOf(idChoices, pipeline.IDFiles(saved.Add.IDFiles)))
 	s.Existing = widget.NewSelect(labels(existingChoices), nil)
@@ -187,13 +197,15 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 		widget.NewFormItem("", s.Numbered),
 		widget.NewFormItem("ffmpeg", container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)),
 	)))
-	options := widget.NewCard("3. Options", "", container.NewVBox(widget.NewForm(
-		widget.NewFormItem("Tracks become", s.As),
+	s.form = widget.NewForm(
+		s.asItem,
 		widget.NewFormItem("MP3 quality", s.Bitrate),
 		widget.NewFormItem("Album details", s.IDFiles),
 		widget.NewFormItem("Albums already there", s.Existing),
 		widget.NewFormItem("Folder name ending", s.Suffix),
-	), advanced))
+	)
+	s.asHint()
+	options := widget.NewCard("3. Options", "", container.NewVBox(s.form, advanced))
 	drv := widget.NewCard("4. Your JB7 drive", "The USB drive the JB7 made a music folder on",
 		container.NewVBox(row(s.Drive, s.ChooseDrive), s.DriveInfo))
 	left := container.NewVScroll(container.NewVBox(music, options, drv))
@@ -281,14 +293,21 @@ func choose(env Env, w fyne.Window, title string, label *widget.Label, then func
 	}()
 }
 
-func (s *Add) bitrateShown() {
-	if s.Bitrate == nil {
+// asHints say what each choice of what tracks become means and costs.
+var asHints = map[transfer.As]string{
+	transfer.AsAuto: "Anything the JB7 can't play becomes MP3: quickest to load onto it.",
+	transfer.AsBest: "Lossless music, such as FLAC, at full CD quality: about 4× the space, slower to load.",
+	transfer.AsMP3:  "CD-quality WAVs become MP3 too: the least space.",
+}
+
+// asHint shows the hint for the chosen Tracks become.
+func (s *Add) asHint() {
+	if s.asItem == nil {
 		return
 	}
-	if pick(asChoices, s.As.Selected) == transfer.AsWAV {
-		s.Bitrate.Disable()
-	} else {
-		s.Bitrate.Enable()
+	s.asItem.HintText = asHints[pick(asChoices, s.As.Selected)]
+	if s.form != nil {
+		s.form.Refresh()
 	}
 }
 
@@ -564,7 +583,7 @@ func (s *Add) save(o pipeline.AddOptions) {
 	numbered, eject := o.Plan.Numbered, o.Eject
 	saved.Add = settings.Add{
 		Library: s.Source.Text, Drive: s.Drive.Text, Kind: string(pick(kindChoices, s.Kind.Selected)),
-		As:      map[transfer.As]string{transfer.AsAuto: "auto", transfer.AsMP3: "mp3", transfer.AsWAV: "wav"}[o.Plan.As],
+		As:      map[transfer.As]string{transfer.AsAuto: "auto", transfer.AsBest: "best", transfer.AsMP3: "mp3", transfer.AsWAV: "wav"}[o.Plan.As],
 		Bitrate: s.Bitrate.Selected, IDFiles: string(o.IDFiles),
 		Existing: map[drive.Existing]string{drive.Skip: "skip", drive.Replace: "replace"}[o.Existing],
 		Suffix:   strings.TrimSpace(s.Suffix.Text), Numbered: &numbered, Eject: &eject, PauseMS: &pause,

@@ -474,3 +474,85 @@ func TestMakeSuffix(t *testing.T) {
 		t.Errorf("dirs = %s", got)
 	}
 }
+
+// Best sound: lossless tracks the player can't play stay lossless (as CD WAV
+// for the JB7), lossy ones become MP3 at the chosen quality, and what it plays
+// is copied as it is.
+func TestMakeBest(t *testing.T) {
+	allPlain(t)
+	minute := probe.Info{Duration: time.Minute}
+	cd := probe.Info{Duration: time.Minute, SampleRate: 44100, Channels: 2}
+	hires := probe.Info{Duration: time.Minute, SampleRate: 96000, Channels: 2, BitsPerSample: 24}
+	a := &library.Album{Dir: t.TempDir(), Artist: "Bjork", Title: "Homogenic", Tracks: []*library.Track{
+		track("01 Hunter.flac", "Hunter", "flac", 1, minute),
+		track("02 Joga.mp3", "Joga", "mp3", 2, minute),
+		track("03 Unravel.wav", "Unravel", "pcm_s16le", 3, cd),
+		track("04 Bachelorette.wav", "Bachelorette", "pcm_s24le", 4, hires),
+		track("05 All Neon Like.m4a", "All Neon Like", "alac", 5, minute),
+		track("06 5 Years.aiff", "5 Years", "pcm_s16be", 6, cd),
+		track("07 Immature.m4a", "Immature", "aac", 7, minute),
+		track("08 Alarm Call.ogg", "Alarm Call", "vorbis", 8, minute),
+	}}
+	plan := Make([]*library.Album{a}, device.JB7(), Options{As: AsBest, Bitrate: 256})
+	if len(plan.Items) != 1 {
+		t.Fatalf("%+v", plan)
+	}
+	it := plan.Items[0]
+	var names []string
+	for _, f := range it.Album.Files {
+		names = append(names, f.Name)
+	}
+	want := "Hunter.wav|Joga.mp3|Unravel.wav|Bachelorette.wav|All Neon Like.wav|5 Years.wav|Immature.mp3|Alarm Call.mp3"
+	if got := strings.Join(names, "|"); got != want {
+		t.Errorf("names %s, want %s", got, want)
+	}
+	wav, mp3 := encode.Target{Format: encode.CDWAV}, encode.Target{Format: encode.MP3, Bitrate: 256}
+	conv := map[int]encode.Target{}
+	for _, c := range it.Convert {
+		conv[c.File] = c.Target
+	}
+	if !maps.Equal(conv, map[int]encode.Target{0: wav, 3: wav, 4: wav, 5: wav, 6: mp3, 7: mp3}) {
+		t.Errorf("converts %v", conv)
+	}
+	// A player with no lossless format of its own: lossless tracks become MP3.
+	p := device.JB7()
+	p.Lossless = ""
+	plan = Make([]*library.Album{a}, p, Options{As: AsBest, Bitrate: 256})
+	for _, c := range plan.Items[0].Convert {
+		if c.Target != mp3 {
+			t.Errorf("track %d: %v", c.File, c.Target)
+		}
+	}
+}
+
+// Every player's lossless format is one the app can make, and lossless.
+func TestProfilesLossless(t *testing.T) {
+	for _, p := range device.Profiles() {
+		if f := encode.Format(p.Lossless); f != "" && f != encode.CDWAV && f != encode.FLAC {
+			t.Errorf("%s: Lossless %q isn't a lossless format the app makes", p.ID, p.Lossless)
+		}
+	}
+}
+
+// A player that plays FLAC (as later ones will): Best sound copies its FLACs
+// as they are and makes other lossless tracks into FLAC; lossy ones still MP3.
+func TestMakeBestFLACPlayer(t *testing.T) {
+	minute := probe.Info{Duration: time.Minute}
+	p := device.JB7()
+	p.Formats = append(p.Formats, "flac")
+	p.Lossless = "flac"
+	a := &library.Album{Dir: t.TempDir(), Artist: "A", Title: "B", Tracks: []*library.Track{
+		track("01 One.flac", "One", "flac", 1, minute),
+		track("02 Two.m4a", "Two", "alac", 2, minute),
+		track("03 Three.m4a", "Three", "aac", 3, minute),
+		track("04 Four.flac", "Four", "mp3", 4, minute), // MP3 inside (lossy): converted to MP3
+	}}
+	plan := Make([]*library.Album{a}, p, Options{As: AsBest, Bitrate: 320})
+	conv := map[int]encode.Format{}
+	for _, c := range plan.Items[0].Convert {
+		conv[c.File] = c.Target.Format
+	}
+	if !maps.Equal(conv, map[int]encode.Format{1: encode.FLAC, 2: encode.MP3, 3: encode.MP3}) {
+		t.Errorf("converts %v", conv)
+	}
+}

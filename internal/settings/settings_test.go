@@ -97,6 +97,10 @@ func TestLoadBadValues(t *testing.T) {
 			t.Errorf("pause %s: %v %v", in, s.Add.PauseMS, err)
 		}
 	}
+	put(`{"add": {"as": "best"}}`) // Best sound (D53) is kept
+	if s, err := st.Load(); err != nil || s.Add.As != "best" {
+		t.Errorf("as best: %q %v", s.Add.As, err)
+	}
 	put(`{"add": 5, "shrink": {"as": "mp3"}}`)
 	if s, err := st.Load(); err != nil || s.Shrink.As != "mp3" {
 		t.Errorf("add of the wrong type: %+v %v", s, err)

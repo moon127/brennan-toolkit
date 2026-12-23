@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -279,5 +281,24 @@ func TestRunSaveReport(t *testing.T) {
 	m.until(t, "the error", func() bool { return w.Canvas().Overlays().Top() != nil })
 	if !strings.Contains(strings.ToLower(text(w.Canvas().Overlays().Top())), "couldn't save the report") {
 		t.Error(text(w.Canvas().Overlays().Top()))
+	}
+}
+
+// Every app choice a message quotes is one the app shows, so following its
+// advice finds it (a renamed choice once left a message naming the old one).
+func TestTermsNameRealChoices(t *testing.T) {
+	var all []string
+	for _, l := range [][]string{labels(asChoices), labels(existingChoices), labels(idChoices), labels(kindChoices)} {
+		all = append(all, l...)
+	}
+	re := regexp.MustCompile(`choosing "([^"]+)" and "([^"]+)"`)
+	m := re.FindStringSubmatch(terms.ReAdd)
+	if m == nil {
+		t.Fatalf("ReAdd quotes no choices: %q", terms.ReAdd)
+	}
+	for _, q := range m[1:] {
+		if !slices.Contains(all, q) {
+			t.Errorf("ReAdd quotes %q, which isn't a choice: %q", q, all)
+		}
 	}
 }

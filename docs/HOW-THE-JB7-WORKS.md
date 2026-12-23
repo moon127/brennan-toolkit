@@ -115,7 +115,8 @@ exact CD-quality copy.
 | MP3 | Yes | About 2.4 MB a minute at 320k. |
 | WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. About 10 MB a minute. Brennan Toolkit converts any other WAV (such as 24-bit, 96 kHz or mono) when it adds it: to MP3 (320k unless you choose otherwise), or to CD-quality WAV if you choose. |
 | FLAC | No | Keep FLAC as your master copies on your computer. Brennan Toolkit converts it to MP3 (320k unless you choose otherwise), or to WAV if you choose, when it copies to the drive. |
-| AAC / ALAC (`.m4a`) | No | Brennan Toolkit converts them to MP3 (320k unless you choose otherwise), or to WAV if you choose, when it copies to the drive. |
+| ALAC (Apple Lossless, `.m4a`) | No | Brennan Toolkit converts it to MP3 (320k unless you choose otherwise), or to CD-quality WAV if you choose **Best sound**, when it copies to the drive. |
+| AAC (`.m4a`) | No | Brennan Toolkit converts it to MP3 (320k unless you choose otherwise) when it copies to the drive. AAC has already lost some detail, so WAV would sound no better. |
 | Other formats (AIFF, Ogg Vorbis, Opus, WMA, APE, WavPack) | No | Converted in the same way. |
 | Protected iTunes files (`.m4p`) | No | Can't be converted. If you bought them from Apple, you may be able to download them again without protection from your purchase history in the Music app or iTunes. |
 

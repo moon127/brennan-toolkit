@@ -17,8 +17,9 @@ Brennan Toolkit handles the rest for you:
 - Everything else is **converted** to MP3, at the best quality (320k). That
   includes most music from the Music app or iTunes (`.m4a` files), FLAC, and any
   WAV that isn't exactly CD quality (such as 24-bit, 96 kHz or mono). Not sure?
-  That's the right choice for most people. To keep lossless music at full CD
-  quality instead, see [Advanced](#choose-what-tracks-become).
+  That's the right choice for most people. To keep FLAC and other lossless music
+  at full CD quality instead, choose **Best sound**
+  ([more](#choose-what-tracks-become)).
 - Copy-protected tracks can't be converted, so they're left out
   ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)).
 
@@ -86,8 +87,12 @@ right:
    small album: check it's all there.
 3. **Options**: the recommended choices suit most people. Not sure? Leave them
    as they are:
-   - **Tracks become**: **Only converted if needed** makes everything the JB7
-     can't play into MP3 ([more](#choose-what-tracks-become)).
+   - **Tracks become**: **MP3 where needed** makes everything the JB7 can't play
+     into MP3. **Best sound: lossless as WAV** keeps FLAC and other lossless music
+     at full CD quality, but takes about four times the space, so the JB7 takes
+     longer to load it. **Smallest: everything MP3** makes WAVs into MP3 too. The
+     line under the choice says what it does
+     ([more](#choose-what-tracks-become)).
    - **MP3 quality**: **320k**, the best.
    - **Album details**: **From the music's tags**. If your tags are missing or
      wrong, choose **Look them up on MusicBrainz**
@@ -533,21 +538,29 @@ music database, instead. See
 
 ### Choose what tracks become
 
-`--as` says which tracks are converted, and to what. Not sure? Leave it at `auto`:
-MP3 at 320k sounds the same as the original to most people, and takes a quarter of
-the space of WAV. Choose `wav` only if most of what you're adding is lossless
-(Apple Lossless, FLAC or high-resolution WAV) and you have room on the JB7.
+**Tracks become** in the app, or `--as` on the command line, says which tracks
+are converted, and to what. Not sure? Leave it at **MP3 where needed** (`auto`):
+MP3 at 320k sounds the same as the original to most people, takes a quarter of the
+space of WAV, and so is quicker for the JB7 to load (it reads the drive slowly,
+so loading a big library as WAV can take many hours). Choose **Best sound**
+(`best`) if most of what you're adding is lossless and you'd rather keep it at
+full CD quality.
 
-| `--as` | MP3 tracks | CD-quality WAV tracks | Everything else |
-|---|---|---|---|
-| `auto` (default) | copied | copied (rewritten if tagged) | converted to MP3 |
-| `mp3` | copied | converted to MP3, to save space | converted to MP3 |
-| `wav` | copied | copied (rewritten if tagged) | converted to CD-quality WAV |
+| App | `--as` | MP3 tracks | CD-quality WAV tracks | Lossless (FLAC, Apple Lossless, AIFF, high-resolution WAV) | Lossy (AAC, Ogg, Opus, WMA) |
+|---|---|---|---|---|---|
+| **MP3 where needed** | `auto` (default) | copied | copied (rewritten if tagged) | converted to MP3 | converted to MP3 |
+| **Best sound** | `best` | copied | copied (rewritten if tagged) | converted to CD-quality WAV | converted to MP3 |
+| **Smallest** | `mp3` | copied | converted to MP3, to save space | converted to MP3 | converted to MP3 |
+| (command line only) | `wav` | copied | copied (rewritten if tagged) | converted to CD-quality WAV | converted to CD-quality WAV |
 
-`wav` converts lossy tracks too, such as AAC from the Music app: as WAV they take
-about five times the space and sound no better. Under `auto`, AAC becomes MP3,
-which loses a little more quality; at 320k you're unlikely to hear it, but if you
-have the CD or a lossless copy, add that instead.
+**Best sound** makes lossy tracks, such as AAC from the Music app, into MP3, not
+WAV: as WAV they'd take about five times the space and sound no better, because
+what AAC left out can't be put back. `--as wav` converts them to WAV anyway.
+Making an AAC into an MP3 loses a little more quality; at 320k you're unlikely to
+hear it, but if you have the CD or a lossless copy, add that instead. That's also
+why an AAC is converted at the quality you choose, not its own (often 256k or
+less): a higher rate keeps the MP3 closest to it, though the MP3 is then larger
+than the AAC.
 
 `--bitrate` sets the quality of converted MP3s: `128k`, `160k`, `192k`, `224k`,
 `256k` or `320k` (the default, and the best). It can't be used with `--as wav`. A
@@ -558,7 +571,7 @@ Options can go anywhere after `brennan add`. Try them with a dry run first: the
 list shows how each album will be converted, and how much space it needs.
 
 ```
-brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --as wav --dry-run
+brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --as best --dry-run
 brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --bitrate 192k --dry-run
 ```
 

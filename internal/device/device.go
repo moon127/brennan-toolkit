@@ -33,6 +33,11 @@ type Profile struct {
 	MusicDir []string
 	// Formats are the file extensions the player plays, lower case, without dots.
 	Formats []string
+	// Lossless is the format a lossless track the player can't play becomes,
+	// to keep it lossless (as an encode format name: "cdwav", or "flac" for a
+	// player that plays FLAC but not, say, Apple Lossless). Lossy ones become
+	// MP3, which every player plays.
+	Lossless string
 	// AlbumSeparator goes between artist and album in a folder name (and between
 	// artist and title in a compilation's track names).
 	AlbumSeparator string
@@ -61,6 +66,7 @@ func JB7() Profile {
 		Name:           "Brennan JB7",
 		MusicDir:       []string{"hardfi", "music"},
 		Formats:        []string{"wav", "mp3"},
+		Lossless:       "cdwav",
 		AlbumSeparator: "   ", // three spaces (LY-1)
 		VariousArtists: "Various",
 		Replace:        map[rune]string{'_': "-"}, // the JB7 doesn't support "_" (LY-2)

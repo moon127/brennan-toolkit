@@ -67,13 +67,18 @@ const (
 	AsIs As = ""
 	// AsAuto copies the tracks the player plays as they are (MP3, CD-quality
 	// WAV), and converts the rest to MP3. A CD-quality WAV that isn't plain
-	// (encode.PlainWAV) is rewritten as a CD WAV, under AsWAV too.
+	// (encode.PlainWAV) is rewritten as a CD WAV, under every As but AsIs.
 	AsAuto As = "auto"
 	// AsMP3 copies MP3s and converts everything else to MP3, CD-quality WAVs too.
 	AsMP3 As = "mp3"
 	// AsWAV copies the tracks the player plays as they are, and converts the rest
 	// to CD-quality WAV.
 	AsWAV As = "wav"
+	// AsBest copies the tracks the player plays as they are, converts lossless
+	// ones it can't play to its lossless format (device.Profile.Lossless: CD WAV
+	// for the JB7), so they stay lossless, and the rest (lossy: AAC, Ogg) to
+	// MP3, where WAV would take five times the space and sound no better.
+	AsBest As = "best"
 )
 
 // target says what a track becomes: convert is false for a track copied as it
@@ -82,7 +87,8 @@ func (o Options) target(t *library.Track, p device.Profile) (tg encode.Target, c
 	ext := strings.ToLower(filepath.Ext(t.Name))
 	// Judged by what's inside, not only the name: an ".mp3" holding AAC is converted.
 	plays := p.Plays(ext) && map[string]bool{".mp3": t.Info.Codec == "mp3",
-		".wav": cdWAV(t.Info.Codec, t.Info.SampleRate, t.Info.Channels)}[ext]
+		".wav":  cdWAV(t.Info.Codec, t.Info.SampleRate, t.Info.Channels),
+		".flac": t.Info.Codec == "flac"}[ext] // for a player that plays FLAC (D53)
 	mp3 := encode.Target{Format: encode.MP3, Bitrate: o.Bitrate}
 	cd := encode.Target{Format: encode.CDWAV}
 	switch {
@@ -100,6 +106,10 @@ func (o Options) target(t *library.Track, p device.Profile) (tg encode.Target, c
 		return mp3, true, true
 	case o.As == AsWAV:
 		return cd, true, true
+	case o.As == AsBest && t.Info.Lossless() && p.Lossless != "":
+		return encode.Target{Format: encode.Format(p.Lossless)}, true, true
+	case o.As == AsBest:
+		return mp3, true, true
 	}
 	return tg, false, false
 }

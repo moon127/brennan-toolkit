@@ -625,12 +625,18 @@ func TestAddAs(t *testing.T) {
 	}{
 		{"mp3", "(1 track converted to MP3 320k)"},
 		{"wav", "(1 track converted to CD-quality WAV)"},
+		{"best", "(1 track converted to CD-quality WAV)"}, // the FLAC stays lossless
 	} {
 		lib := convertLibrary(t)
 		drv := fakeDrive(t, 1<<30)
 		out, err := addRun(t, []string{lib}, addFlags{to: drv, dryRun: true, as: c.as}, "")
 		if err != nil || !strings.Contains(out, c.note) {
 			t.Errorf("--as %s: %v\n%s", c.as, err, out)
+		}
+		if c.as == "best" { // it may make MP3s, so their quality can be set
+			if _, err := addRun(t, []string{lib}, addFlags{to: drv, dryRun: true, as: c.as, bitrate: "256k", bitrateSet: true}, ""); err != nil {
+				t.Errorf("--as best --bitrate 256k: %v", err)
+			}
 		}
 	}
 }
@@ -640,7 +646,7 @@ func TestAddConvertFlags(t *testing.T) {
 		f    addFlags
 		want string
 	}{
-		{addFlags{as: "flac"}, `--as "flac": use auto, mp3 or wav`},
+		{addFlags{as: "flac"}, `--as "flac": use auto, best, mp3 or wav`},
 		{addFlags{bitrate: "300k"}, `--bitrate "300k": use one of 128k, 160k, 192k, 224k, 256k, 320k`},
 		{addFlags{bitrate: "fast"}, `--bitrate "fast"`},
 	} {

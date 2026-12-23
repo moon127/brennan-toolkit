@@ -20,10 +20,13 @@ import (
 
 // Info is what ffprobe found in one file.
 type Info struct {
-	Format        string // container, ffprobe's format_name, e.g. "mov,mp4,m4a,3gp,3g2,mj2"
-	Codec         string // the audio stream's codec, e.g. "alac", "aac", "mp3", "flac", "pcm_s16le"
-	Duration      time.Duration
-	BitRate       int64 // bits per second: the audio stream's, or the file's overall
+	Format   string // container, ffprobe's format_name, e.g. "mov,mp4,m4a,3gp,3g2,mj2"
+	Codec    string // the audio stream's codec, e.g. "alac", "aac", "mp3", "flac", "pcm_s16le"
+	Duration time.Duration
+	BitRate  int64 // bits per second: the audio stream's, or the file's overall
+	// StreamBitRate: BitRate is the audio stream's own, not the whole file's
+	// (which includes any cover art; FLAC gives no stream bit rate).
+	StreamBitRate bool
 	SampleRate    int
 	Channels      int
 	BitsPerSample int  // 0 when the codec doesn't say (lossy codecs)
@@ -173,6 +176,7 @@ func parse(raw []byte) (Info, error) {
 		info.BitsPerSample = atoi(audio.BitsPerRaw)
 	}
 	info.BitRate = int64(atoi(audio.BitRate))
+	info.StreamBitRate = info.BitRate > 0
 	if info.BitRate == 0 {
 		info.BitRate = int64(atoi(o.Format.BitRate))
 	}

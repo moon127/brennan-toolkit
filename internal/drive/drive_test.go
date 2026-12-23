@@ -652,6 +652,14 @@ func TestFindAndHolds(t *testing.T) {
 	if d.Holds(noID.Dir, noID) {
 		t.Error("2 of 5 tracks: counted as the same")
 	}
+	// Its info file now says something else (from MusicBrainz, say), but its
+	// tracks are there: the same album.
+	mk("Beatles   Abbey Road", "The Beatles / Abbey Road\r\r\n", "Come Together.mp3", "Something.mp3")
+	abbey := Album{Dir: "Beatles   Abbey Road", Info: []byte("Beatles / Abbey Road\r\r\n"),
+		Files: []File{{Name: "Come Together.mp3"}, {Name: "Something.mp3"}}}
+	if got := d.Find(abbey); got != "Beatles   Abbey Road" {
+		t.Errorf("Find with a different info file = %q", got)
+	}
 	bad := &Drive{Music: filepath.Join(d.Music, "nope"), Profile: d.Profile}
 	if bad.Find(mine) != "" {
 		t.Error("Find on a missing music folder")

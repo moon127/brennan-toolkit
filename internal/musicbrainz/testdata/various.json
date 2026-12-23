@@ -1,0 +1,248 @@
+{
+ "id": "1cfc1b11-68a5-4e1e-b84a-13167f1d41e5",
+ "title": "Now That’s What I Call Music! 44",
+ "date": "1999-11-22",
+ "artist-credit": [
+  {
+   "name": "Various Artists",
+   "joinphrase": "",
+   "artist": {
+    "id": "89ad4ac3-39f7-470e-963a-56509c546377",
+    "name": "Various Artists"
+   }
+  }
+ ],
+ "tags": [
+  {
+   "name": "pop",
+   "count": 1
+  }
+ ],
+ "genres": [
+  {
+   "name": "pop",
+   "count": 1
+  }
+ ],
+ "release-group": {
+  "id": "eaf494be-464d-3ac6-a92c-646b1f544a97",
+  "title": "Now That’s What I Call Music! 44",
+  "first-release-date": "1999-11-22",
+  "tags": [
+   {
+    "count": 1,
+    "name": "alternative rock"
+   },
+   {
+    "name": "dance-pop",
+    "count": 1
+   },
+   {
+    "name": "house",
+    "count": 2
+   },
+   {
+    "count": 4,
+    "name": "new age"
+   },
+   {
+    "count": 5,
+    "name": "pop"
+   },
+   {
+    "name": "pop rap",
+    "count": 1
+   },
+   {
+    "name": "r&b",
+    "count": 1
+   },
+   {
+    "name": "trance",
+    "count": 4
+   },
+   {
+    "count": 2,
+    "name": "yg family"
+   }
+  ],
+  "genres": [
+   {
+    "name": "alternative rock",
+    "count": 1
+   },
+   {
+    "name": "dance-pop",
+    "count": 1
+   },
+   {
+    "name": "house",
+    "count": 2
+   },
+   {
+    "name": "new age",
+    "count": 4
+   },
+   {
+    "name": "pop",
+    "count": 5
+   },
+   {
+    "name": "pop rap",
+    "count": 1
+   },
+   {
+    "name": "r&b",
+    "count": 1
+   },
+   {
+    "name": "trance",
+    "count": 4
+   }
+  ]
+ },
+ "media": [
+  {
+   "position": 1,
+   "format": "CD",
+   "track-count": 4,
+   "tracks": [
+    {
+     "position": 1,
+     "number": "1",
+     "title": "...Baby One More Time",
+     "artist-credit": [
+      {
+       "name": "Britney Spears",
+       "joinphrase": "",
+       "artist": {
+        "id": "45a663b5-b1cb-4a91-bff6-2bef7bbfdd76",
+        "name": "Britney Spears"
+       }
+      }
+     ]
+    },
+    {
+     "position": 2,
+     "number": "2",
+     "title": "That Don't Impress Me Much",
+     "artist-credit": [
+      {
+       "name": "Shania Twain",
+       "joinphrase": "",
+       "artist": {
+        "id": "faabb55d-3c9e-4c23-8779-732ac2ee2c0d",
+        "name": "Shania Twain"
+       }
+      }
+     ]
+    },
+    {
+     "position": 3,
+     "number": "3",
+     "title": "Mambo No. 5 (A Little Bit of...)",
+     "artist-credit": [
+      {
+       "name": "Lou Bega",
+       "joinphrase": "",
+       "artist": {
+        "id": "64f9c914-74a0-4f6b-8589-6261851b0ab9",
+        "name": "Lou Bega"
+       }
+      }
+     ]
+    },
+    {
+     "position": 4,
+     "number": "4",
+     "title": "Blue (Da Ba Dee)",
+     "artist-credit": [
+      {
+       "name": "Eiffel 65",
+       "joinphrase": "",
+       "artist": {
+        "id": "6ee7a715-e0c0-46d0-a215-2e17001699fc",
+        "name": "Eiffel 65"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "position": 2,
+   "format": "CD",
+   "track-count": 4,
+   "tracks": [
+    {
+     "position": 1,
+     "number": "1",
+     "title": "If I Could Turn Back the Hands of Time",
+     "artist-credit": [
+      {
+       "name": "R. Kelly",
+       "joinphrase": "",
+       "artist": {
+        "id": "c2d25856-a09a-4d15-b404-77dd19c19e63",
+        "name": "R. Kelly"
+       }
+      }
+     ]
+    },
+    {
+     "position": 2,
+     "number": "2",
+     "title": "Lift Me Up",
+     "artist-credit": [
+      {
+       "name": "Geri Halliwell",
+       "joinphrase": "",
+       "artist": {
+        "id": "23207c32-6743-4982-9f46-e297b2e4eb14",
+        "name": "Geri Halliwell"
+       }
+      }
+     ]
+    },
+    {
+     "position": 3,
+     "number": "3",
+     "title": "What I Am",
+     "artist-credit": [
+      {
+       "name": "Tin Tin Out",
+       "joinphrase": " feat. ",
+       "artist": {
+        "id": "e9da0f61-78df-4918-8f1b-374b01a6abda",
+        "name": "Tin Tin Out"
+       }
+      },
+      {
+       "name": "Emma Bunton",
+       "joinphrase": "",
+       "artist": {
+        "id": "71b03238-e53d-4e1e-9b3a-6ce1dcdf2894",
+        "name": "Emma Bunton"
+       }
+      }
+     ]
+    },
+    {
+     "position": 4,
+     "number": "4",
+     "title": "I've Got You",
+     "artist-credit": [
+      {
+       "name": "Martine McCutcheon",
+       "joinphrase": "",
+       "artist": {
+        "id": "2577010b-097d-4d03-a005-d9ac49ddf9d5",
+        "name": "Martine McCutcheon"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

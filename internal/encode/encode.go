@@ -128,8 +128,8 @@ const wavHeader = 44
 
 // Estimate is about how big a file converts to, for the space checks: a little
 // over where the length is known. The cover art, copied as it is into an MP3,
-// is taken as what's left of the source once its audio is counted, and at
-// least 1 MB. Without a length, or with one ffprobe only guessed, it's a
+// is taken as what's left of the source once its audio is counted (at least
+// 64 KB), or 1 MB when the audio's bit rate isn't known. Without a length, or with one ffprobe only guessed, it's a
 // multiple of the source's size, enough for a 128k lossy source: as WAV it's 11
 // times the size, as a 320k MP3 two and a half. The real sizes are checked
 // again once the files are made.
@@ -155,9 +155,9 @@ func Estimate(in probe.Info, size int64, t Target) int64 {
 	}
 	n := int64(secs*float64(t.bitrate())*1000/8) + 64<<10 // tags and padding
 	if in.HasCover {
-		art := int64(1 << 20)
-		if in.BitRate > 0 {
-			art = max(art, size-int64(secs*float64(in.BitRate)/8))
+		art := int64(1 << 20) // a guess, when the audio's share isn't known
+		if in.StreamBitRate && in.BitRate > 0 {
+			art = max(64<<10, size-int64(secs*float64(in.BitRate)/8))
 		}
 		n += art
 	}

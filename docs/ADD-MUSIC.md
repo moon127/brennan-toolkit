@@ -306,8 +306,16 @@ year and genre (from the first track that has them) and the titles of the tracks
 being copied, in the JB7's own format
 ([details](HOW-THE-JB7-WORKS.md#the-id-file)). Each disc of a multi-disc set gets
 its own, with ` CD1`, ` CD2` after the album name. A single-disc album that already
-has an `id` file, such as one from a JB7 backup, keeps it exactly as it is, if it's
-in plain letters and lists each track being copied; otherwise a new one is made.
+has an `id` file, such as one from a JB7 backup or one you made with
+`brennan idfile`, keeps it exactly as it is, if it's in plain letters and lists
+each track being copied. If some of the album's tracks can't be added, it keeps
+the lines of the tracks that are. Otherwise a new one is made.
+
+If your tags are missing or wrong (vinyl recordings often are), add
+`--id-files musicbrainz` to look each album up in MusicBrainz, the free online
+music database, instead. See
+[Get the right album details on your JB7](ALBUM-DETAILS.md). Or use
+`--id-files none` for no `id` file at all.
 
 ### Choose what tracks become
 

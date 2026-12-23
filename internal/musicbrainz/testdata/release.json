@@ -1,0 +1,356 @@
+{
+ "id": "f1422fec-8379-4693-80b1-3990e129beeb",
+ "title": "No Angel",
+ "date": "2000",
+ "artist-credit": [
+  {
+   "name": "Dido",
+   "joinphrase": "",
+   "artist": {
+    "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+    "name": "Dido"
+   }
+  }
+ ],
+ "tags": [
+  {
+   "count": 1,
+   "name": "ballad"
+  },
+  {
+   "name": "downtempo",
+   "count": 1
+  },
+  {
+   "count": 1,
+   "name": "electronic"
+  },
+  {
+   "count": 1,
+   "name": "pop"
+  }
+ ],
+ "genres": [
+  {
+   "name": "ballad",
+   "count": 1
+  },
+  {
+   "name": "downtempo",
+   "count": 1
+  },
+  {
+   "name": "electronic",
+   "count": 1
+  },
+  {
+   "name": "pop",
+   "count": 1
+  }
+ ],
+ "release-group": {
+  "id": "65e2f5a8-aa88-321b-852c-a900773ec300",
+  "title": "No Angel",
+  "first-release-date": "1999-06-01",
+  "tags": [
+   {
+    "count": 1,
+    "name": "1–4 wochen"
+   },
+   {
+    "count": 1,
+    "name": "adult alternative pop"
+   },
+   {
+    "name": "downtempo",
+    "count": 6
+   },
+   {
+    "name": "dream pop",
+    "count": 3
+   },
+   {
+    "name": "electronic",
+    "count": 1
+   },
+   {
+    "name": "english",
+    "count": 1
+   },
+   {
+    "count": 1,
+    "name": "folktronica"
+   },
+   {
+    "name": "offizielle charts",
+    "count": 1
+   },
+   {
+    "count": 6,
+    "name": "pop"
+   },
+   {
+    "count": 1,
+    "name": "pop rock"
+   },
+   {
+    "count": 1,
+    "name": "trance"
+   },
+   {
+    "count": 1,
+    "name": "trip hop"
+   },
+   {
+    "count": 1,
+    "name": "user defined"
+   }
+  ],
+  "genres": [
+   {
+    "name": "downtempo",
+    "count": 6
+   },
+   {
+    "name": "dream pop",
+    "count": 3
+   },
+   {
+    "name": "electronic",
+    "count": 1
+   },
+   {
+    "name": "folktronica",
+    "count": 1
+   },
+   {
+    "name": "pop",
+    "count": 6
+   },
+   {
+    "name": "pop rock",
+    "count": 1
+   },
+   {
+    "name": "trance",
+    "count": 1
+   },
+   {
+    "name": "trip hop",
+    "count": 1
+   }
+  ]
+ },
+ "media": [
+  {
+   "position": 1,
+   "format": "CD",
+   "track-count": 13,
+   "tracks": [
+    {
+     "position": 1,
+     "number": "1",
+     "title": "Here With Me",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 2,
+     "number": "2",
+     "title": "Hunter",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 3,
+     "number": "3",
+     "title": "Don’t Think of Me",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 4,
+     "number": "4",
+     "title": "My Lover’s Gone",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 5,
+     "number": "5",
+     "title": "All You Want",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 6,
+     "number": "6",
+     "title": "Thank You",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 7,
+     "number": "7",
+     "title": "Honestly OK",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 8,
+     "number": "8",
+     "title": "Slide",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 9,
+     "number": "9",
+     "title": "Isobel",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 10,
+     "number": "10",
+     "title": "I’m No Angel",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 11,
+     "number": "11",
+     "title": "My Life",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 12,
+     "number": "12",
+     "title": "Take My Hand",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": "",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      }
+     ]
+    },
+    {
+     "position": 13,
+     "number": "13",
+     "title": "Stan",
+     "artist-credit": [
+      {
+       "name": "Dido",
+       "joinphrase": " with ",
+       "artist": {
+        "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+        "name": "Dido"
+       }
+      },
+      {
+       "name": "Eminem",
+       "joinphrase": "",
+       "artist": {
+        "id": "b95ce3ff-3d05-4e87-9e01-c97b66af13d4",
+        "name": "Eminem"
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "release-count": 126,
+ "releases": [
+  {
+   "id": "241e826b-ccb8-48b6-a86d-414aecfef74f",
+   "title": "Odds & Ends",
+   "date": "1995",
+   "media": [
+    {
+     "format": "CD-R",
+     "track-count": 11
+    }
+   ]
+  },
+  {
+   "id": "48d268c4-ef24-4d43-b7f4-7841bc5788aa",
+   "title": "No Angel",
+   "date": "1999-06-01",
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 12
+    }
+   ]
+  },
+  {
+   "id": "67b3c68a-618c-4fce-9275-61a6b50cd517",
+   "title": "No Angel",
+   "date": "1999-06-01",
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 12
+    }
+   ]
+  },
+  {
+   "id": "7a9b4a0c-0888-4889-804b-eae4f6a2d4b5",
+   "title": "No Angel",
+   "date": "1999-06-01",
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 12
+    }
+   ]
+  },
+  {
+   "id": "ad7e6a2a-ba80-44c2-ad3f-e0190607d6b0",
+   "title": "No Angel",
+   "date": "1999",
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 12
+    }
+   ]
+  }
+ ]
+}

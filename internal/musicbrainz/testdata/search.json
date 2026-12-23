@@ -1,0 +1,120 @@
+{
+ "count": 5,
+ "releases": [
+  {
+   "id": "429197e7-3332-3f39-9a31-31f1d6b9848b",
+   "score": 100,
+   "title": "No Angel",
+   "date": "2001-12-11",
+   "track-count": 12,
+   "artist-credit": [
+    {
+     "name": "Dido",
+     "joinphrase": "",
+     "artist": {
+      "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+      "name": "Dido"
+     }
+    }
+   ],
+   "media": [
+    {
+     "format": "12\" Vinyl",
+     "track-count": 12
+    }
+   ]
+  },
+  {
+   "id": "0c6e834f-ef5e-4c65-9b4e-b3db823d75bd",
+   "score": 100,
+   "title": "No Angel",
+   "date": "",
+   "track-count": 17,
+   "artist-credit": [
+    {
+     "name": "Dido",
+     "joinphrase": "",
+     "artist": {
+      "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+      "name": "Dido"
+     }
+    }
+   ],
+   "media": [
+    {
+     "format": "HDCD",
+     "track-count": 17
+    }
+   ]
+  },
+  {
+   "id": "20bf31ff-914e-41ad-9e2c-26a5aa18e75d",
+   "score": 100,
+   "title": "No Angel",
+   "date": "2000",
+   "track-count": 12,
+   "artist-credit": [
+    {
+     "name": "Dido",
+     "joinphrase": "",
+     "artist": {
+      "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+      "name": "Dido"
+     }
+    }
+   ],
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 12
+    }
+   ]
+  },
+  {
+   "id": "f1422fec-8379-4693-80b1-3990e129beeb",
+   "score": 100,
+   "title": "No Angel",
+   "date": "2000",
+   "track-count": 13,
+   "artist-credit": [
+    {
+     "name": "Dido",
+     "joinphrase": "",
+     "artist": {
+      "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+      "name": "Dido"
+     }
+    }
+   ],
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 13
+    }
+   ]
+  },
+  {
+   "id": "e5ab2202-ea4f-469a-90ed-a28921be0dd9",
+   "score": 100,
+   "title": "No Angel",
+   "date": "",
+   "track-count": 17,
+   "artist-credit": [
+    {
+     "name": "Dido",
+     "joinphrase": "",
+     "artist": {
+      "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+      "name": "Dido"
+     }
+    }
+   ],
+   "media": [
+    {
+     "format": "CD",
+     "track-count": 17
+    }
+   ]
+  }
+ ]
+}

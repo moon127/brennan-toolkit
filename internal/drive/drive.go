@@ -395,14 +395,16 @@ func cutPrefixFold(s, prefix string) (string, bool) {
 
 // Holds reports whether the folder dir on the drive holds the same album as a,
 // rather than another album that got the same name (two untagged albums are
-// both "Unknown Artist   Unknown Album"). With info files, their first lines
-// (artist and album) must match; without, at least half of a's track names
-// must be there.
+// both "Unknown Artist   Unknown Album"): their info files' first lines
+// (artist and album) match, or at least half of a's track names are there.
+// The track names count even when the info files differ, as an album's info
+// file may come from somewhere else each time (its tags, then MusicBrainz).
 func (d *Drive) Holds(dir string, a Album) bool {
 	path := filepath.Join(d.Music, dir)
 	if d.Profile.IDFile != "" && a.Info != nil {
-		if b, err := os.ReadFile(filepath.Join(path, d.Profile.IDFile)); err == nil {
-			return strings.EqualFold(firstLine(b), firstLine(a.Info))
+		if b, err := os.ReadFile(filepath.Join(path, d.Profile.IDFile)); err == nil &&
+			strings.EqualFold(firstLine(b), firstLine(a.Info)) {
+			return true
 		}
 	}
 	there := 0

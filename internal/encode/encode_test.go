@@ -65,10 +65,23 @@ func TestEstimate(t *testing.T) {
 		t.Errorf("guessed length: %d, want it ignored", got)
 	}
 	// Big art: what's left of the source after its audio.
-	big := probe.Info{Duration: time.Minute, HasCover: true, BitRate: 1_000_000}
+	big := probe.Info{Duration: time.Minute, HasCover: true, BitRate: 1_000_000, StreamBitRate: true}
 	audio := int64(60 * 1_000_000 / 8)
 	if got := Estimate(big, audio+8<<20, Target{Format: MP3}); got < 60*40000+8<<20 {
 		t.Errorf("8 MB of art: %d", got)
+	}
+	// Small art with a known bit rate: its real size, at least 64 KB, not 1 MB.
+	if got := Estimate(big, audio+100<<10, Target{Format: MP3}); got != 60*40000+64<<10+100<<10 {
+		t.Errorf("100 KB of art: %d", got)
+	}
+	if got := Estimate(big, audio, Target{Format: MP3}); got != 60*40000+64<<10+64<<10 {
+		t.Errorf("art too small to see: %d", got)
+	}
+	// The whole file's bit rate (FLAC gives no stream rate) includes the art,
+	// so the art can't be told from it: 1 MB is assumed.
+	big.StreamBitRate = false
+	if got := Estimate(big, audio+5<<20, Target{Format: MP3}); got != 60*40000+64<<10+1<<20 {
+		t.Errorf("art beside a file bit rate: %d", got)
 	}
 }
 

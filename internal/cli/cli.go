@@ -96,7 +96,7 @@ func newRoot(launchGUI func() error) *cobra.Command {
 	}
 	root.SetVersionTemplate("brennan {{.Version}}\n")
 	root.CompletionOptions.HiddenDefaultCmd = true
-	root.AddCommand(newVersionCmd(), newScanCmd(), newAddCmd(), newShrinkCmd())
+	root.AddCommand(newVersionCmd(), newScanCmd(), newAddCmd(), newShrinkCmd(), newIDFileCmd())
 	return root
 }
 

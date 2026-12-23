@@ -1,0 +1,31 @@
+{
+ "artists": [
+  {
+   "id": "d1353a0c-26fb-4318-a116-defde9c7c9ad",
+   "name": "Dido",
+   "disambiguation": "English singer‐songwriter",
+   "score": 100,
+   "country": "GB"
+  },
+  {
+   "id": "518531b7-cb73-4307-b13e-c716471539a8",
+   "name": "dido",
+   "disambiguation": "Japanese unit",
+   "score": 75,
+   "country": "JP"
+  },
+  {
+   "id": "bb11d1f3-ed5d-4907-b5ae-77cb5f91f2b5",
+   "name": "DiDo",
+   "disambiguation": "Italian artist",
+   "score": 74,
+   "country": "IT"
+  },
+  {
+   "id": "e92449b9-f43b-4f7e-a587-9e6aaacbd550",
+   "name": "Dido",
+   "disambiguation": "DraMatiQue",
+   "score": 72
+  }
+ ]
+}

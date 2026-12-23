@@ -155,15 +155,14 @@ func throughHardfi(p string) bool {
 
 // jb7Albums refuses a scan that found albums in a JB7 drive's hardfi folder:
 // a drive whose top folder holds other things too is scanned as it is.
-func jb7Albums(albums []*library.Album) error {
+func jb7Albums(albums []*library.Album, advice string) error {
 	for _, a := range albums {
 		dir := a.Dir
 		if real, err := filepath.EvalSymlinks(dir); err == nil {
 			dir = real
 		}
 		if throughHardfi(dir) {
-			return fmt.Errorf("%s is on a JB7 drive. Shrink is for the music on your computer: to change albums on a drive,\n"+
-				"add them again with brennan add --as mp3 --existing replace", a.Dir)
+			return fmt.Errorf("%s is on a JB7 drive. %s", a.Dir, advice)
 		}
 	}
 	return nil
@@ -185,7 +184,8 @@ func runShrink(ctx context.Context, dir string, f shrinkFlags, stdin io.Reader, 
 	if err != nil {
 		return err
 	}
-	if err := jb7Albums(lib.Albums); err != nil {
+	if err := jb7Albums(lib.Albums, "Shrink is for the music on your computer: to change albums on a drive,\n"+
+		"add them again with brennan add --as mp3 --existing replace"); err != nil {
 		return err
 	}
 	plan := shrink.Make(lib.Albums, o)
@@ -224,8 +224,8 @@ func runShrink(ctx context.Context, dir string, f shrinkFlags, stdin io.Reader, 
 			}
 		}
 		say("\n%s [y/N] ", q)
-		answer, err := ask(ctx, stdin)
-		if err != nil {
+		answer, err := newLines(stdin).ask(ctx)
+		if err != nil && !errors.Is(err, io.EOF) {
 			return err
 		}
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {

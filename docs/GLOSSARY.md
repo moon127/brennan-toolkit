@@ -43,12 +43,14 @@ Terms used in these docs, in a line each.
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
+| **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details. |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
 | **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |
 | **Original** | The file you started with, as opposed to the copy converted from it. Brennan Toolkit deletes an original only when you ask it to, and only once the copy is checked. |
 | **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
+| **Release** | On MusicBrainz, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |

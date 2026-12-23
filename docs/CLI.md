@@ -21,6 +21,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan scan FOLDER` | Reports what's in a music folder. Changes nothing |
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
+| `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
 ## `brennan scan FOLDER`
@@ -209,7 +210,7 @@ can't (older than 5.1, or without LAME) is found before anything is written; and
 before each album, it checks the temporary folder has room. Sizes in the plan,
 and the space check, use estimates for converted tracks: the length at the bit
 rate plus 64 KB, plus the cover art (what's left of the source after its audio,
-at least 1 MB), or 176,400 bytes a second plus one second for WAV; with no
+at least 64 KB, or 1 MB when the audio's bit rate isn't known), or 176,400 bytes a second plus one second for WAV; with no
 length, or a guessed one, 3 times the source's size for MP3 and 12 times for
 WAV. Once an album is converted, its real size is checked against the space left
 before it's written.
@@ -253,13 +254,16 @@ plain ASCII (with `?` for characters it can't spell), every line ending
 track lines list only the tracks being written. Each disc's album line ends
 ` CDn`. A single-disc album whose folder already holds an `id` file (a JB7 backup)
 keeps it as it is, if it's plain ASCII, under 1 MB, and has three header lines and
-one line per track being written; otherwise a new one is made.
+one line per track being written. If it has a line for each of the album's tracks
+and some are left out, its header and the lines of the tracks being written are
+kept. Otherwise a new one is made. `--id-files`
+chooses where new ones come from.
 
 | Option | Default | What it does |
 |---|---|---|
 | `--to DRIVE` | required | The JB7 drive |
 | `--dry-run` | off | Shows what would be added, and writes nothing |
-| `--yes`, `-y` | off | Doesn't ask before writing. Without it, `add` asks on the terminal, and fails with exit code 1 when standard input isn't a terminal (piping `y` in doesn't work: use `--yes`) |
+| `--yes`, `-y` | off | Doesn't ask before writing, or anything else (with `--id-files musicbrainz`, albums without a clear match get their tags). Without it, `add` asks on the terminal, and fails with exit code 1 when standard input isn't a terminal (piping `y` in doesn't work: use `--yes`) |
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
 | `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
 | `--numbered` | off | Starts each track name with its number |
@@ -267,6 +271,7 @@ one line per track being written; otherwise a new one is made.
 | `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
+| `--id-files SOURCE` | `tags` | Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
 
 The free space check counts the albums to be written, including those that replace
 a copy on the drive (both copies are there until the new one is complete). It runs
@@ -337,12 +342,78 @@ The free space check is on the disk the copies go to: all the copies, or with
 A track that fails is listed and the others carry on; the run then exits `1`. So
 does an original that couldn't be deleted after its copy passed.
 
+## `brennan idfile FOLDER...`
+
+Makes an `id` file in each album's folder on the computer, which `add` then copies
+to the JB7 with the album. Guide:
+[Get the right album details on your JB7](ALBUM-DETAILS.md).
+
+Each FOLDER is scanned as `scan` does (with `--kind auto`); an album found twice
+is done once. An album whose folder already holds a file called `id` keeps it.
+A folder holding several discs is left alone, since each disc needs its own
+`id` file on the JB7: `add --id-files musicbrainz` makes those. A FOLDER on a
+JB7 drive is refused, as for `shrink`. The file is new, never written over one:
+`Artist / Album`, year, genre, then a line per track, in the JB7's format (see
+*The `id` file* under `add`).
+
+**From MusicBrainz.** The album is searched for by its artist and title
+(`Unknown Artist` isn't searched for; an `Unknown Album` isn't searched at all).
+A release is used without asking if it's the only one with the same title and
+artist (ignoring case, spacing, Unicode forms and curly quotes and dashes; a
+compilation matches a Various Artists credit) and number of tracks (in total;
+disc by disc for a folder of several discs; that disc's for a folder that is one
+disc of several; tracks left out of `add` count), or if all such releases are
+editions of one album (one release group) with the same discs: then the
+earliest. Otherwise, at a terminal, it asks:
+
+1. which of the search results (those with the album's title and tracks first);
+2. else, an artist to search for (Enter takes the one shown, `-` stops), which
+   of the artists found, and which of their albums (up to 100; those with the
+   right number of tracks first);
+3. else, whether to use the tags with year `1970` and genre `Unknown` where they
+   have none.
+
+In each list, Enter takes the first entry if it has the album's tracks (and
+title), else none. Answering no to the last question writes nothing for the album. With no terminal (standard
+input isn't one), an album without a release to use is skipped. The year is the
+album's first release (from its release group), else the release's own. The
+genre is the one with the most votes from the release group's genres, then the
+release's genres, then the release group's tags, then the release's tags (ties go
+alphabetically); tags that aren't genres (`compilation`, `live`, `soundtrack`,
+`various`, …) and names that aren't plain ASCII are skipped, and the first letter
+is made a capital. A compilation is a release credited to Various Artists, or
+whose tracks are by several artists other than the release's. A release whose
+disc has a different number of tracks from the album keeps the album's own track
+lines and the release's other details, and says so; so does one whose tracks
+across several discs in one folder are numbered again from 1 on each disc, with
+no disc numbers. Tracks are matched to the release's by their place in the whole
+album, so a track left out doesn't shift the others' titles. A name from
+MusicBrainz the JB7 can't show (no plain-ASCII spelling) is replaced by the
+album's own.
+
+MusicBrainz is asked at most once a second, with a `User-Agent` naming Brennan
+Toolkit, its version and its web page; each album takes at least two requests. A
+busy answer (HTTP 502, 503 or 429) is retried up to 4 times, after 2, 4, 8 and 16
+seconds, or longer if `Retry-After` asks; one asking for more than a minute
+gives up at once. Each request times out after 30 seconds. When MusicBrainz can't
+be reached or stays busy, `idfile` stops, keeping the files already written.
+
+| Option | Default | What it does |
+|---|---|---|
+| `--source SOURCE` | `tags` | Where the details come from: `tags` (as `add` makes them) or `musicbrainz` |
+| `--dry-run` | off | Shows each `id` file that would be written, and writes nothing (MusicBrainz is still asked) |
+| `--ffmpeg LOCATION` | found by itself | As for `scan` |
+
+An album that couldn't be looked up for another reason, or whose `id` file
+couldn't be written, is listed, the others carry on, and the run exits `1`. Running out of answers
+(standard input closed) stops with exit code `1`.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, or a track `shrink` couldn't convert or whose original it couldn't delete. The reason is printed on standard error, after `Error:` |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, or an album `idfile` couldn't look up or write. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

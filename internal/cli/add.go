@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -20,6 +21,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
+	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/layout"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/transfer"
@@ -36,6 +38,7 @@ type addFlags struct {
 	ffmpeg   string
 	as       string
 	bitrate  string
+	idFiles  string
 	// bitrateSet: --bitrate was given, not left at its default.
 	bitrateSet bool
 }
@@ -169,6 +172,8 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, tagged WAVs rewritten, "+
 		"the rest MP3), mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
 	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
+	fl.StringVar(&f.idFiles, "id-files", "tags", "where each album's id file comes from: `SOURCE` = tags, musicbrainz or none "+
+		"(with tags or musicbrainz, an id file already in the album's folder is used)")
 	return cmd
 }
 
@@ -199,6 +204,10 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	if err != nil {
 		return err
 	}
+	f.idFiles = cmp.Or(f.idFiles, "tags")
+	if f.idFiles != "tags" && f.idFiles != "musicbrainz" && f.idFiles != "none" {
+		return fmt.Errorf("--id-files %q: use tags, musicbrainz or none", f.idFiles)
+	}
 	if f.bitrateSet && as == transfer.AsWAV {
 		return errors.New("--bitrate is for MP3s: with --as wav, tracks are converted to CD-quality WAV")
 	}
@@ -227,7 +236,8 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		}
 		albums = append(albums, lib.Albums...)
 	}
-	plan := transfer.Make(albums, p, transfer.Options{Numbered: f.numbered, As: as, Bitrate: bitrate})
+	plan := transfer.Make(albums, p, transfer.Options{Numbered: f.numbered, As: as, Bitrate: bitrate,
+		NoInfo: f.idFiles == "none"})
 	placeOnDrive(d, plan.Items)
 
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
@@ -254,21 +264,35 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		}
 	}
 	if f.dryRun {
+		if f.idFiles == "musicbrainz" {
+			say("\nThe albums' id files are looked up on MusicBrainz when they're added.")
+		}
 		say("\nDry run: nothing was written. Run again without --dry-run to add them.\n")
 		return nil
 	}
+	in := newLines(stdin)
 	if !f.yes {
 		if !addEnv.interactive(stdin) {
 			return errors.New("add --yes to write without being asked (no one is at the keyboard to say yes)")
 		}
 		say("\nWrite %s to %s? [y/N] ", plural(len(todo), "album folder"), d.Root)
-		answer, err := ask(ctx, stdin)
-		if err != nil {
+		answer, err := in.ask(ctx)
+		if err != nil && !errors.Is(err, io.EOF) {
 			return err
 		}
 		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 			say("Nothing was written.\n")
 			return nil
+		}
+	}
+	if f.idFiles == "musicbrainz" {
+		var asker idfile.Asker // --yes: no questions, so albums without a clear match keep their tags
+		if !f.yes && addEnv.interactive(stdin) {
+			asker = prompter{ctx, say, in}
+		}
+		say("\n")
+		if err := lookUpIDFiles(ctx, say, idfileEnv.finder(), asker, p, plan.Items, todo); err != nil {
+			return err
 		}
 	}
 	return write(ctx, say, d, todo, existing, f.pause, conv)
@@ -378,18 +402,41 @@ func within(path, dir string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
-// ask reads one line from stdin, or stops on Ctrl-C.
-func ask(ctx context.Context, stdin io.Reader) (string, error) {
-	line := make(chan string, 1)
-	go func() {
-		answer, _ := bufio.NewReader(stdin).ReadString('\n')
-		line <- answer
-	}()
+// lines reads answers from stdin one line at a time, for any number of
+// questions, and stops waiting on Ctrl-C.
+type lines struct {
+	once sync.Once
+	in   io.Reader
+	c    chan string
+}
+
+func newLines(stdin io.Reader) *lines { return &lines{in: stdin, c: make(chan string)} }
+
+// ask reads the next line; at the end of the input, "" and io.EOF.
+func (l *lines) ask(ctx context.Context) (string, error) {
+	l.once.Do(func() {
+		go func() {
+			r := bufio.NewReader(l.in)
+			for {
+				s, err := r.ReadString('\n')
+				if s != "" {
+					l.c <- s
+				}
+				if err != nil {
+					close(l.c)
+					return
+				}
+			}
+		}()
+	})
 	select {
 	case <-ctx.Done():
 		return "", ctx.Err()
-	case answer := <-line:
-		return answer, nil
+	case s, ok := <-l.c:
+		if !ok {
+			return "", io.EOF
+		}
+		return s, nil
 	}
 }
 

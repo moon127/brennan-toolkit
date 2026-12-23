@@ -12,12 +12,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
+	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/layout"
 	"github.com/moon127/brennan-toolkit/internal/library"
 )
@@ -31,6 +33,8 @@ type Options struct {
 	As As
 	// Bitrate is the MP3 bit rate, in kbit/s; 0 means encode.DefaultBitrate.
 	Bitrate int
+	// NoInfo writes no info file (no JB7 "id" file) with the albums.
+	NoInfo bool
 
 	plain map[string]bool // each WAV's header, read once a plan (Make sets it)
 }
@@ -105,6 +109,10 @@ type Item struct {
 	// name of the converted file, and its Source and Size are the original's and
 	// an estimate until the conversion has been done.
 	Convert []Convert
+	// Part is the album's tracks going into this folder.
+	Part library.Part
+	// KeptInfo: Album.Info is the album's own info file, kept as it is (ID-2).
+	KeptInfo bool
 }
 
 // Convert is one file converted on the way.
@@ -165,8 +173,9 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 			dir := dirs.ClaimDir(p.AlbumDir(device.Album{Artist: a.Artist, Title: a.Title,
 				Compilation: a.Compilation, Disc: part.Disc, Suffix: a.Suffix}))
 			fs, conv := files(a, part, p, opt)
-			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir,
-				Info: info(a, part, len(parts), len(left) == 0, p), Files: fs}, Convert: conv}
+			in, kept := info(a, part, len(parts), len(left) == 0, p, opt)
+			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir, Info: in, Files: fs}, Convert: conv,
+				Part: part, KeptInfo: kept}
 			if i == 0 {
 				it.Left = left
 			}
@@ -324,29 +333,35 @@ func files(a *library.Album, part library.Part, p device.Profile, opt Options) (
 // info is the part's info file: the source's own, when it's a single-disc
 // album with all its tracks whose info file fits (a JB7 backup's id file, kept
 // as the JB7 wrote it), or one made from the tags (ID-1, ID-3).
-func info(a *library.Album, part library.Part, parts int, whole bool, p device.Profile) []byte {
-	if p.IDFile == "" {
-		return nil
+func info(a *library.Album, part library.Part, parts int, whole bool, p device.Profile, opt Options) ([]byte, bool) {
+	if p.IDFile == "" || opt.NoInfo {
+		return nil, false
 	}
-	if parts == 1 && whole {
-		if b, err := os.ReadFile(filepath.Join(a.Dir, p.IDFile)); err == nil && fits(b, len(part.Tracks), p) {
-			return b
+	if parts == 1 {
+		if b, err := os.ReadFile(filepath.Join(a.Dir, p.IDFile)); err == nil {
+			if whole && fits(b, len(part.Tracks), p) {
+				return b, true
+			}
+			if !whole && fits(b, len(a.Tracks), p) {
+				return keepLines(b, a, part, p), true
+			}
 		}
 	}
-	in := device.Info{Artist: a.Artist, Title: a.Title, Compilation: a.Compilation}
-	if part.Disc > 0 {
-		in.Title += fmt.Sprintf(" CD%d", part.Disc)
-	}
+	return p.IDText(idfile.Tags(a, part)), false
+}
+
+// keepLines is an album's own info file (with a line for each of its tracks)
+// cut to the tracks being written, when some are left out: its three header
+// lines, then the line of each track in part.
+func keepLines(b []byte, a *library.Album, part library.Part, p device.Profile) []byte {
+	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(b), "\r", ""), "\n"), "\n")
+	keep := slices.Clone(lines[:3])
 	for _, t := range part.Tracks {
-		if in.Year == "" && t.Info.Tags.Year > 0 {
-			in.Year = strconv.Itoa(t.Info.Tags.Year)
+		if i := slices.Index(a.Tracks, t); i >= 0 {
+			keep = append(keep, lines[3+i])
 		}
-		if in.Genre == "" {
-			in.Genre = t.Info.Tags.Genre
-		}
-		in.Tracks = append(in.Tracks, device.InfoTrack{Artist: t.Artist(), Title: t.Title()})
 	}
-	return p.IDText(in)
+	return []byte(strings.Join(keep, p.LineEnd) + p.LineEnd)
 }
 
 // fits: an info file to keep as it is: plain ASCII when the profile needs it,

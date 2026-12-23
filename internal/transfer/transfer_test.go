@@ -107,15 +107,19 @@ func TestMakeKeepsTheSourcesIDFile(t *testing.T) {
 	a := &library.Album{Dir: dir, Artist: "Various", Title: "Ladykillers", Compilation: true, FolderOrder: true,
 		Tracks: []*library.Track{wav}}
 	plan := Make([]*library.Album{a}, device.JB7(), Options{})
-	if len(plan.Items) != 1 || string(plan.Items[0].Album.Info) != own {
+	if len(plan.Items) != 1 || string(plan.Items[0].Album.Info) != own || !plan.Items[0].KeptInfo ||
+		len(plan.Items[0].Part.Tracks) != 1 {
 		t.Fatalf("plan = %+v", plan)
+	}
+	if it := Make([]*library.Album{a}, device.JB7(), Options{NoInfo: true}).Items[0]; it.Album.Info != nil || it.KeptInfo {
+		t.Error("--id-files none wrote an info file")
 	}
 	if plan.Items[0].Album.Files[0].Name != "Garbage   Stupid Girl.wav" {
 		t.Errorf("name = %q", plan.Items[0].Album.Files[0].Name)
 	}
 	p := device.JB7()
 	p.IDFile = ""
-	if Make([]*library.Album{a}, p, Options{}).Items[0].Album.Info != nil {
+	if it := Make([]*library.Album{a}, p, Options{}).Items[0]; it.Album.Info != nil || it.KeptInfo {
 		t.Error("an info file for a profile without one")
 	}
 }
@@ -161,7 +165,7 @@ func TestMakeLeavesOutTracks(t *testing.T) {
 	maybe := &library.Track{Name: "03 c.m4a", MaybeProtected: true, Err: errors.New("x")}
 	broken := &library.Track{Name: "04 d.mp3", Err: errors.New("x")}
 	dir := t.TempDir()
-	own := "A / B\r\r\n\r\r\n\r\r\nOne\r\r\nb\r\r\nc\r\r\nd\r\r\n"
+	own := "A / B (chosen)\r\r\n2000\r\r\nPop\r\r\nFirst\r\r\nb\r\r\nc\r\r\nd\r\r\n"
 	if err := os.WriteFile(filepath.Join(dir, "id"), []byte(own), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -178,8 +182,19 @@ func TestMakeLeavesOutTracks(t *testing.T) {
 		"it couldn't be read|04 d.mp3: couldn't be read" {
 		t.Errorf("left = %s", got)
 	}
-	// The source's id file lists tracks that aren't going: one is made instead.
-	if got := string(plan.Items[0].Album.Info); got != "A / B\r\r\n\r\r\n\r\r\nOne\r\r\n" {
+	// The source's own id file (one line a track) is kept, with only the lines
+	// of the tracks going.
+	if got := string(plan.Items[0].Album.Info); got != "A / B (chosen)\r\r\n2000\r\r\nPop\r\r\nFirst\r\r\n" ||
+		!plan.Items[0].KeptInfo {
+		t.Errorf("id = %q", got)
+	}
+	// One that doesn't line up with the tracks (a JB7 backup's lists the whole
+	// CD): one is made from the tags instead.
+	if err := os.WriteFile(filepath.Join(dir, "id"), []byte(own+"e\r\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plan = Make([]*library.Album{a}, device.JB7(), Options{})
+	if got := string(plan.Items[0].Album.Info); got != "A / B\r\r\n\r\r\n\r\r\nOne\r\r\n" || plan.Items[0].KeptInfo {
 		t.Errorf("id = %q", got)
 	}
 }

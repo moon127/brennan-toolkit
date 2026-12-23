@@ -31,3 +31,5 @@ coverage.html
 THIRD_PARTY_LICENSES.txt*
 ffmpeg/.cache/
 ffmpeg/out/
+# The Windows icon resource, made while packaging (scripts/package.sh)
+/cmd/brennan/*.syso

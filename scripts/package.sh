@@ -4,8 +4,8 @@
 # link flags; THIRD_PARTY_LICENSES.txt must already exist (`make licenses`).
 #
 #   Linux:   dist/brennan-linux-<arch>.tar.gz   brennan, ffmpeg, ffprobe, licences
-#   Windows: dist/brennan-windows-<arch>.zip    Brennan Toolkit.exe, brennan.exe,
-#            ffmpeg.exe, ffprobe.exe, licences
+#   Windows: dist/brennan-windows-<arch>.zip    Brennan Toolkit.exe, brennan.exe
+#            (both with the app's icon), ffmpeg.exe, ffprobe.exe, licences
 #   macOS:   dist/brennan-macos-universal.zip   Brennan Toolkit.app (Intel + Apple
 #            silicon, ad-hoc signed, with ffmpeg and ffprobe inside, and its
 #            icon), licences
@@ -29,11 +29,43 @@ if [[ ${1:-} == --plist-version ]]; then # for scripts/test-scripts.sh
 fi
 
 GO=${GO:-go}
+APP_NAME="Brennan Toolkit"
+
+# The Windows programs' icon, as Explorer shows it (D51): go-winres puts it in a
+# .syso file, which go build links into a Windows program. The icon, names and
+# version only: no manifest, so nothing else about how Windows runs the app
+# changes. go-winres is pinned in tools/winres (its go.sum), apart from the app.
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+gowinres() { # run go-winres, built for this machine whatever the build targets
+  (cd "$ROOT/tools/winres" && env -u GOOS -u GOARCH "$GO" tool go-winres "$@")
+}
+winres() { # winres <dir> <arch> [version] [description]: write <dir>/rsrc_windows_<arch>.syso
+  local dir syso icon v
+  dir=$(cd "$1" && pwd)
+  syso=$dir/rsrc_windows_$2.syso
+  v=$(plist_version "${3:-}") # numbers only, as Windows wants them
+  # go-winres only warns about an icon it can't find, so the path is checked here.
+  icon=$ROOT/internal/ui/icon.png
+  [[ -s $icon ]] || { echo "package: no icon at $icon" >&2; exit 1; }
+  gowinres simply --arch "$2" --out "$dir/rsrc" --manifest none \
+    --icon "$icon" --product-name "$APP_NAME" --file-description "${4:-$APP_NAME}" \
+    --product-version "$v" --file-version "$v"
+  [[ -s $syso ]] || { echo "package: go-winres made no $syso" >&2; exit 1; }
+}
+if [[ ${1:-} == --winres ]]; then # for scripts/test-scripts.sh
+  winres "${2:?usage: package.sh --winres DIR ARCH [VERSION]}" "${3:?usage: package.sh --winres DIR ARCH [VERSION]}" "${4:-}"
+  exit 0
+fi
+if [[ ${1:-} == --gowinres ]]; then # for scripts/test-scripts.sh: go-winres itself
+  shift
+  gowinres "$@"
+  exit 0
+fi
+
 : "${LDFLAGS?LDFLAGS must be set (run make dist)}"
 : "${APP_LDFLAGS?APP_LDFLAGS must be set (run make dist)}"
 : "${APP_VERSION:?APP_VERSION must be set (run make dist)}"
 APP_ID=io.github.moon127.brennantoolkit
-APP_NAME="Brennan Toolkit"
 # Oldest macOS the app supports: Go 1.27's own code targets macOS 13. Without
 # this, cgo code targets the build machine's macOS and the app won't open on
 # anything older (D23).
@@ -156,12 +188,20 @@ windows)
   name=brennan-windows-$arch
   stage=$dist/stage/$name
   mkdir -p "$stage"
+  trap 'rm -f cmd/brennan/rsrc_windows_*.syso' EXIT # built in, not kept
+  # Each program its own description, so Task Manager tells them apart.
+  winres cmd/brennan "$goarch" "$APP_VERSION" "$APP_NAME (command line)"
   build "$stage/brennan.exe" "$LDFLAGS"
+  winres cmd/brennan "$goarch" "$APP_VERSION"
   build "$stage/$APP_NAME.exe" "$APP_LDFLAGS"
   # The packaged programs must be the right kinds (D20).
   py=python; python3 -c '' 2>/dev/null && py=python3
   [[ $("$py" scripts/pe-subsystem.py "$stage/$APP_NAME.exe") == gui ]]
   [[ $("$py" scripts/pe-subsystem.py "$stage/brennan.exe") == console ]]
+  # ...and both have the icon: the app is linked by gcc, not Go's own linker.
+  for p in "$stage/$APP_NAME.exe" "$stage/brennan.exe"; do
+    [[ $("$py" scripts/pe-subsystem.py --icon "$p") == yes ]] || { echo "package: $p has no icon" >&2; exit 1; }
+  done
   add_ffmpeg "$stage" "$stage"
   cp LICENSE THIRD_PARTY_LICENSES.txt "$stage/"
   zipdir "$dist/$name.zip" "$stage"

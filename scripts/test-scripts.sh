@@ -82,6 +82,40 @@ expect 1 "non-Windows file rejected" scripts/pe-subsystem.py go.mod
 expect 1 "missing file rejected" scripts/pe-subsystem.py "$tmp/nope.exe"
 head -c 64 "$tmp/con.exe" >"$tmp/short.exe"
 expect 1 "truncated program rejected" scripts/pe-subsystem.py "$tmp/short.exe"
+expect 1 "--icon: non-Windows file rejected" scripts/pe-subsystem.py --icon go.mod
+expect 1 "--icon: missing file rejected" scripts/pe-subsystem.py --icon "$tmp/nope.exe"
+expect 1 "--icon: truncated program rejected" scripts/pe-subsystem.py --icon "$tmp/short.exe"
+expect 1 "--icon: needs a file" scripts/pe-subsystem.py --icon
+
+# --- the Windows programs' icon (package.sh --winres, D51) ---
+# A .syso is linked only when building a package (a folder), not a file.
+mkdir -p "$tmp/iconprog"
+printf 'module iconprog\n\ngo 1.21\n' >"$tmp/iconprog/go.mod"
+cp "$tmp/hello.go" "$tmp/iconprog/main.go"
+ibuild() { (cd "$tmp/iconprog" && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -o "$1" .); }
+res() { [[ "$(scripts/pe-subsystem.py --icon "$1")" == "$2" ]]; }
+expect 0 "winres: makes the icon resource" scripts/package.sh --winres "$tmp/iconprog" amd64
+expect 0 "winres: a program built with it" ibuild "$tmp/icon.exe"
+expect 0 "winres: ...has the icon" res "$tmp/icon.exe" yes
+expect 0 "winres: a program without it has none" res "$tmp/con.exe" no
+expect 1 "winres: needs a folder and an arch" scripts/package.sh --winres "$tmp/iconprog"
+# Run from elsewhere, it still finds the icon.
+expect 0 "winres: from another folder" sh -c 'cd "$1" && "$2"/scripts/package.sh --winres "$1" amd64' _ "$tmp/iconprog" "$PWD"
+expect 0 "winres: ...a program built with it" ibuild "$tmp/icon2.exe"
+expect 0 "winres: ...has the icon" res "$tmp/icon2.exe" yes
+# The version, as numbers only, for File Explorer's Properties; and it runs
+# with GOOS set for another system (go-winres itself is built for this one).
+ver() {
+  rm -f "$tmp/iconprog"/*.syso && GOOS=windows scripts/package.sh --winres "$tmp/iconprog" amd64 1.4.2-dev && ibuild "$tmp/ver.exe" &&
+    scripts/package.sh --gowinres extract --dir "$tmp/ver" "$tmp/ver.exe" >/dev/null 2>&1 &&
+    grep -q '"FileVersion": "1.4.2"' "$tmp/ver/winres.json"
+}
+expect 0 "winres: carries the app's version" ver
+# Names but no icon: not taken for an icon.
+names() { rm -f "$tmp/iconprog"/*.syso && scripts/package.sh --gowinres simply --arch amd64 --out "$tmp/iconprog/rsrc" --manifest none --product-name x; }
+expect 0 "winres: names only" names
+expect 0 "winres: ...built" ibuild "$tmp/names.exe"
+expect 0 "winres: ...has no icon" res "$tmp/names.exe" no
 
 # --- third-party-licenses.sh ---
 mkdir -p "$tmp/mod-ok" "$tmp/mod-none"

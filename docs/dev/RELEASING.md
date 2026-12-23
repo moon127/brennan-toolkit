@@ -13,7 +13,7 @@ Each build produces:
 - `brennan-macos-universal.zip`: `Brennan Toolkit.app` (Intel and Apple silicon,
   ad-hoc signed, macOS 13 or later, with its icon);
 - `brennan-windows-x64.zip`: `Brennan Toolkit.exe` (the app) and `brennan.exe`
-  (the command line);
+  (the command line), both with the app's icon;
 - `brennan-linux-x64.tar.gz` and `brennan-linux-arm64.tar.gz`: `brennan` (built
   on Ubuntu 22.04, so it needs glibc 2.35 or later: Debian 12, Raspberry Pi OS
   Bookworm and newer);

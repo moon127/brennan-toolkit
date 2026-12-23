@@ -100,7 +100,9 @@ docs/                 user docs (screenshots in docs/images); docs/dev/ contribu
   on a Mac and commit the two PNGs it makes: `assets/icon.png` (for the Mac app's
   `.icns`, which packaging makes) and `internal/ui/icon.png` (built into the app
   for its windows). Quick Look draws it on black and on white, and
-  `cmd/iconalpha` works out the transparency from the two.
+  `cmd/iconalpha` works out the transparency from the two. Packaging builds the
+  Windows icon resource from `internal/ui/icon.png` with go-winres, each time;
+  go-winres is pinned in `tools/winres` (`go get -tool` there to update it).
 - Never commit real music. Generate test audio with ffmpeg (`-f lavfi -i sine`)
   or use tiny files made for the purpose.
 

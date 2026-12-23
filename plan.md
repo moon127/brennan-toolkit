@@ -385,6 +385,12 @@ What we know so far (Brennan support page, 2026-12-22; still to verify):
   AAC and/or ALAC play natively; the playlist file format; the exact track-name
   pattern and characters allowed; and whether Import needs `b2Export/music` or
   takes any `Artist/Album` tree (Import reads "the last two" folders, above).
+- **No `id` files and no paced copy** (owner, 2026-12-23, to confirm on the BB1):
+  the B2 family orders tracks by their `01`, `02`… name prefixes, so the B2
+  profile numbers every track and needs neither `id` files (so D55's long-name
+  problem doesn't arise) nor the JB7's one-at-a-time, in-order write. Formats
+  played (owner's understanding): FLAC, MP3 and AAC, so AAC (`.m4a`) could go on
+  as it is, with no conversion; to confirm whether Apple Lossless plays too.
 - **Network (NAS) mode** (owner, 2026-12-23): the BB1, B2 and later have Wi-Fi and
   a NAS mode, so the player itself can be mounted on the computer as the target.
   The share is probably at the `b2Export` level, so albums would be copied in from

@@ -222,3 +222,16 @@ func TestProbeRealFiles(t *testing.T) {
 		t.Errorf("probe.go: %v", err)
 	}
 }
+
+// The cover is the attached picture, which needn't be the first video stream
+// (an .mp4 can hold a video track as well).
+func TestParseCoverAfterAVideo(t *testing.T) {
+	js := `{"streams":[{"codec_type":"audio","codec_name":"aac","channels":2},
+ {"codec_type":"video","codec_name":"h264","disposition":{"attached_pic":0}},
+ {"codec_type":"video","codec_name":"png","disposition":{"attached_pic":1}},
+ {"codec_type":"video","codec_name":"mjpeg","disposition":{"attached_pic":1}}],"format":{"format_name":"mov"}}`
+	info, err := Prober{FFprobe: "ffprobe", Runner: &fakeRunner{out: js}}.Probe(context.Background(), "a.mp4")
+	if err != nil || !info.HasCover || info.CoverStream != 1 {
+		t.Errorf("%+v %v", info, err)
+	}
+}

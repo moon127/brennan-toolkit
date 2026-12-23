@@ -70,12 +70,15 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: Fyne build dependencies (Linux)
+      - name: Fyne build dependencies, and ffmpeg for the conversion tests (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev wayland-protocols
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev wayland-protocols ffmpeg
       - name: Tests, coverage gate (90%) and script tests
         if: runner.os != 'Windows'
         run: make test
+        env:
+          # Linux has ffmpeg installed above: its conversion tests must run, not skip.
+          BRENNAN_REQUIRE_FFMPEG: ${{ runner.os == 'Linux' && '1' || '' }}
       - name: Tests (Windows)
         if: runner.os == 'Windows'
         run: go test -race ./...

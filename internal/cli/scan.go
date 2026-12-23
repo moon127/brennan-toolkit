@@ -121,7 +121,7 @@ func runScan(ctx context.Context, dir string, f scanFlags, stdout, stderr io.Wri
 	if err := checkFolder(dir); err != nil {
 		return err
 	}
-	prober, err := startProber(ctx, f.ffmpeg)
+	prober, _, err := startProber(ctx, f.ffmpeg)
 	if err != nil {
 		return err
 	}
@@ -150,19 +150,28 @@ func checkFolder(dir string) error {
 	return nil
 }
 
-// startProber finds ffprobe (configured is --ffmpeg) and checks it runs.
-func startProber(ctx context.Context, configured string) (library.Prober, error) {
+// startProber finds ffmpeg and ffprobe (configured is --ffmpeg) and checks
+// ffprobe runs.
+func startProber(ctx context.Context, configured string) (library.Prober, ffmpeg.Tools, error) {
 	tools, err := env.find(configured)
 	if err != nil {
-		return nil, ffmpegError(err)
+		return nil, tools, ffmpegError(err)
 	}
-	if err := env.check(ctx, tools.FFprobe); err != nil {
+	if err := checkTool(ctx, tools.FFprobe); err != nil {
+		return nil, tools, err
+	}
+	return namedProber{env.prober(tools.FFprobe), tools.FFprobe}, tools, nil
+}
+
+// checkTool checks ffmpeg or ffprobe runs.
+func checkTool(ctx context.Context, path string) error {
+	if err := env.check(ctx, path); err != nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return ctx.Err()
 		}
-		return nil, fmt.Errorf("ffprobe (%s) won't run: %w", tools.FFprobe, err)
+		return fmt.Errorf("%s (%s) won't run: %w", strings.TrimSuffix(filepath.Base(path), ".exe"), path, err)
 	}
-	return namedProber{env.prober(tools.FFprobe), tools.FFprobe}, nil
+	return nil
 }
 
 // namedProber remembers where ffprobe is, for messages.

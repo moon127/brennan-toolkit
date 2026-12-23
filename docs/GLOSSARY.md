@@ -14,11 +14,12 @@ Terms used in these docs, in a line each.
 | **Bitrate** | How much data per second a lossy file uses, e.g. 320k. Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
 | **Brennan's CD database (`MYDB`)** | Brennan's file of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. (Not the same as the online CDDB service.) |
-| **CD quality** | 16-bit, 44.1 kHz stereo: the sound of an audio CD. The JB7 plays WAV only at CD quality; other WAVs (for example 24-bit or 96 kHz vinyl recordings) need converting. |
+| **CD quality** | 16-bit, 44.1 kHz stereo: the sound of an audio CD. The JB7 plays WAV only at CD quality; other WAVs (for example 24-bit or 96 kHz vinyl recordings) are converted when they're added. |
 | **Codec** | The method a file's sound is stored with, such as MP3, AAC or FLAC. A file's extension doesn't always say: an `.m4a` file can hold AAC or ALAC. |
 | **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
 | **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
 | **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |
+| **Dither** | A tiny amount of noise added when a recording is brought down to 16 bits, so quiet passages fade smoothly instead of breaking up. |
 | **Dry run** | Running a command to see what it would do, without changing anything (`--dry-run`). |
 | **DRM** | Copy protection on some music from Apple: older iTunes Store purchases and Apple Music subscription downloads (`.m4p` files). Protected tracks can't be converted. |
 | **Eject** | Telling your computer you're about to unplug a drive, so it finishes writing first. Unplugging without ejecting can damage what was just copied. |

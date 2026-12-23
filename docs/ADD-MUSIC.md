@@ -8,14 +8,15 @@ the right order. Then the JB7's **Restore Music** copies them onto its own disk.
 Adding only reads the music on your computer: it never changes, moves or deletes
 it. Everything it writes goes onto the USB drive.
 
-For now, Brennan Toolkit adds only albums whose tracks are all **MP3**, or **WAV
-at CD quality** (16-bit, 44.1 kHz, stereo); an album can mix the two. They're
-copied exactly as they are. **Most music from the Music app or iTunes is
-neither:** songs bought or ripped there are usually AAC or Apple Lossless (`.m4a`
-files), so for now they're listed under "Not added". So are FLAC albums.
-Converting them on the way is coming in a later version. Not sure what you have?
-[Check your library](CHECK-YOUR-LIBRARY.md) first: its **File types** table shows
-which files the JB7 plays as they are.
+The JB7 plays only **MP3** and **WAV at CD quality** (16-bit, 44.1 kHz, stereo).
+Tracks in those formats are copied exactly as they are. Everything else is
+converted on the way, to MP3 at 320k: that includes most music from the Music app
+or iTunes (AAC or Apple Lossless, in `.m4a` files), FLAC, and WAVs recorded at a
+higher quality than a CD. The converted copies go onto the USB drive; your own
+files stay as they were. Copy-protected tracks can't be converted, so they're
+left out ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)). To keep
+lossless music lossless on the JB7, you can have it converted to WAV instead
+([Advanced](#choose-what-tracks-become)).
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
@@ -78,7 +79,8 @@ what it would do, without writing anything:
 ```
 Drive: /Volumes/JB7STICK (7.6 GB free)
 
-To add: 2 album folders, 23 tracks, 612.4 MB
+To add: 3 album folders, 33 tracks, about 718.6 MB
+  Bjork   Homogenic  (10 tracks)  (converted to MP3 320k)
   Dido   No Angel  (13 tracks)
   Various   Ladykillers  (10 tracks)
 
@@ -86,12 +88,14 @@ Already on the drive (left as they are; see --existing):
   Garbage   Version 2.0
 
 Not added:
-  Björk - Homogenic: has 10 FLAC tracks, which need converting
+  Ryuichi Sakamoto - 音楽図鑑: its name has no letters the JB7 can show (it shows plain A to Z): give it a romanised artist and album name in its tags
 
 Dry run: nothing was written. Run again without --dry-run to add them.
 ```
 
-- **To add** lists each album folder as it will appear on the drive.
+- **To add** lists each album folder as it will appear on the drive, and says
+  which are converted. The size is "about" when tracks are converted, because a
+  converted file's exact size isn't known until it's made.
 - **Already on the drive** lists albums the drive already holds. They're left as
   they are, unless you ask for them to be replaced
   ([Advanced](#replace-albums-already-on-the-drive)).
@@ -112,29 +116,35 @@ brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK
 It shows the same list, then asks:
 
 ```
-Write 2 album folders to /Volumes/JB7STICK? [y/N]
+Write 3 album folders to /Volumes/JB7STICK? [y/N]
 ```
 
 Type `y` and press **Return** (**Enter** on Windows). Anything else, or just
-Return, writes nothing. Each track is listed as it's copied:
+Return, writes nothing. An album that needs converting is converted first, then
+each track is listed as it's copied:
 
 ```
-[1/2] Dido   No Angel
-  1/13  Here With Me.mp3
-  2/13  Hunter.mp3
+[1/3] Bjork   Homogenic
+  converting 10 tracks to MP3 320k
+  converted 1/10  02 Joga.flac
+  converted 2/10  01 Hunter.flac
   …
-Done: 2 album folders added (23 tracks, 612.4 MB) in 4 min.
+  1/10  Hunter.mp3
+  2/10  Joga.mp3
+  …
+Done: 3 album folders added (33 tracks, 702.3 MB) in 6 min.
 Eject the drive before unplugging it. Then, on the Brennan JB7: USB Functions > Restore Music.
 ```
 
-There's a short pause between tracks, so an album of a dozen tracks takes a few
+Converting takes a few seconds a track, with several tracks converted at once;
+they finish in any order, but they're always copied in play order. There's a
+short pause between copied tracks, so an album of a dozen tracks takes a few
 seconds longer than a plain copy.
 
 To stop, hold **Control** and press **C** (on a Mac too: Control, not Command).
-The album being copied when you stop is removed from the USB drive (your
-computer's copy is untouched), because a half-copied album could play out of
-order. Albums finished
-before it stay, and if you were replacing an album, the old copy stays as it was.
+The album being converted or copied when you stop is removed from the USB drive
+(your computer's copy is untouched), because a half-copied album could play out of
+order. Albums finished before it stay, and if you were replacing an album, the old copy stays as it was.
 
 ## 4. Load them onto your JB7
 
@@ -171,14 +181,26 @@ tracks and a small file called `id` that describes the album.
   drive. Albums the JB7 has already restored can be deleted from the drive
   (delete the album's folder, never `hardfi` or `music`). If you're not sure an
   album has been restored, check it's on your JB7 first.
-- **An album is under "Not added"**: the reason says why. Albums that need
-  converting can be added once conversion arrives. An album whose names have no
-  plain letters (such as Japanese or Russian) needs a romanised artist, album and
+- **An album is under "Not added"**: the reason says why. An album whose names
+  have no plain letters (such as Japanese or Russian) needs a romanised artist, album and
   track names in its tags, because the JB7 only shows plain A to Z.
 - **"track left out: copy-protected"** beside an album: the album is added without
   its copy-protected tracks, which can't be added at all
   ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)). Tracks that
   couldn't be read are left out the same way.
+- **"couldn't convert this album, so nothing of it was written"**: one of the
+  album's tracks couldn't be converted. The other albums are still added, and the
+  ones that couldn't be are listed at the end. The rest of the message says why.
+  The track is usually damaged: check it plays on your computer, and if not,
+  replace it (rip or download it again), then run the same command again.
+  Albums already on the drive are skipped. If the message says the temporary
+  folder hasn't enough space, see [Choose what tracks become](#choose-what-tracks-become).
+- **"this ffmpeg can't convert as Brennan Toolkit needs"**: the copy of ffmpeg
+  being used is too old, or can't make MP3s. Keep the `ffmpeg` that came with
+  Brennan Toolkit in the same folder as `brennan`, and don't use `--ffmpeg`.
+- **A track left out as "in a format that can't be converted"**: it's in a rare
+  format, such as a voice recorder's. Convert it to FLAC or WAV with another
+  program, and add it again.
 - **A folder called `Brennan Toolkit unfinished album`** in `hardfi/music`: an add
   was cut off, for example by unplugging the drive. Delete it before Restore
   Music, or the JB7 will load it as an album. The next add removes it too.
@@ -263,6 +285,38 @@ being copied, in the JB7's own format
 its own, with ` CD1`, ` CD2` after the album name. A single-disc album that already
 has an `id` file, such as one from a JB7 backup, keeps it exactly as it is, if it's
 in plain letters and lists each track being copied; otherwise a new one is made.
+
+### Choose what tracks become
+
+`--as` says which tracks are converted, and to what. Not sure? Leave it at `auto`.
+
+| `--as` | MP3 tracks | CD-quality WAV tracks | Everything else |
+|---|---|---|---|
+| `auto` (default) | copied | copied | converted to MP3 |
+| `mp3` | copied | converted to MP3, to save space | converted to MP3 |
+| `wav` | copied | copied | converted to CD-quality WAV |
+
+`--bitrate` sets the quality of converted MP3s: `128k`, `160k`, `192k`, `224k`,
+`256k` or `320k` (the default, and the best). It can't be used with `--as wav`. A minute of music takes about 2.4 MB
+at 320k, 1.4 MB at 192k, and 10 MB as WAV. MP3s you already have are copied as
+they are, whatever their bit rate.
+
+What converted tracks are like:
+
+- **MP3**: at 44.1 kHz, stereo, with the tags and cover art of the original.
+- **WAV**: exactly CD format, with a plain header and no tags, like the WAVs the
+  JB7 makes itself. A track already at CD quality (such as a FLAC ripped from a
+  CD) comes out identical to the CD. A higher-quality recording (24-bit, 96 kHz)
+  is brought down to CD quality, with dither, which keeps quiet passages smooth.
+- A mono recording plays at the same level from both speakers. Surround sound is
+  mixed down to stereo.
+
+Each converted track is checked before it's copied: its format, and that it's as
+long as the original. Tracks are converted into a temporary folder on your
+computer, one album at a time, and the folder is deleted once the album is on the
+drive, so you need some free space on your computer: about 10 MB a minute of
+music for WAV, 2.4 MB for MP3. Brennan Toolkit checks there's room first. To use
+another disk, set `TMPDIR` (Mac and Linux) or `TEMP` (Windows) to a folder on it.
 
 ### Other options
 

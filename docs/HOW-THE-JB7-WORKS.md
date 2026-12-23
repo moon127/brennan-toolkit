@@ -109,9 +109,9 @@ exact CD-quality copy.
 | Format | Plays on the JB7? | Notes |
 |---|---|---|
 | MP3 | Yes | About 2.4 MB a minute at 320k. |
-| WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. About 10 MB a minute. Brennan Toolkit will convert higher-resolution WAVs (such as 24-bit, 96 kHz) to CD quality; for now, albums with them are left out. |
-| FLAC | No | Keep FLAC as your master copies on your computer. Brennan Toolkit will convert it to MP3 or WAV when it copies to the drive; for now, FLAC albums are left out. |
-| AAC / ALAC (`.m4a`) | No | Brennan Toolkit will convert them to MP3 or WAV when it copies to the drive; for now, albums with them are left out. |
+| WAV | Yes | CD quality: 16-bit, 44.1 kHz, stereo. About 10 MB a minute. Brennan Toolkit converts higher-resolution WAVs (such as 24-bit, 96 kHz) when it adds them: to MP3, or to CD-quality WAV if you choose. |
+| FLAC | No | Keep FLAC as your master copies on your computer. Brennan Toolkit converts it to MP3 or WAV when it copies to the drive. |
+| AAC / ALAC (`.m4a`) | No | Brennan Toolkit converts them to MP3 or WAV when it copies to the drive. |
 | Protected iTunes files (`.m4p`) | No | Can't be converted. If you bought them from Apple, you may be able to download them again without protection from your purchase history in the Music app or iTunes. |
 
 ## The `id` file

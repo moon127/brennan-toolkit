@@ -29,6 +29,7 @@ type Info struct {
 	BitsPerSample int  // 0 when the codec doesn't say (lossy codecs)
 	Protected     bool // DRM: an Apple FairPlay codec tag (SC-5)
 	HasCover      bool // an attached picture
+	CoverStream   int  // which video stream it is, counting from 0 (ffmpeg's 0:v:N)
 	Tags          Tags
 }
 
@@ -137,18 +138,22 @@ func parse(raw []byte) (Info, error) {
 	}
 	var info Info
 	var audio *stream
+	videos := 0
 	for i := range o.Streams {
 		s := &o.Streams[i]
-		switch {
-		case s.CodecType == "audio":
+		switch s.CodecType {
+		case "audio":
 			if audio == nil {
 				audio = s
 			}
 			if drmTags[strings.ToLower(s.CodecTag)] {
 				info.Protected = true
 			}
-		case s.CodecType == "video" && s.Disposition["attached_pic"] == 1:
-			info.HasCover = true
+		case "video":
+			if s.Disposition["attached_pic"] == 1 && !info.HasCover {
+				info.HasCover, info.CoverStream = true, videos
+			}
+			videos++
 		}
 	}
 	if audio == nil {

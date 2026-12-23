@@ -2,10 +2,10 @@
 // folder and file names they get there (from the device profile), and the info
 // file each carries (D31). It decides; package drive writes.
 //
-// For now an album goes only if the player can play every track as it is.
-// Albums that need converting are listed with the reason, and converting them
-// on the way comes with the encoder (EN-10). Copy-protected and unreadable
-// tracks are left out, and the rest of the album goes (SY-12).
+// Tracks the player can't play as they are are converted on the way (EN-10,
+// D32), as Options.As says; with no As, the album is listed with the reason
+// instead. Copy-protected and unreadable tracks are left out, and the rest of
+// the album goes (SY-12).
 package transfer
 
 import (
@@ -17,6 +17,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/layout"
 	"github.com/moon127/brennan-toolkit/internal/library"
 )
@@ -26,6 +27,50 @@ type Options struct {
 	// Numbered names tracks "NN Title" (the old tools' style) instead of the
 	// player's own "Title" (LY-10).
 	Numbered bool
+	// As says what tracks become on the way.
+	As As
+	// Bitrate is the MP3 bit rate, in kbit/s; 0 means encode.DefaultBitrate.
+	Bitrate int
+}
+
+// As says which tracks are converted on the way, and to what.
+type As string
+
+const (
+	// AsIs converts nothing: an album with a track the player can't play as it
+	// is isn't added.
+	AsIs As = ""
+	// AsAuto copies the tracks the player plays as they are (MP3, CD-quality
+	// WAV), and converts the rest to MP3.
+	AsAuto As = "auto"
+	// AsMP3 copies MP3s and converts everything else to MP3, CD-quality WAVs too.
+	AsMP3 As = "mp3"
+	// AsWAV copies the tracks the player plays as they are, and converts the rest
+	// to CD-quality WAV.
+	AsWAV As = "wav"
+)
+
+// target says what a track becomes: convert is false for a track copied as it
+// is; ok is false for one that can't go.
+func (o Options) target(t *library.Track, p device.Profile) (tg encode.Target, convert, ok bool) {
+	ext := strings.ToLower(filepath.Ext(t.Name))
+	// Judged by what's inside, not only the name: an ".mp3" holding AAC is converted.
+	plays := p.Plays(ext) && map[string]bool{".mp3": t.Info.Codec == "mp3",
+		".wav": cdWAV(t.Info.Codec, t.Info.SampleRate, t.Info.Channels)}[ext]
+	mp3 := encode.Target{Format: encode.MP3, Bitrate: o.Bitrate}
+	switch {
+	case o.As == AsMP3 && ext == ".mp3" && plays:
+		return tg, false, true
+	case o.As == AsMP3:
+		return mp3, true, true
+	case plays:
+		return tg, false, true
+	case o.As == AsAuto:
+		return mp3, true, true
+	case o.As == AsWAV:
+		return encode.Target{Format: encode.CDWAV}, true, true
+	}
+	return tg, false, false
 }
 
 // Item is one album folder to write: a whole album, or one disc of it.
@@ -34,6 +79,17 @@ type Item struct {
 	Disc   int // the part's disc; 0 for a single-disc album
 	Album  drive.Album
 	Left   []Left // tracks of this album left out (listed on its first part)
+	// Convert lists the files converted on the way. Album.Files[c.File] has the
+	// name of the converted file, and its Source and Size are the original's and
+	// an estimate until the conversion has been done.
+	Convert []Convert
+}
+
+// Convert is one file converted on the way.
+type Convert struct {
+	File   int // index in Album.Files
+	Track  *library.Track
+	Target encode.Target
 }
 
 // Left is a track left out of an album, and why.
@@ -73,8 +129,8 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 			continue
 		}
 		seen[a.Dir] = true
-		kept, left := leaveOut(a)
-		if reason := refuse(kept, p); reason != "" {
+		kept, left := leaveOut(a, p, opt)
+		if reason := refuse(kept, p, opt); reason != "" {
 			if len(kept.Tracks) == 0 && len(left) > 0 {
 				reason = "has no tracks that can be added: " + left[0].Reason
 			}
@@ -85,8 +141,9 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 		for i, part := range parts {
 			dir := dirs.ClaimDir(p.AlbumDir(device.Album{Artist: a.Artist, Title: a.Title,
 				Compilation: a.Compilation, Disc: part.Disc, Suffix: a.Suffix}))
+			fs, conv := files(a, part, p, opt)
 			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir,
-				Info: info(a, part, len(parts), len(left) == 0, p), Files: files(a, part, p, opt)}}
+				Info: info(a, part, len(parts), len(left) == 0, p), Files: fs}, Convert: conv}
 			if i == 0 {
 				it.Left = left
 			}
@@ -97,8 +154,9 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 }
 
 // leaveOut splits off the tracks that can't be added in any form: copy-
-// protected ones, and ones ffprobe couldn't read.
-func leaveOut(a *library.Album) (*library.Album, []Left) {
+// protected ones, ones ffprobe couldn't read, and ones that need converting
+// but are in a codec our ffmpeg can't decode.
+func leaveOut(a *library.Album, p device.Profile, opt Options) (*library.Album, []Left) {
 	kept := *a
 	kept.Tracks = nil
 	var left []Left
@@ -110,6 +168,8 @@ func leaveOut(a *library.Album) (*library.Album, []Left) {
 			left = append(left, Left{t, "possibly copy-protected (DRM): it couldn't be read"})
 		case t.Err != nil:
 			left = append(left, Left{t, "couldn't be read"})
+		case opt.As != AsIs && needsDecoder(t, p, opt):
+			left = append(left, Left{t, fmt.Sprintf("in a format that can't be converted (%s)", t.Info.Codec)})
 		default:
 			kept.Tracks = append(kept.Tracks, t)
 		}
@@ -118,7 +178,7 @@ func leaveOut(a *library.Album) (*library.Album, []Left) {
 }
 
 // refuse says why an album can't go as it is, or "".
-func refuse(a *library.Album, p device.Profile) string {
+func refuse(a *library.Album, p device.Profile, opt Options) string {
 	if len(a.Tracks) == 0 {
 		return "no tracks"
 	}
@@ -130,21 +190,25 @@ func refuse(a *library.Album, p device.Profile) string {
 	var order []string
 	for _, t := range a.Tracks {
 		var why string
+		tg, convert, ok := opt.target(t, p)
 		switch {
-		case t.Size > maxFAT32File:
+		case outSize(t, tg, convert) > maxFAT32File:
 			why = "track over 4 GB, too big for a FAT32 drive|tracks over 4 GB, too big for a FAT32 drive"
 		case !p.Shows(t.Title()) || (a.Compilation && !p.Shows(t.Artist())):
 			why = "track whose name has no letters the JB7 can show (it shows plain A to Z), which needs a romanised name in its tags|" +
 				"tracks whose names have no letters the JB7 can show (it shows plain A to Z), which need romanised names in their tags"
+		case ok:
+			continue
 		case !p.Plays(filepath.Ext(t.Name)):
 			f := formatName(t)
 			why = fmt.Sprintf("%s track, which needs converting|%s tracks, which need converting", f, f)
-		case strings.EqualFold(filepath.Ext(t.Name), ".wav") && !cdWAV(t.Info.Codec, t.Info.SampleRate, t.Info.Channels):
+		case strings.EqualFold(filepath.Ext(t.Name), ".wav"):
 			f := wavFormat(t)
 			why = fmt.Sprintf("WAV track that isn't CD quality (%s), which needs converting|"+
 				"WAV tracks that aren't CD quality (%s), which need converting", f, f)
-		default:
-			continue
+		default: // named as a format the player plays, but holding another
+			f, c := formatName(t), t.Info.Codec
+			why = fmt.Sprintf("%s track that holds %s, which needs converting|%s tracks that hold %s, which need converting", f, c, f, c)
 		}
 		if need[why] == 0 {
 			order = append(order, why)
@@ -164,6 +228,21 @@ func refuse(a *library.Album, p device.Profile) string {
 		}
 	}
 	return "has " + strings.Join(parts, "; ")
+}
+
+// needsDecoder: the track is to be converted, from a codec we can't decode.
+func needsDecoder(t *library.Track, p device.Profile, opt Options) bool {
+	_, convert, _ := opt.target(t, p)
+	return convert && !encode.CanDecode(t.Info.Codec)
+}
+
+// outSize is the size of the file a track becomes: an estimate when it's
+// converted.
+func outSize(t *library.Track, tg encode.Target, convert bool) int64 {
+	if convert {
+		return encode.Estimate(t.Info, t.Size, tg)
+	}
+	return t.Size
 }
 
 // maxFAT32File is the largest file FAT32 can hold: 4 GiB less a byte.
@@ -193,19 +272,27 @@ func formatName(t *library.Track) string {
 	return "unknown-format"
 }
 
-// files names a part's tracks for the player, in play order.
-func files(a *library.Album, part library.Part, p device.Profile, opt Options) []drive.File {
+// files names a part's tracks for the player, in play order, and lists the
+// ones to convert.
+func files(a *library.Album, part library.Part, p device.Profile, opt Options) ([]drive.File, []Convert) {
 	taken := make(layout.Taken)
 	if p.IDFile != "" {
 		taken.Add(p.IDFile)
 	}
 	out := make([]drive.File, 0, len(part.Tracks))
+	var conv []Convert
 	for i, t := range part.Tracks {
+		ext := filepath.Ext(t.Name)
+		tg, convert, _ := opt.target(t, p) // refuse has checked every track can go
+		if convert {
+			ext = tg.Ext()
+			conv = append(conv, Convert{File: i, Track: t, Target: tg})
+		}
 		name := taken.ClaimFile(p.TrackFile(device.Track{Title: t.Title(), Artist: t.Artist(), Number: i + 1,
-			Compilation: a.Compilation, Numbered: opt.Numbered, Ext: filepath.Ext(t.Name)}))
-		out = append(out, drive.File{Source: t.Path, Name: name, Size: t.Size})
+			Compilation: a.Compilation, Numbered: opt.Numbered, Ext: ext}))
+		out = append(out, drive.File{Source: t.Path, Name: name, Size: outSize(t, tg, convert)})
 	}
-	return out
+	return out, conv
 }
 
 // info is the part's info file: the source's own, when it's a single-disc

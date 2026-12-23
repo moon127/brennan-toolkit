@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/layout"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/transfer"
@@ -32,6 +34,10 @@ type addFlags struct {
 	numbered bool
 	kind     string
 	ffmpeg   string
+	as       string
+	bitrate  string
+	// bitrateSet: --bitrate was given, not left at its default.
+	bitrateSet bool
 }
 
 // addEnv is what add touches outside the process, replaceable in tests.
@@ -39,8 +45,17 @@ var addEnv = struct {
 	openDrive func(path string, p device.Profile) (*drive.Drive, error)
 	// interactive: stdin is a terminal, so add can ask before writing.
 	interactive func(io.Reader) bool
+	// converter converts with ffmpeg, checking results with the prober.
+	converter func(ffmpegPath string, p library.Prober) converter
+	// staging makes a folder on the computer for an album's converted files.
+	staging func() (string, error)
+	// freeSpace is the space free on the disk holding path.
+	freeSpace func(path string) (uint64, error)
 }{
 	openDrive: drive.Open,
+	converter: func(ff string, p library.Prober) converter { return encode.Encoder{FFmpeg: ff, Probe: p} },
+	staging:   newStaging,
+	freeSpace: drive.FreeSpace,
 	interactive: func(r io.Reader) bool {
 		f, ok := r.(*os.File)
 		if !ok {
@@ -76,6 +91,47 @@ func (p *pause) Set(s string) error {
 	return nil
 }
 
+// converter converts files (encode.Encoder is the real one).
+type converter interface {
+	All(ctx context.Context, jobs []encode.Job, workers int, done func(i int, size int64)) ([]int64, error)
+	Check(ctx context.Context, targets []encode.Target) error
+}
+
+// stagingPrefix names the temporary folders converted files are made in.
+const stagingPrefix = "brennan-converting-"
+
+// newStaging makes a temporary folder for an album's converted files, first
+// removing any over a day old: left by a run that was killed, so nothing is
+// using them.
+func newStaging() (string, error) {
+	old, _ := filepath.Glob(filepath.Join(os.TempDir(), stagingPrefix+"*"))
+	for _, dir := range old {
+		if st, err := os.Stat(dir); err == nil && st.IsDir() && time.Since(st.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(dir)
+		}
+	}
+	return os.MkdirTemp("", stagingPrefix)
+}
+
+var asModes = map[string]transfer.As{"auto": transfer.AsAuto, "mp3": transfer.AsMP3, "wav": transfer.AsWAV}
+
+// parseBitrate reads --bitrate: "320k" or "320".
+func parseBitrate(s string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSuffix(strings.ToLower(s), "k"))
+	if err != nil || !slices.Contains(encode.Bitrates, n) {
+		return 0, fmt.Errorf("--bitrate %q: use one of %s", s, bitrateNames())
+	}
+	return n, nil
+}
+
+func bitrateNames() string {
+	names := make([]string, len(encode.Bitrates))
+	for i, n := range encode.Bitrates {
+		names[i] = strconv.Itoa(n) + "k"
+	}
+	return strings.Join(names, ", ")
+}
+
 var existingModes = map[string]drive.Existing{"skip": drive.Skip, "replace": drive.Replace, "stop": drive.Stop}
 
 func newAddCmd() *cobra.Command {
@@ -86,8 +142,9 @@ func newAddCmd() *cobra.Command {
 		Long: "Add copies the albums in each FOLDER onto a JB7 drive: a USB drive the JB7 has backed up to,\n" +
 			"so it already holds the JB7's own hardfi/music folder. Each album is written whole, one track\n" +
 			"at a time in play order, because the JB7 plays tracks in the order they were written.\n\n" +
-			"Albums whose tracks are all MP3, or WAV at CD quality, are added as they are. Albums that need\n" +
-			"converting (FLAC, Apple Lossless, AAC and others) are listed and left out, for now.\n\n" +
+			"MP3s and CD-quality WAVs are copied as they are. Everything else (FLAC, Apple Lossless, AAC and\n" +
+			"others) is converted on the way, to MP3 320k unless --as or --bitrate say otherwise. The music\n" +
+			"on your computer is never changed.\n\n" +
 			"Add shows what it will do and asks before writing anything. Then use the JB7's\n" +
 			"Restore Music to load the albums.",
 		Example: "  brennan add ~/Music/VinylStudio --to /Volumes/JB7STICK --dry-run\n" +
@@ -95,6 +152,7 @@ func newAddCmd() *cobra.Command {
 			"      (Windows: brennan add \"C:\\Users\\sam\\Music\\Dido   No Angel\" --to E:\\)",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			f.bitrateSet = cmd.Flags().Changed("bitrate")
 			return runAdd(cmd.Context(), args, f, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
@@ -108,6 +166,9 @@ func newAddCmd() *cobra.Command {
 	fl.BoolVar(&f.numbered, "numbered", false, "start track names with their number (\"01 Title.mp3\")")
 	fl.StringVar(&f.kind, "kind", string(library.KindAuto), "`KIND` of layout: "+kindNames())
 	fl.StringVar(&f.ffmpeg, "ffmpeg", "", "use the ffmpeg and ffprobe at `LOCATION` (their folder, or the ffmpeg program)")
+	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, the rest MP3), "+
+		"mp3 (everything MP3) or wav (MP3s as they are, the rest CD-quality WAV)")
+	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
 	return cmd
 }
 
@@ -115,6 +176,8 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	if f.to == "" {
 		return errors.New("say which drive to add to, with --to (for example --to /Volumes/JB7STICK, or --to E:\\ on Windows)")
 	}
+	f.existing = cmp.Or(f.existing, "skip")
+	f.kind = cmp.Or(f.kind, string(library.KindAuto))
 	existing, ok := existingModes[f.existing]
 	if !ok {
 		return fmt.Errorf("--existing %q: use skip, replace or stop", f.existing)
@@ -125,6 +188,19 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	}
 	if f.pause < 0 {
 		return fmt.Errorf("--pause %s: use 0 or more", f.pause)
+	}
+	f.as = cmp.Or(f.as, "auto")
+	f.bitrate = cmp.Or(f.bitrate, "320k")
+	as, ok := asModes[f.as]
+	if !ok {
+		return fmt.Errorf("--as %q: use auto, mp3 or wav", f.as)
+	}
+	bitrate, err := parseBitrate(f.bitrate)
+	if err != nil {
+		return err
+	}
+	if f.bitrateSet && as == transfer.AsWAV {
+		return errors.New("--bitrate is for MP3s: with --as wav, tracks are converted to CD-quality WAV")
 	}
 	p := device.JB7()
 	d, err := addEnv.openDrive(f.to, p)
@@ -139,7 +215,7 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 			return fmt.Errorf("%s is on the drive you're adding to, or holds its albums: add from your music library instead", src)
 		}
 	}
-	prober, err := startProber(ctx, f.ffmpeg)
+	prober, tools, err := startProber(ctx, f.ffmpeg)
 	if err != nil {
 		return err
 	}
@@ -151,7 +227,7 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		}
 		albums = append(albums, lib.Albums...)
 	}
-	plan := transfer.Make(albums, p, transfer.Options{Numbered: f.numbered})
+	plan := transfer.Make(albums, p, transfer.Options{Numbered: f.numbered, As: as, Bitrate: bitrate})
 	placeOnDrive(d, plan.Items)
 
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
@@ -164,7 +240,22 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		return nil
 	}
 	if uint64(need) > d.Free { //nolint:gosec // sizes are positive
-		return fmt.Errorf("not enough space on the drive: the albums need %s, and %s is free", size(need), size(int64(d.Free))) //nolint:gosec // free space fits
+		return fmt.Errorf("not enough space on the drive: the albums need %s%s, and %s is free",
+			about(todo), size(need), size(int64(d.Free))) //nolint:gosec // free space fits
+	}
+	var conv converter
+	if converts(todo) > 0 {
+		if err := checkTool(ctx, tools.FFmpeg); err != nil {
+			return err
+		}
+		conv = addEnv.converter(tools.FFmpeg, prober)
+		if err := conv.Check(ctx, targets(todo)); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("%w.\nThe ffmpeg used is %s. Use the ffmpeg that comes with Brennan Toolkit (keep it in the same\n"+
+				"folder as brennan), or give a newer one (version 5.1 or later, with LAME) with --ffmpeg", err, tools.FFmpeg)
+		}
 	}
 	if f.dryRun {
 		say("\nDry run: nothing was written. Run again without --dry-run to add them.\n")
@@ -184,7 +275,37 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 			return nil
 		}
 	}
-	return write(ctx, say, d, todo, existing, f.pause)
+	return write(ctx, say, d, todo, existing, f.pause, conv)
+}
+
+// targets are the formats the items convert to.
+func targets(items []transfer.Item) []encode.Target {
+	var ts []encode.Target
+	for _, it := range items {
+		for _, c := range it.Convert {
+			if !slices.Contains(ts, c.Target) {
+				ts = append(ts, c.Target)
+			}
+		}
+	}
+	return ts
+}
+
+// converts is how many tracks the items convert.
+func converts(items []transfer.Item) int {
+	n := 0
+	for _, it := range items {
+		n += len(it.Convert)
+	}
+	return n
+}
+
+// about is "about " when sizes are estimates, because tracks are converted.
+func about(items []transfer.Item) string {
+	if converts(items) > 0 {
+		return "about "
+	}
+	return ""
 }
 
 // driveError explains why a drive can't be used, and what to do.
@@ -290,11 +411,16 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 		for _, it := range todo {
 			tracks += len(it.Album.Files)
 		}
-		say("\nTo add: %s, %s, %s\n", plural(len(todo), "album folder"), plural(tracks, "track"), size(need))
+		say("\nTo add: %s, %s, %s%s\n", plural(len(todo), "album folder"), plural(tracks, "track"), about(todo), size(need))
 		for _, it := range todo {
 			var notes []string
 			if d.Has(it.Album.Dir) {
 				notes = append(notes, "replaces the copy on the drive")
+			}
+			if n := len(it.Convert); n == len(it.Album.Files) {
+				notes = append(notes, "converted to "+it.Convert[0].Target.String())
+			} else if n > 0 {
+				notes = append(notes, fmt.Sprintf("%s converted to %s", plural(n, "track"), it.Convert[0].Target.String()))
 			}
 			if it.Source.OrderUnknown() && !it.Source.FolderOrder {
 				notes = append(notes, "track order guessed: some tracks have no numbers")
@@ -326,36 +452,43 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 	return todo, need, len(there)
 }
 
-// write adds the albums one after another, reporting each track.
+// write adds the albums one after another, reporting each track. An album
+// whose tracks can't be converted is passed over (nothing of it is written),
+// and the rest go on; the error at the end lists how many. A problem writing
+// to the drive stops the run.
 func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo []transfer.Item,
-	existing drive.Existing, pause time.Duration) error {
+	existing drive.Existing, pause time.Duration, conv converter) error {
 	start := env.now()
 	var added, replaced, skipped, tracks int
-	var bytes int64
+	var written int64
+	var failed []string
 	for i, it := range todo {
 		if ctx.Err() != nil {
 			say("Stopped. Albums added before this are complete.\n")
 			return ctx.Err()
 		}
 		say("\n[%d/%d] %s\n", i+1, len(todo), it.Album.Dir)
-		res, err := d.WriteAlbum(ctx, it.Album, drive.Options{Existing: existing, Pause: pause,
-			Progress: func(p drive.Progress) {
-				if p.Copied {
-					say("  %d/%d  %s\n", p.Index, p.Total, p.File)
-				}
-			}})
-		if err != nil {
-			if errors.Is(err, context.Canceled) {
+		res, album, err := addOne(ctx, say, d, it, existing, pause, conv, int64(d.Free)-written) //nolint:gosec // free space fits
+		var convErr *convertError
+		switch {
+		case err == nil:
+		case ctx.Err() != nil: // Ctrl-C reaches ffmpeg too, which may say so first
+			if errors.As(err, &convErr) {
+				say("Stopped while converting: nothing of this album was written.\nAlbums added before it are complete.\n")
+			} else {
 				say("Stopped: the album being written was removed, and any copy of it already on the drive is as it was.\n" +
 					"Albums added before it are complete.\n")
-				return err
 			}
-			if errors.Is(err, drive.ErrExists) {
-				return fmt.Errorf("%s is already on the drive (--existing stop)", it.Album.Dir)
-			}
-			if errors.Is(err, drive.ErrSwap) {
-				return fmt.Errorf("couldn't finish adding %s: %w", it.Album.Dir, err)
-			}
+			return ctx.Err()
+		case errors.As(err, &convErr):
+			say("  couldn't convert this album, so nothing of it was written: %v\n", convErr.err)
+			failed = append(failed, it.Album.Dir)
+			continue
+		case errors.Is(err, drive.ErrExists):
+			return fmt.Errorf("%s is already on the drive (--existing stop)", it.Album.Dir)
+		case errors.Is(err, drive.ErrSwap):
+			return fmt.Errorf("couldn't finish adding %s: %w", it.Album.Dir, err)
+		default:
 			return fmt.Errorf("couldn't add %s (the drive is as it was before this album): %w", it.Album.Dir, err)
 		}
 		switch res {
@@ -368,8 +501,8 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 		default:
 			added++
 		}
-		tracks += len(it.Album.Files)
-		bytes += it.Album.Size()
+		tracks += len(album.Files)
+		written += album.Size()
 	}
 	say("\nDone: %s added", plural(added, "album folder"))
 	if replaced > 0 {
@@ -378,7 +511,100 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 	if skipped > 0 {
 		say(", %d already there", skipped)
 	}
-	say(" (%s, %s) in %s.\n", plural(tracks, "track"), size(bytes), duration(env.now().Sub(start)))
-	say("Eject the drive before unplugging it. Then, on the %s: USB Functions > Restore Music.\n", d.Profile.Name)
+	say(" (%s, %s) in %s.\n", plural(tracks, "track"), size(written), duration(env.now().Sub(start)))
+	if len(failed) > 0 {
+		say("Not added, because a track couldn't be converted (see above):\n")
+		for _, dir := range failed {
+			say("  %s\n", dir)
+		}
+	}
+	if added+replaced > 0 {
+		say("Eject the drive before unplugging it. Then, on the %s: USB Functions > Restore Music.\n", d.Profile.Name)
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("%s couldn't be converted", plural(len(failed), "album folder"))
+	}
 	return nil
+}
+
+// convertError is an album whose tracks couldn't be converted: nothing of it
+// was written, and the next album can still go.
+type convertError struct{ err error }
+
+func (e *convertError) Error() string { return e.err.Error() }
+func (e *convertError) Unwrap() error { return e.err }
+
+// addOne converts an item's tracks, if it has any to convert, then writes it,
+// unless the files it now has need more than free bytes.
+func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, it transfer.Item, existing drive.Existing,
+	pause time.Duration, conv converter, free int64) (drive.Result, drive.Album, error) {
+	album, stage, err := convert(ctx, say, conv, it)
+	if err != nil {
+		return 0, album, &convertError{err}
+	}
+	if stage != "" {
+		defer func() {
+			// The computer's temporary folder: nothing the user made.
+			if err := os.RemoveAll(stage); err != nil {
+				say("  Warning: couldn't remove the temporary folder %s: %v\n", stage, err)
+			}
+		}()
+	}
+	if need := album.Size(); need > free {
+		return 0, album, fmt.Errorf("not enough space on the drive once converted: it needs %s, and %s is left", size(need), size(free))
+	}
+	res, err := d.WriteAlbum(ctx, album, drive.Options{Existing: existing, Pause: pause,
+		Progress: func(p drive.Progress) {
+			if p.Copied {
+				say("  %d/%d  %s\n", p.Index, p.Total, p.File)
+			}
+		}})
+	return res, album, err
+}
+
+// convert converts an item's tracks into a new staging folder on the computer
+// (EN-8), and returns its album with the converted files in place, and the
+// folder, which the caller removes once the album is written. An item with
+// nothing to convert comes back as it is, with no folder. On an error, nothing
+// is left behind.
+func convert(ctx context.Context, say func(string, ...any), conv converter, it transfer.Item) (drive.Album, string, error) {
+	if len(it.Convert) == 0 {
+		return it.Album, "", nil
+	}
+	stage, err := addEnv.staging()
+	if err != nil {
+		return drive.Album{}, "", fmt.Errorf("can't make a folder to convert in: %w", err)
+	}
+	var need int64
+	for _, c := range it.Convert {
+		need += it.Album.Files[c.File].Size
+	}
+	if free, err := addEnv.freeSpace(stage); err == nil && uint64(need) > free { //nolint:gosec // sizes are positive
+		_ = os.RemoveAll(stage)
+		return drive.Album{}, "", fmt.Errorf("the temporary folder %s has %s free, and converting this album needs about %s: "+
+			"free some space on your computer, or set TMPDIR (TEMP on Windows) to a folder on a disk with more",
+			filepath.Dir(stage), size(int64(free)), size(need)) //nolint:gosec // free space fits
+	}
+	jobs := make([]encode.Job, len(it.Convert))
+	for i, c := range it.Convert {
+		jobs[i] = encode.Job{Source: c.Track.Path, Info: c.Track.Info, Target: c.Target,
+			Out: filepath.Join(stage, fmt.Sprintf("%03d%s", c.File+1, c.Target.Ext()))}
+	}
+	say("  converting %s to %s\n", plural(len(jobs), "track"), it.Convert[0].Target)
+	done := 0
+	sizes, err := conv.All(ctx, jobs, encode.Workers(), func(i int, _ int64) {
+		done++
+		say("  converted %d/%d  %s\n", done, len(jobs), filepath.Base(jobs[i].Source))
+	})
+	if err != nil {
+		_ = os.RemoveAll(stage)
+		return drive.Album{}, "", err
+	}
+	album := it.Album
+	album.Files = slices.Clone(it.Album.Files)
+	for i, c := range it.Convert {
+		album.Files[c.File].Source = jobs[i].Out
+		album.Files[c.File].Size = sizes[i]
+	}
+	return album, stage, nil
 }

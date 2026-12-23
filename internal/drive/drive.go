@@ -48,6 +48,12 @@ var (
 // volume is volumeInfo, replaceable in tests.
 var volume = volumeInfo
 
+// FreeSpace is the space free on the disk holding path.
+func FreeSpace(path string) (uint64, error) {
+	_, free, err := volume(path)
+	return free, err
+}
+
 // Drive is a checked drive, ready for albums.
 type Drive struct {
 	Root    string // the drive's top folder

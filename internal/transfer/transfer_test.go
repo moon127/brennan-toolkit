@@ -2,12 +2,15 @@ package transfer
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 )
@@ -233,5 +236,115 @@ func TestMakeSkipsRepeats(t *testing.T) {
 	b := *a
 	if plan := Make([]*library.Album{a, &b}, device.JB7(), Options{}); len(plan.Items) != 1 {
 		t.Errorf("items = %d", len(plan.Items))
+	}
+}
+
+func track(name, title, codec string, n int, info probe.Info) *library.Track {
+	info.Codec = codec
+	info.Tags = probe.Tags{Title: title, Track: n}
+	return &library.Track{Path: "/src/" + name, Name: name, Size: 1000, Info: info}
+}
+
+func TestMakeConverts(t *testing.T) {
+	minute := probe.Info{Duration: time.Minute}
+	cd := probe.Info{Duration: time.Minute, SampleRate: 44100, Channels: 2}
+	hires := probe.Info{Duration: time.Minute, SampleRate: 96000, Channels: 2, BitsPerSample: 24}
+	album := func() *library.Album {
+		return &library.Album{Dir: t.TempDir(), Artist: "Bjork", Title: "Homogenic", Tracks: []*library.Track{
+			track("01 Hunter.flac", "Hunter", "flac", 1, minute),
+			track("02 Joga.mp3", "Joga", "mp3", 2, minute),
+			track("03 Unravel.wav", "Unravel", "pcm_s16le", 3, cd),
+			track("04 Bachelorette.wav", "Bachelorette", "pcm_s24le", 4, hires),
+			track("05 All Neon Like.m4a", "All Neon Like", "alac", 5, minute),
+		}}
+	}
+	mp3At := func(k int) encode.Target { return encode.Target{Format: encode.MP3, Bitrate: k} }
+	wav := encode.Target{Format: encode.CDWAV}
+	for _, c := range []struct {
+		opt   Options
+		names string
+		conv  map[int]encode.Target
+	}{
+		{Options{As: AsAuto}, "Hunter.mp3|Joga.mp3|Unravel.wav|Bachelorette.mp3|All Neon Like.mp3",
+			map[int]encode.Target{0: mp3At(0), 3: mp3At(0), 4: mp3At(0)}},
+		{Options{As: AsMP3, Bitrate: 192}, "Hunter.mp3|Joga.mp3|Unravel.mp3|Bachelorette.mp3|All Neon Like.mp3",
+			map[int]encode.Target{0: mp3At(192), 2: mp3At(192), 3: mp3At(192), 4: mp3At(192)}},
+		{Options{As: AsWAV}, "Hunter.wav|Joga.mp3|Unravel.wav|Bachelorette.wav|All Neon Like.wav",
+			map[int]encode.Target{0: wav, 3: wav, 4: wav}},
+	} {
+		plan := Make([]*library.Album{album()}, device.JB7(), c.opt)
+		if len(plan.Items) != 1 {
+			t.Fatalf("%s: %+v", c.opt.As, plan)
+		}
+		it := plan.Items[0]
+		var names []string
+		for _, f := range it.Album.Files {
+			names = append(names, f.Name)
+		}
+		if got := strings.Join(names, "|"); got != c.names {
+			t.Errorf("%s: names %s, want %s", c.opt.As, got, c.names)
+		}
+		got := map[int]encode.Target{}
+		for _, cv := range it.Convert {
+			got[cv.File] = cv.Target
+			if cv.Track != it.Source.Tracks[cv.File] || it.Album.Files[cv.File].Source != cv.Track.Path {
+				t.Errorf("%s: convert %+v", c.opt.As, cv)
+			}
+			if want := encode.Estimate(cv.Track.Info, cv.Track.Size, cv.Target); it.Album.Files[cv.File].Size != want {
+				t.Errorf("%s: size %d, want the estimate %d", c.opt.As, it.Album.Files[cv.File].Size, want)
+			}
+		}
+		if !maps.Equal(got, c.conv) {
+			t.Errorf("%s: converts %v, want %v", c.opt.As, got, c.conv)
+		}
+		if it.Album.Files[1].Size != 1000 {
+			t.Errorf("%s: a copied file's size is its own: %d", c.opt.As, it.Album.Files[1].Size)
+		}
+	}
+	// As it is: the album isn't added.
+	plan := Make([]*library.Album{album()}, device.JB7(), Options{})
+	if len(plan.Items) != 0 || len(plan.Refused) != 1 || !strings.Contains(plan.Refused[0].Reason, "1 FLAC track, which needs converting") {
+		t.Errorf("as it is: %+v", plan)
+	}
+}
+
+func TestMakeRefusesConversionsOver4GB(t *testing.T) {
+	long := track("01 Side A.flac", "Side A", "flac", 1, probe.Info{Duration: 7 * time.Hour})
+	a := &library.Album{Dir: t.TempDir(), Artist: "Eno", Title: "Long", Tracks: []*library.Track{long}}
+	if plan := Make([]*library.Album{a}, device.JB7(), Options{As: AsWAV}); len(plan.Refused) != 1 ||
+		!strings.Contains(plan.Refused[0].Reason, "over 4 GB") {
+		t.Errorf("WAV: %+v", plan)
+	}
+	if plan := Make([]*library.Album{a}, device.JB7(), Options{As: AsAuto}); len(plan.Items) != 1 {
+		t.Errorf("MP3 fits: %+v", plan)
+	}
+}
+
+func TestMakeJudgesByWhatsInside(t *testing.T) {
+	fake := track("01 Hunter.mp3", "Hunter", "aac", 1, probe.Info{Duration: time.Minute})
+	a := &library.Album{Dir: t.TempDir(), Artist: "Bjork", Title: "Homogenic", Tracks: []*library.Track{fake}}
+	plan := Make([]*library.Album{a}, device.JB7(), Options{As: AsAuto})
+	if len(plan.Items) != 1 || len(plan.Items[0].Convert) != 1 || plan.Items[0].Album.Files[0].Name != "Hunter.mp3" {
+		t.Errorf("an .mp3 holding AAC is converted: %+v", plan)
+	}
+	plan = Make([]*library.Album{a}, device.JB7(), Options{})
+	if len(plan.Refused) != 1 || plan.Refused[0].Reason != "has 1 MP3 track that holds aac, which needs converting" {
+		t.Errorf("as it is: %+v", plan.Refused)
+	}
+}
+
+func TestMakeLeavesOutWhatCantBeDecoded(t *testing.T) {
+	voice := track("01 Memo.wav", "Memo", "adpcm_ima_wav", 1, probe.Info{Duration: time.Minute, SampleRate: 8000, Channels: 1})
+	song := track("02 Song.flac", "Song", "flac", 2, probe.Info{Duration: time.Minute})
+	a := &library.Album{Dir: t.TempDir(), Artist: "Me", Title: "Memos", Tracks: []*library.Track{voice, song}}
+	plan := Make([]*library.Album{a}, device.JB7(), Options{As: AsAuto})
+	if len(plan.Items) != 1 || len(plan.Items[0].Album.Files) != 1 || len(plan.Items[0].Left) != 1 ||
+		plan.Items[0].Left[0].Reason != "in a format that can't be converted (adpcm_ima_wav)" {
+		t.Errorf("plan %+v", plan)
+	}
+	a.Tracks = a.Tracks[:1]
+	plan = Make([]*library.Album{a}, device.JB7(), Options{As: AsAuto})
+	if len(plan.Refused) != 1 || !strings.Contains(plan.Refused[0].Reason, "has no tracks that can be added: in a format that can't be converted") {
+		t.Errorf("only that track: %+v", plan.Refused)
 	}
 }

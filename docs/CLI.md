@@ -22,7 +22,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
-More commands are coming, to convert music and to shrink a library.
+More commands are coming, to shrink a library.
 
 ## `brennan scan FOLDER`
 
@@ -165,19 +165,47 @@ A `FOLDER` inside the drive's `hardfi/music`, or one containing it (such as the
 drive's top folder or `hardfi`), is refused. Other folders on the drive are
 allowed.
 
-**What goes.** An album goes if every track is either MP3 or WAV at CD quality
-(`pcm_s16le`, 44.1 kHz, 2 channels, as ffprobe reports it); an album can mix the
-two. Tracks are copied byte for byte: MP3s are recognised by their `.mp3`
+**What goes.** MP3s and WAVs at CD quality (`pcm_s16le`, 44.1 kHz, 2 channels, as
+ffprobe reports it) are copied byte for byte: MP3s are recognised by their `.mp3`
 extension and keep their bit rate, sample rate and tags, and WAVs keep their
-headers. Extensions are written in lower case. Copy-protected tracks, and tracks ffprobe couldn't read,
-are left out and the rest of the album goes; the plan notes them. Any other album
-is listed under `Not added` with the reason: tracks that need converting, tracks
-over 4 GB, or an artist, album or track name with no letters left in plain ASCII.
+headers. A file is judged by what it holds, not only its name: an `.mp3` holding
+AAC is converted. Other tracks are converted, as `--as` says (below); a track in a
+codec our ffmpeg can't decode (such as ADPCM) is left out, noted in the plan. Extensions are
+written in lower case. Copy-protected tracks, and tracks ffprobe couldn't read,
+are left out and the rest of the album goes; the plan notes them. An album is
+listed under `Not added` with the reason if it has a track over 4 GB (for a
+converted track, its estimated size) or an artist, album or track name with no
+letters left in plain ASCII.
 Several reasons are joined by `; `. Tracks are written in play order: by disc,
 then track number, then file name in natural order, with unnumbered tracks after
 the numbered ones (a JB7 backup keeps its folder's own order). An album where some
 tracks have no number goes in that order, noted "track order guessed". Each disc of a multi-disc album is its own folder (`… CD1`, `… CD2`). The
 same album given twice is added once.
+
+**Converting.** Before an album is written, its tracks to convert are converted
+with ffmpeg into a new folder in the system's temporary folder, one per processor
+at a time; the folder is deleted once the album is written. An MP3 is LAME CBR at
+`--bitrate`, 44.1 kHz stereo, ID3v2.3, with the source's tags (the file's and its
+audio stream's, where Ogg keeps them) and its attached picture copied unchanged
+as cover art (if ffmpeg can't copy it, the track is converted again without it). A WAV is `pcm_s16le`, 44.1 kHz, stereo, with
+triangular dither where the source has more than 16 bits, no tags, and a plain
+44-byte header (bit for bit the same as the CD for a 16-bit 44.1 kHz stereo
+source). Both resample with ffmpeg's `aresample`; mono is copied to both channels
+at its own level, and more than two channels are mixed down. Each result is probed:
+its codec, 44.1 kHz and 2 channels, its length within 1 second plus 0.5% of the
+original's (not for raw AAC or MP3 streams, whose length ffprobe can only guess),
+and for WAV, its header. If any track fails, nothing of that album is written,
+and the next album goes on; the run ends with exit code 1 and lists the albums
+not added. If the run is stopped, it stops there. Before converting, `add` runs
+each conversion it needs on a moment of generated silence, so an ffmpeg that
+can't (older than 5.1, or without LAME) is found before anything is written; and
+before each album, it checks the temporary folder has room. Sizes in the plan,
+and the space check, use estimates for converted tracks: the length at the bit
+rate plus 64 KB, plus the cover art (what's left of the source after its audio,
+at least 1 MB), or 176,400 bytes a second plus one second for WAV; with no
+length, or a guessed one, 3 times the source's size for MP3 and 12 times for
+WAV. Once an album is converted, its real size is checked against the space left
+before it's written.
 
 **Already on the drive.** An album is on the drive when a folder with its name, or
 its name followed by ` (n)`, holds the same album: the `id` files' first lines
@@ -228,8 +256,10 @@ one line per track being written; otherwise a new one is made.
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
 | `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
 | `--numbered` | off | Starts each track name with its number |
+| `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied, the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
+| `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
-| `--ffmpeg LOCATION` | found by itself | As for `scan` |
+| `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
 
 The free space check counts the albums to be written, including those that replace
 a copy on the drive (both copies are there until the new one is complete). It runs
@@ -241,7 +271,7 @@ up to, so leave some room spare.
 | Code | Meaning |
 |---|---|
 | `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` with albums left out, or with nothing to add, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, or an album that couldn't be written. The reason is printed on standard error, after `Error:` |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, or an album that couldn't be converted or written. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

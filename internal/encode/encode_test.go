@@ -138,7 +138,8 @@ func TestDecodableMatchesTheBuild(t *testing.T) {
 	}
 	var built []string
 	for _, line := range strings.Split(string(b), "\n") {
-		if list, ok := strings.CutPrefix(line, "DECODERS="); ok {
+		// TrimSpace: a Windows checkout may give the script CRLF line endings.
+		if list, ok := strings.CutPrefix(strings.TrimSpace(line), "DECODERS="); ok {
 			built = strings.Split(list, ",")
 		}
 	}

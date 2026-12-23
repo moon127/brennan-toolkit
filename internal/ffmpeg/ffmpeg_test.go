@@ -163,7 +163,8 @@ func TestFindNothing(t *testing.T) {
 	_, err := Finder{GOOS: "linux", Executable: func() (string, error) { return self, nil },
 		LookPath: func(n string) (string, error) {
 			if n == "ffmpeg" {
-				return "/usr/bin/ffmpeg", nil
+				// A folder with no ffprobe (not /usr/bin, which may have one).
+				return filepath.Join(dir, "ffmpeg"), nil
 			}
 			return "", exec.ErrNotFound
 		}}.Find()

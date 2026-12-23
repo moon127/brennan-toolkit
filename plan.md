@@ -385,6 +385,16 @@ What we know so far (Brennan support page, 2026-12-22; still to verify):
   AAC and/or ALAC play natively; the playlist file format; the exact track-name
   pattern and characters allowed; and whether Import needs `b2Export/music` or
   takes any `Artist/Album` tree (Import reads "the last two" folders, above).
+- **Network (NAS) mode** (owner, 2026-12-23): the BB1, B2 and later have Wi-Fi and
+  a NAS mode, so the player itself can be mounted on the computer as the target.
+  The share is probably at the `b2Export` level, so albums would be copied in from
+  the `Artist` level. Phase 8 supports both targets: a restore drive (USB) and the
+  player over the network (NAS), each tested live when we get there. Things to
+  learn then: the share protocol (SMB?), whether writes over the share are picked
+  up without a restore, and how a failed or interrupted copy shows on the player.
+- These players import JB7 backups too, so drives `add` makes today should already
+  work on them; the B2 profile is still worth having, to put FLAC on as it is
+  (full lossless without four-times-larger WAVs).
 - B2/B3 can restore JB7-style backups: B2 *USB Functions > JB7 Functions >
   Restore USB C*; B3 *USB Functions > Restore JB7 Backup from USB A*.
 

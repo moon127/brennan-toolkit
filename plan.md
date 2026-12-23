@@ -364,6 +364,27 @@ What we know so far (Brennan support page, 2026-12-22; still to verify):
 - Import is **incremental by name**, so renaming after a backup makes duplicates.
 - The B2's own **export** folder is `b2Export`. Its backup and restore layout is
   to be read from a real BB1 stick, as Q8 does for the JB7.
+- The `b2Export` layout as the owner found it described (2026-12-23; source not
+  confirmed, to check against a real BB1 export, Q11):
+
+  ```
+  b2Export/
+    music/
+      <Artist Name>/
+        <Album Name>/
+          01 - Track Name.flac   (or .mp3, .wav, .m4a)
+          cover.jpg              (if present)
+          toc / discid files     (from CD rips)
+    playlist/ (or playlists/)
+      <playlist text files>
+  ```
+
+  If it holds: plain `Artist/Album` folders with numbered track names (so order
+  likely comes from names, not directory entries, and no `id` file), cover art as
+  `cover.jpg`, and playlists as text files. To confirm: whether `.m4a` here means
+  AAC and/or ALAC play natively; the playlist file format; the exact track-name
+  pattern and characters allowed; and whether Import needs `b2Export/music` or
+  takes any `Artist/Album` tree (Import reads "the last two" folders, above).
 - B2/B3 can restore JB7-style backups: B2 *USB Functions > JB7 Functions >
   Restore USB C*; B3 *USB Functions > Restore JB7 Backup from USB A*.
 

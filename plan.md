@@ -392,12 +392,12 @@ accept. It grows two things the app already has: the library check (read-only,
 |---|---|---|---|
 | FX-1 | Read a library (any kind the scan reads) and list likely tag problems per album, each with why it's suspect: see FX-2. Reading changes nothing | owner | 1 |
 | FX-2 | Checks that need no network: a "compilation" whose tracks are all one artist; no album artist where tracks differ; the album title or album artist differing between tracks of one album; the same artist spelt differently across the library (case, "The", "&"/"and", accents, extra spaces); track numbers missing, repeated or with gaps; disc numbers missing or inconsistent; no year; no cover art; titles only in the file names (common in rips) | owner | 1 |
-| FX-3 | Look an album up (MusicBrainz, as the `id` files do; Q-FX3 for others) by its tags, track count and lengths, and propose its tags from the best match, with how sure the match is. Cover art from the Cover Art Archive | owner | 1 |
+| FX-3 | Look an album up by its tags, track count and lengths, and propose its tags from the best match, with how sure the match is: MusicBrainz (no account; cover art from the Cover Art Archive) and Discogs (strong on vinyl pressings; on only once you've entered your Discogs personal access token in the settings, kept there and never shown or logged) | owner | 1 |
 | FX-4 | Show each album's current tags beside the proposed ones, field by field; you accept or reject per album, per field, or a whole kind of fix at once ("all one-artist compilations"). Nothing is written without that | owner | 1 |
 | FX-5 | Write only tags (and art), never the audio: each file is rewritten to a new copy beside it, and replaces the original only when its decoded audio is checked to be bit-for-bit the same and its new tags read back as wanted (as Shrink checks its copies, D33). A failure leaves the original as it was | safety | 1 |
-| FX-6 | Every change is logged (file, field, old and new value) so a run can be undone, file by file, by the app | safety | 1 |
+| FX-6 | Every change is logged (file, field, old and new value) in the app's own folder, and the app can undo a run from its log, whole or album by album. Before changing anything it offers to back up the files it will change to a folder you choose | safety | 1 |
 | FX-7 | Refuses, or warns hard about, folders another program manages (the Music app's or iTunes's own folder, as Shrink does; others per Q-FX7), where changing files behind its back leaves it showing the old details | safety | 1 |
-| FX-8 | Formats whose tags can be written: MP3 (ID3v2), FLAC (Vorbis comments), M4A (iTunes tags), AIFF (ID3); WAV per Q-FX4 | owner | 1 |
+| FX-8 | Formats whose tags can be written: MP3 (ID3v2), FLAC (Vorbis comments), M4A (iTunes tags), AIFF (ID3), and WAV (the owner's rips are WAV tracks exported from VinylStudio): in the chunks the ripping programs and players read, found by testing VinylStudio's (and VinylFlow's) exports, `LIST INFO` and/or `id3 ` | owner | 1 |
 | FX-9 | CLI: `brennan fix FOLDER` with a dry run and the same review in text; GUI: the third home-screen button | NF | 1 |
 
 Safety rules, the same as for deleting originals: nothing changes without an
@@ -668,7 +668,16 @@ Open:
 - **Q11 (Phase 8).** A backup or export stick from the owner's BB1, listed the same
   way, to learn the B2-family layout.
 
-Fix my music (§2.9, Phase 9), to discuss before building:
+Fix my music (§2.9, Phase 9). Answered 2026-12-23 (owner): the suggestions below
+are agreed, with these changes. **Q-FX3:** Discogs as well as MusicBrainz, enabled
+by a token in the settings. **Q-FX6:** an undo log, and undo from it in the app,
+and an offer to back up before changes. **Q-FX7:** once WAV tracks are exported
+from VinylStudio, the owner doesn't change them there (only a few LPs done so far,
+an ongoing project), and may move to VinylFlow (vinylflow.app), so the app fixes
+the exported files. **Q-FX4** changes as a result: the rips are WAV, so WAV tags
+are written (FX-8). Still to find out: which WAV tag chunks VinylStudio and
+VinylFlow write and read (a sample export from each, listed with ffprobe).
+The questions as first asked:
 
 - **Q-FX1 (when).** Before 1.0, as part of it, or as the first thing after it?
   Proposed: first after 1.0, so 1.0 isn't held up, unless you want 1.0 to have it.
@@ -996,9 +1005,10 @@ Fix my music (§2.9, Phase 9), to discuss before building:
   originals untouched). Feedback from those runs, not yet done: say why AAC is
   left out when making FLAC; warn when the copies will be bigger than the
   originals (AAC to 320k MP3); list copy-protected tracks as a count per album.
-- **Fix my music** is planned as Phase 9 (§2.9, FX-1 to FX-9), with questions
-  Q-FX1 to Q-FX9 for the owner before it's built (owner, 2026-12-23: plan it,
-  discuss the questions, then build it as the next phase).
+- **Fix my music** is planned as Phase 9 (§2.9, FX-1 to FX-9); the owner answered
+  Q-FX1 to Q-FX9 on 2026-12-23 (Discogs with a token, undo in the app, backup
+  offer, WAV tags written since the owner's rips are WAV). Next: a sample
+  VinylStudio export to learn its WAV tags, then build it as the next phase.
 - Add's **Tracks become** has **Best sound** (lossless stays lossless as WAV,
   lossy becomes MP3), with MP3 still the default (D53); compilations follow the
   tags as they are (D54). To do: a loading-time estimate (owner to time a JB7

@@ -102,8 +102,8 @@ right:
    - **MP3 quality**: **320k**, the best.
    - **Album details** (on Linux only): **From the music's tags**. If your tags
      are missing or wrong, choose **Look them up on MusicBrainz**
-     ([more](ALBUM-DETAILS.md)). On a Mac or Windows PC there's no such choice:
-     see [The `id` file](#the-id-file).
+     ([more](ALBUM-DETAILS.md)). On a Mac or Windows PC this choice isn't shown,
+     as the JB7 can't use the file it makes (see [The `id` file](#the-id-file)).
    - **Albums already there**: **Leave them as they are**
      ([more](#replace-albums-already-on-the-drive)).
    - **Folder name ending**: empty. Type `DL`, say, to mark downloads
@@ -540,18 +540,18 @@ matters.
 
 ### The `id` file
 
-**From a Mac or Windows PC, no `id` file is written.** The JB7 can't read one
-made there: it would show up as a silent first track ("WAV", skipped at once),
-because macOS and Windows store a short name like `id` in a way the JB7 doesn't
-find ([why](HOW-THE-JB7-WORKS.md#why-the-jb7-ignores-computer-made-hardfi-folders)).
-An `id` file already in an album's folder isn't copied either. The JB7 still
-shows each album's artist, album and track names: from the MP3s' tags, and from
-the folder and file names Brennan Toolkit makes (shown on a JB7 for MP3 albums;
-not yet tried with WAV albums). WAV albums, which carry no tags, lose their year
-and genre, and any characters a file name can't hold, such as `?`. On a Mac or
-Windows PC, `--id-files` has no effect. The rest of this section is about adding
-from Linux, where the JB7 should be able to read the file (not yet tried on a
-JB7).
+**From a Mac or Windows PC, no `id` file is written, and you don't need to do
+anything.** Brennan Toolkit tells you so before it starts. The JB7 can't read an
+`id` file made there: it would show up as an extra track 1 called "WAV", which the
+JB7 can't play, so the album's first song becomes track 2
+([why](HOW-THE-JB7-WORKS.md#why-the-jb7-cant-read-an-id-file-made-on-a-mac-or-pc)).
+An `id` file already in an album's folder isn't copied either. The JB7 still shows
+each album's artist, album and track names: from the MP3s' tags, and from the
+folder and file names Brennan Toolkit makes (shown on a JB7 for MP3 albums; not
+yet tried with WAV albums). WAV albums, which carry no tags, lose their year and
+genre, and any characters a file name can't hold, such as `?`. On a Mac or Windows
+PC, `--id-files` has no effect. The rest of this section is about adding from
+Linux, where the JB7 should be able to read the file (not yet tried on a JB7).
 
 The JB7 shows each album's names, year and genre from a small file called `id`
 in its folder. Each album gets an `id` file made from the tags in its tracks:

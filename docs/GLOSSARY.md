@@ -8,6 +8,7 @@ Terms used in these docs, in a line each.
 | **8.3 name** | The old DOS-style short name FAT32 keeps for every file and folder: up to 8 characters plus a 3-character extension, stored in capitals, alongside any long name. |
 | **AAC** | A lossy audio format used by Apple Music and iTunes, usually in `.m4a` files. The JB7 can't play it. |
 | **ALAC** | Apple Lossless: a lossless format, also in `.m4a` files. The JB7 can't play it. |
+| **Album details file** | What the app calls the `id` file (see **`id` file** below). |
 | **Album folder** | On the JB7, a folder named `Artist   Album` (three spaces between them) holding one album's tracks. |
 | **Apple Music** | Both Apple's music app on a Mac (which replaced iTunes) and Apple's music subscription. Songs downloaded with the subscription are copy-protected. |
 | **Back up (on the JB7)** | The JB7 copies music from its internal disk to a USB drive. Nothing on the JB7 is deleted. |

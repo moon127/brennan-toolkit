@@ -147,7 +147,7 @@ takes the names from the tracks' tags and the folder and file names. Brennan
 Toolkit writes `id` files only when adding from Linux (where the JB7 should be
 able to read them; not yet tried), as the JB7 can't read one written from a Mac or
 Windows PC
-([why](#why-the-jb7-ignores-computer-made-hardfi-folders)).
+([why](#why-the-jb7-cant-read-an-id-file-made-on-a-mac-or-pc)).
 
 ## Advanced
 
@@ -159,19 +159,25 @@ separate long-name entry. A short, all-lowercase name like `hardfi` can be store
 without one: Windows and macOS store it as `HARDFI` with a "lowercase" flag and no
 long-name entry.
 
-The JB7 always writes a long-name entry, even for `hardfi`, and it most likely looks
-names up through those entries only. A `hardfi` made on a Mac or Windows computer has
-none, so the JB7 can't find it.
+The JB7 always writes a long-name entry, even for `hardfi`, and it looks names up
+through those entries only (a JB7 test confirmed it for the `id` file, below). A
+`hardfi` made on a Mac or Windows computer has none, so the JB7 can't find it.
 
 Album folder and track names contain spaces, capitals or more than 8 characters,
 so every operating system writes a long-name entry for them. That's why they work
 wherever they were made. A short name that fits the 8.3 form and is all one case,
 such as `id`, `intro.mp3`, `ABBA.mp3` or `1979.mp3`, doesn't get one, so the JB7
 can't see a track named like that. Brennan Toolkit puts the track number in front
-(`03 intro.mp3`), which makes the name long. An `id` file can't be renamed, and a
-JB7 test confirmed it: an `id` file written from a Mac isn't read as the album's
-details, but shown as an unplayable first track. So Brennan Toolkit writes no `id`
-file from a Mac or Windows PC.
+(`03 intro.mp3`), which makes the name long.
+
+### Why the JB7 can't read an `id` file made on a Mac or PC
+
+The JB7 looks for a file called exactly `id`, so Brennan Toolkit can't lengthen
+its name the way it does for tracks. A Mac or Windows PC stores `id` with no
+long-name entry, and a JB7 test confirmed the result: an `id` file written from a
+Mac isn't read as the album's details, but shows as an extra track 1 called "WAV",
+which the JB7 can't play, so the album's first song becomes track 2. So Brennan
+Toolkit writes no `id` file from a Mac or Windows PC.
 
 Linux is different: by default it writes a long-name entry for any name that isn't
 all capitals, so a `hardfi` made on Linux may be accepted. This hasn't been tested

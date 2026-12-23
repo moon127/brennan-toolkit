@@ -5,12 +5,17 @@ track. It can read them from a small file called `id` in the album's folder. Whe
 you add albums from Linux, Brennan Toolkit makes that file for you, from the
 details stored in your music files (their **tags**).
 
-**For now, this is only for adding albums from Linux**, where the JB7 should be
-able to read the file (not yet tried on a JB7). From a Mac or
-Windows PC, the JB7 can't read an `id` file Brennan Toolkit writes, so none is
-written: the JB7 names albums from the music's tags and the folder and file
-names instead ([why](ADD-MUSIC.md#the-id-file)). On a Mac or Windows PC, the best way to
-better album details is to fix the tags in your music itself.
+**On a Mac or Windows PC you can skip this page.** Your JB7 names each album from
+your music's tags and the folder and file names Brennan Toolkit makes. To improve
+those names, fix the tags in your music (in the Music app or a tag editor) before
+you add it. The JB7 can't read an `id` file written from a Mac or PC
+([why](HOW-THE-JB7-WORKS.md#why-the-jb7-cant-read-an-id-file-made-on-a-mac-or-pc)),
+so Brennan Toolkit doesn't copy one: files you make with `brennan idfile` there
+stay with your albums on your computer, and go onto the JB7 only when you add from
+Linux.
+
+The rest of this page is for adding albums from **Linux**, where the JB7 should
+be able to read the file (not yet tried on a JB7).
 
 This page shows how to get better details when your tags are missing or wrong.
 For example, a vinyl recording from VinylStudio may have tracks called
@@ -26,6 +31,8 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Before you start
 
+- **A Linux computer** to add the albums from. You can make `id` files on any
+  computer, but only Linux puts them on the JB7.
 - **Brennan Toolkit** on your computer, and a terminal window. If typing
   `brennan` doesn't work, see
   [Check your music library](CHECK-YOUR-LIBRARY.md#check-a-folder).
@@ -56,17 +63,11 @@ this one small file is added: your tracks, and their tags, aren't changed.
 
 1. See what would be written, without writing anything. Type
    `brennan idfile --source musicbrainz --dry-run` and a space, then drag the
-   album's folder from Finder or File Explorer into the terminal window, and
-   press **Return** (**Enter** on Windows). It looks something like this:
+   album's folder from your file manager (such as Files) into the terminal
+   window, and press **Enter**. It looks something like this:
 
    ```
-   brennan idfile --source musicbrainz --dry-run "/Users/sam/Music/VinylStudio/Dido   No Angel"
-   ```
-
-   On Windows:
-
-   ```
-   brennan idfile --source musicbrainz --dry-run "C:\Users\sam\Music\VinylStudio\Dido   No Angel"
+   brennan idfile --source musicbrainz --dry-run "/home/sam/Music/VinylStudio/Dido   No Angel"
    ```
 
    Try one album first. You can also give an artist's folder or your whole
@@ -103,13 +104,7 @@ albums whose tags are already right.
 Add `--id-files musicbrainz` when you add albums:
 
 ```
-brennan add "/Users/sam/Music/VinylStudio" --to /Volumes/JB7STICK --id-files musicbrainz
-```
-
-On Windows, with the drive as `E:`:
-
-```
-brennan add "C:\Users\sam\Music\VinylStudio" --to E:\ --id-files musicbrainz
+brennan add "/home/sam/Music/VinylStudio" --to /media/sam/JB7STICK --id-files musicbrainz
 ```
 
 After you say yes to adding, each album is looked up before anything is written.
@@ -143,7 +138,7 @@ Which release is "No Angel" by Dido (13 tracks)?
 Choose 1 to 3, or 0 for none [1]:
 ```
 
-Type the number and press Return (Enter on Windows). The releases with your album's name and
+Type the number and press **Enter**. The releases with your album's name and
 number of tracks come first. Pressing Enter alone takes the number in square
 brackets at the end of the question. It shows `[1]` when the first release
 matches your album's name and number of tracks, and `[0]` (none of these) when
@@ -212,7 +207,7 @@ details go with it.
     Keep the year and genre lines even if they're empty, and save it as UTF-8 text.
     Accents and curly quotes are fine: they're made plain for the JB7.
   - Then add the album again with `--existing replace`, for example
-    `brennan add "/Users/sam/Music/VinylStudio/Dido   No Angel" --to /Volumes/JB7STICK --existing replace`,
+    `brennan add "/home/sam/Music/VinylStudio/Dido   No Angel" --to /media/sam/JB7STICK --existing replace`,
     and do Restore Music on the JB7 again.
 - **`already has an id file, so it's kept`**: the album has one, from an earlier
   run or a JB7 backup. To make a new one, delete the file called just `id` in the

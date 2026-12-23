@@ -255,11 +255,13 @@ FAT32-illegal characters are dropped, `_` becomes `-`, Windows device names
 gets ` (2)`. Names over 255 UTF-16 units are shortened, the title first, never the
 ` CDn` or suffix.
 
-**The `id` file.** Written only from Linux: macOS and Windows give a short
-lowercase name like `id` no FAT long-name entry, so the JB7 doesn't recognise it
-and lists it as an unplayable first track. From those, no `id` file is written
-(not even one already in the album's folder), and the summary shown before you
-say yes says so. On Linux, it's made from the tags: `Artist / Album` (or `Various / Album`),
+**The `id` file.** Written only when `add` runs on Linux. macOS's and Windows'
+FAT drivers store an 8.3, all-lowercase name like `id` as a short entry with no
+long-name entry, and the JB7 finds names only through long names, so it would
+list the file as an extra track 1 called "WAV", which the JB7 can't play, so the
+album's first song becomes track 2. From macOS or Windows, no `id` file is
+written (not even one already in the album's folder), and the summary shown
+before you say yes says so. On Linux, it's made from the tags: `Artist / Album` (or `Various / Album`),
 year, genre, then one line per track (`Track Artist / Title` on a compilation), in
 plain ASCII (with `?` for characters it can't spell), every line ending
 `CR CR LF`. The year and genre come from the first track that has each, and the

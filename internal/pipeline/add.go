@@ -282,14 +282,14 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 		for _, dir := range there {
 			note := ""
 			if _, err := os.Lstat(filepath.Join(d.Music, dir, d.Profile.IDFile)); err == nil && !IDFilesReadable(d) {
-				note, old = "  (has an id file)", true
+				note, old = "  (has an "+terms.details(d.Profile.IDFile)+")", true
 			}
 			say("  %s%s\n", dir, note)
 		}
 		if old && existing != drive.Replace {
-			say("An album marked \"has an id file\" was added by an older version from this computer: the %s "+
+			say("An album marked \"has an %s\" was added by an older version from this computer: the %s "+
 				"shows the file as an extra first track it can't play. To fix it, add the album again with %s set to replace.\n",
-				d.Profile.Name, terms.existing())
+				terms.details(d.Profile.IDFile), d.Profile.Name, terms.existing())
 		}
 	}
 	if len(plan.Refused) > 0 {

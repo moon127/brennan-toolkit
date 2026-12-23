@@ -1,3 +1,5 @@
+<img src="assets/icon.png" width="128" alt="Brennan Toolkit's icon">
+
 # Brennan Toolkit
 
 Get your music onto a **Brennan JB7** in the right format, folder layout and play
@@ -6,11 +8,11 @@ Brennan's later **B2, B3 and BB1** players is planned. One download for Windows,
 macOS or Linux, with nothing else to install.
 
 Pick your albums in the app (or from the command line), plug in a USB drive, and
-Brennan Toolkit converts and copies them so they play in the right order, with
-names the JB7 shows. Then it clears off the hidden files your computer left (the
-JB7 doesn't need them), and can eject the drive for you. Adding from Linux, it
-can also write the JB7's album-details file, looking the details up in
-MusicBrainz, the free online music database, when your tags are missing or
+Brennan Toolkit converts and copies them so they play in the right order and show
+the right artist, album and track names. Then it clears off the hidden files your
+computer left (the JB7 doesn't need them), and can eject the drive for you. Adding
+from Linux, it can also write the JB7's album details file, looking the details up
+in MusicBrainz, the free online music database, when your tags are missing or
 wrong.
 
 Before you add anything, it can check your library: which formats you have, which

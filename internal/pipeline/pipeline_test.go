@@ -395,3 +395,22 @@ func TestAddWithoutIDFilesFindsOldCopies(t *testing.T) {
 		t.Error("the old id file stayed")
 	}
 }
+
+// The app names the id file in its own words.
+func TestAddNoIDFilesInTheAppsWords(t *testing.T) {
+	drive.ShortNamesGetLongEntries = false
+	t.Cleanup(func() { drive.ShortNamesGetLongEntries = true })
+	root, _ := fakeDrive(t)
+	s, err := Open(root, device.JB7(), true, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	ui := UI{Say: func(f string, a ...any) { fmt.Fprintf(&out, f, a...) }, Terms: Terms{Details: "album details file"}}
+	if err := s.Add(context.Background(), []*library.Album{album(t)}, AddOptions{DryRun: true}, ui); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "No album details files: the Brennan JB7 can't read one") {
+		t.Error(out.String())
+	}
+}

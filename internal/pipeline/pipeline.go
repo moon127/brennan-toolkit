@@ -96,6 +96,7 @@ type Terms struct {
 	ReAdd    string // changing albums on a drive: "add them again with brennan add …"
 	Deleting string // the choice to delete originals: "--delete-originals"
 	CopyRest string // the choice to copy the rest as it is: "--copy-the-rest"
+	Details  string // the player's album information file: "id file"
 }
 
 func (t Terms) existing() string { return cmp.Or(t.Existing, "--existing") }
@@ -104,6 +105,9 @@ func (t Terms) out() string      { return cmp.Or(t.Out, "--out") }
 func (t Terms) deleting() string { return cmp.Or(t.Deleting, "--delete-originals") }
 func (t Terms) copyRest() string { return cmp.Or(t.CopyRest, "--copy-the-rest") }
 func (t Terms) again() string    { return cmp.Or(t.Again, "run the same command again") }
+func (t Terms) details(file string) string {
+	return cmp.Or(t.Details, file+" file")
+}
 func (t Terms) delete() string {
 	return cmp.Or(t.Delete, "run the same command with\n--delete-originals")
 }
@@ -256,10 +260,10 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 	if o.Existing == drive.Stop && there > 0 {
 		return fmt.Errorf("%s already on the drive (%s stop): nothing was written", Plural(there, "album folder is"), ui.Terms.existing())
 	}
-	if unreadable && o.IDFiles != IDNone && len(todo) > 0 {
-		say("\nNo %s files: the %s can't read one written from this computer (it would show as a silent extra "+
-			"first track), so it names the albums from the music's tags and the folder and file names.\n",
-			d.Profile.IDFile, d.Profile.Name)
+	if unreadable && d.Profile.IDFile != "" && o.IDFiles != IDNone && len(todo) > 0 {
+		say("\nNo %ss: the %s can't read one written from this computer (it would show as an extra first "+
+			"track it can't play), so it names the albums from the music's tags and the folder and file names.\n",
+			ui.Terms.details(d.Profile.IDFile), d.Profile.Name)
 	}
 	if len(todo) == 0 {
 		say("\nNothing to add.\n")

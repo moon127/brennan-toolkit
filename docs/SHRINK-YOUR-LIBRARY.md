@@ -95,10 +95,12 @@ When it's done:
 - **Nothing was changed.** after you clicked **No**.
 
 For a long run the window shows only the latest lines of the list, and says how
-many earlier ones it isn't showing. What went wrong is listed again at the end. To
-keep the whole list, click **Save report…** when it has finished (while it's
-working, it saves the list so far) and choose a folder: it's saved there as a
-text file.
+many earlier ones it isn't showing. What went wrong is listed again at the end
+(the first 50 things; the saved report has them all). To keep the whole list,
+click **Save report…** when it has finished (while it's working, it saves the
+list so far) and choose a folder. It's saved there as a text file named
+**Brennan Toolkit report** with the date and time: handy if you ask someone for
+help.
 
 Click **Done** to go back.
 

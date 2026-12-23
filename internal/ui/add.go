@@ -295,8 +295,8 @@ func choose(env Env, w fyne.Window, title string, label *widget.Label, then func
 
 // asHints say what each choice of what tracks become means and costs.
 var asHints = map[transfer.As]string{
-	transfer.AsAuto: "Anything the JB7 can't play becomes MP3: quickest to load onto it.",
-	transfer.AsBest: "Lossless music, such as FLAC, at full CD quality: about 4× the space, slower to load.",
+	transfer.AsAuto: "Anything the JB7 can't play becomes MP3: quickest for the JB7 to copy in.",
+	transfer.AsBest: "Lossless music, such as FLAC, at full CD quality: 4× the space, slower to copy in.",
 	transfer.AsMP3:  "CD-quality WAVs become MP3 too: the least space.",
 }
 

@@ -231,6 +231,89 @@ func TestRunKeepsUp(t *testing.T) {
 	m.until(t, "the last line", func() bool { return strings.HasSuffix(r.Log.Text, "Done.\n") })
 }
 
+// The report follows its end as lines come; scrolled up to read, it's left
+// still (not laid out again under the reader), and catches up on scrolling
+// back to the end.
+func TestRunFollowsTheEnd(t *testing.T) {
+	m := fakeMain(t)
+	r, screen := newRun(nil, "Adding", addNotes, func() {})
+	w := test.NewTempWindow(t, screen)
+	r.w = w
+	w.Resize(fyne.NewSize(700, 500))
+	atEnd := func() bool {
+		return r.scroll.Offset.Y > 0 && r.scroll.Offset.Y+r.scroll.Size().Height >= r.Log.Size().Height-1
+	}
+	for i := range 5 {
+		for j := range 40 {
+			r.say("album %d, track %d: a long enough line to wrap in a window this narrow, or nearly\n", i, j)
+		}
+		last := fmt.Sprintf("album %d, track 39", i)
+		m.until(t, last, func() bool { return strings.Contains(r.Log.Text, last) })
+		if !atEnd() {
+			t.Fatalf("after %s: offset %v + view %v, report %v high: not at the end", last, r.scroll.Offset.Y, r.scroll.Size().Height, r.Log.Size().Height)
+		}
+	}
+	// The bar appearing above, the window made shorter, or a question shown
+	// below: still following,
+	// as the user hasn't scrolled.
+	r.progress(0, 10)
+	m.until(t, "the bar", r.Bar.Visible)
+	w.Resize(fyne.NewSize(700, 300))
+	r.Question.SetText("Write 5 album folders?\nWarning: a second line.\nAnd a third.")
+	r.showQuestion(true)
+	r.say("after the resize\n")
+	m.until(t, "after the resize", func() bool { return strings.HasSuffix(r.Log.Text, "after the resize\n") })
+	if !atEnd() {
+		t.Fatal("stopped following when the window changed")
+	}
+	r.showQuestion(false)
+
+	// Scrolled up: more lines don't move or redraw what's being read.
+	// (Set directly: test.Scroll moves it from another goroutine.)
+	scrollTo := func(y float32) {
+		r.scroll.ScrollToOffset(fyne.NewPos(0, y))
+		r.scroll.OnScrolled(r.scroll.Offset)
+	}
+	scrollTo(r.scroll.Offset.Y - 300)
+	up, text := r.scroll.Offset.Y, r.Log.Text
+	if atEnd() {
+		t.Fatal("still at the end after scrolling up")
+	}
+	r.say("while reading\n")
+	m.until(t, "the update", func() bool { return len(m.c) == 0 && !r.logQueued })
+	if r.Log.Text != text || r.scroll.Offset.Y != up {
+		t.Error("the report changed under the reader")
+	}
+	// One notch of a Mac's wheel (10 points) up from the end is enough.
+	scrollTo(r.Log.Size().Height - r.scroll.Size().Height)
+	m.until(t, "the update", func() bool { return len(m.c) == 0 && !r.logQueued })
+	scrollTo(r.scroll.Offset.Y - 10)
+	notch := r.scroll.Offset.Y
+	r.say("after a notch\n")
+	m.until(t, "the update", func() bool { return len(m.c) == 0 && !r.logQueued })
+	if r.scroll.Offset.Y != notch || strings.Contains(r.Log.Text, "after a notch") {
+		t.Error("pulled back to the end after one notch up")
+	}
+
+	// Back to the end: caught up.
+	scrollTo(r.Log.Size().Height - r.scroll.Size().Height)
+	m.until(t, "catching up", func() bool { return strings.HasSuffix(r.Log.Text, "after a notch\n") })
+	if !atEnd() {
+		t.Error("not at the end after catching up")
+	}
+
+	// The task ends while the user is scrolled up: its last lines are drawn,
+	// and the reader is left where they were.
+	scrollTo(100)
+	r.say("hidden for now\n")
+	m.until(t, "the update", func() bool { return len(m.c) == 0 && !r.logQueued })
+	r.finish(errors.New("boom"))
+	m.until(t, "the end", func() bool { return strings.HasSuffix(r.Log.Text, "Error: boom\n") })
+	if r.scroll.Offset.Y != 100 {
+		t.Errorf("offset %v, want the reader's 100", r.scroll.Offset.Y)
+	}
+}
+
 // The whole report is saved to a new file, never over another; saving can be
 // cancelled; a folder that can't be written to is said.
 func TestRunSaveReport(t *testing.T) {

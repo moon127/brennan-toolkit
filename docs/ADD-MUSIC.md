@@ -137,6 +137,10 @@ takes a few seconds a track, so a whole library can take hours. You can use your
 computer meanwhile, but don't unplug the drive. For a long run, keep your
 computer plugged in and stop it going to sleep.
 
+The list follows the newest lines. If you scroll up to read something, it stays
+where you are (the bar keeps counting) until you scroll back to the bottom, where
+it catches up.
+
 When it's done:
 
 - **Finished.** at the top, and near the end of the list **Ejected: you can

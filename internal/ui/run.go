@@ -14,7 +14,6 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
@@ -47,6 +46,9 @@ type Run struct {
 	// thousands faster than a window can lay them out); the report at most
 	// every drawEvery.
 	logQueued bool
+	follow    bool // the report keeps to its end: the user hasn't scrolled up from it
+	behind    bool // not drawn while the user was scrolled up reading it
+	ended     bool // the task has finished: the report is always drawn
 	drawn     time.Time
 	bars      latest
 	ctx       context.Context
@@ -75,10 +77,22 @@ var addNotes = runNotes{
 
 // newRun builds the run screen. back is called by Close.
 func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyne.CanvasObject) {
-	r := &Run{w: w, notes: notes, Log: widget.NewLabel(""), Status: widget.NewLabel("Working…"), Done: make(chan struct{})}
+	r := &Run{w: w, notes: notes, Log: widget.NewLabel(""), Status: widget.NewLabel("Working…"), Done: make(chan struct{}), follow: true}
 	r.Log.Wrapping = fyne.TextWrapWord
 	r.Log.TextStyle = fyne.TextStyle{Monospace: true}
 	r.scroll = container.NewVScroll(r.Log)
+	// Following is the user's choice, made by scrolling: not the window's
+	// shape, which a resize or a question appearing below can change.
+	r.scroll.OnScrolled = func(fyne.Position) {
+		follow := r.atEnd()
+		r.mu.Lock()
+		r.follow = follow
+		behind := r.behind
+		r.mu.Unlock()
+		if behind && follow {
+			r.say("")
+		}
+	}
 	r.Bar = widget.NewProgressBar()
 	r.Bar.Hide()
 	r.Stop = widget.NewButton("Stop", r.stop)
@@ -221,6 +235,10 @@ func (r *Run) start(task func(ctx context.Context, ui pipeline.UI) error) {
 }
 
 func (r *Run) finish(err error) {
+	r.mu.Lock()
+	r.ended = true
+	r.mu.Unlock()
+	defer r.say("") // the whole report drawn, even if the user is scrolled up
 	r.w.SetCloseIntercept(nil)
 	r.Stop.Hide()
 	r.showQuestion(false)
@@ -310,23 +328,46 @@ func (r *Run) say(format string, a ...any) {
 		return // the update already waiting shows this too
 	}
 	draw := func() {
+		// Kept still while the user is scrolled up reading it: laying the
+		// report out again under them makes scrolling stutter. Scrolling back
+		// to the end catches up (OnScrolled), and so does the task ending.
 		r.mu.Lock()
-		text := shown(r.text.String())
 		r.logQueued = false
+		follow := r.follow
+		r.behind = !follow && !r.ended
+		behind := r.behind
 		r.drawn = time.Now()
-		r.mu.Unlock()
-		// Kept where it is if scrolled up to read something; else follows the end.
-		atEnd := r.scroll.Offset.Y+r.scroll.Size().Height >= r.Log.MinSize().Height-theme.Padding()*4
-		r.Log.SetText(text)
-		if atEnd {
-			r.scroll.ScrollToBottom()
+		text := ""
+		if !behind {
+			text = shown(r.text.String())
 		}
+		r.mu.Unlock()
+		if behind {
+			return
+		}
+		r.Log.SetText(text)
+		if !follow {
+			return // the end is drawn, but the reader stays where they are
+		}
+		// The scroll still has the report's old size until it's next laid
+		// out, so ScrollToBottom alone would stop short of the new end.
+		r.Log.Resize(fyne.NewSize(r.Log.Size().Width, r.Log.MinSize().Height))
+		r.scroll.ScrollToBottom()
 	}
 	if wait <= 0 {
 		onMain(draw)
 		return
 	}
 	time.AfterFunc(wait, func() { onMain(draw) })
+}
+
+// atEnd reports whether the report is scrolled to its end (or not on screen
+// yet, or short enough to be seen whole). On the app's goroutine.
+func (r *Run) atEnd() bool {
+	view := r.scroll.Size().Height
+	// Exact, give or take rounding: the report is sized before scrolling to
+	// its end, and a Mac's wheel moves it only 10 points a notch.
+	return view == 0 || r.scroll.Offset.Y+view >= r.Log.Size().Height-0.5
 }
 
 // shown is the end of a report, as the window shows it.

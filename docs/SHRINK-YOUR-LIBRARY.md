@@ -81,6 +81,10 @@ copies. Each track is listed as its copy is made and checked, and the bar counts
 the tracks. For a long run, keep your computer plugged in and stop it going to
 sleep.
 
+The list follows the newest lines. If you scroll up to read something, it stays
+where you are (the bar keeps counting) until you scroll back to the bottom, where
+it catches up.
+
 When it's done:
 
 - **Finished.** at the top: that's success, even though your music folder is now

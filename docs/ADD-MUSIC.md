@@ -38,9 +38,10 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   album's folder, an artist's folder, or your whole library. It's worth
   [checking your library](CHECK-YOUR-LIBRARY.md) first.
 - **Some free space on your computer**, if any of your music needs converting.
-  Converted tracks are made in a temporary folder first, one album at a time, and
-  deleted once the album is on the drive: about 100 MB for a typical album, or
-  500 MB for WAV.
+  Converted tracks are made in a temporary folder first, and deleted once the
+  album is on the drive. The next album is converted while one is copied, so
+  allow for two albums: about 200 MB for typical albums, or 1 GB for WAV. With
+  room for only one, it still works, just more slowly.
 - **A terminal window**, for now: Terminal on a Mac, Command Prompt or PowerShell
   on Windows (use `brennan.exe`), or your terminal on Linux. If typing `brennan`
   doesn't work, see
@@ -399,8 +400,9 @@ What converted tracks are like:
 
 Each converted track is checked before it's copied: its format, and that it's as
 long as the original. Tracks are converted into a temporary folder on your
-computer, one album at a time, and the folder is deleted once the album is on the
-drive, so you need some free space on your computer: about 10 MB a minute of
+computer, and the folder is deleted once the album is on the drive. To save time,
+the next album is converted while one is copied, so up to two albums are there at
+once. You need some free space on your computer: about 10 MB a minute of
 music for WAV, 2.4 MB for MP3. Brennan Toolkit checks there's room first. To use
 another disk, set `TMPDIR` (Mac and Linux) or `TEMP` (Windows) to a folder on it.
 

@@ -62,6 +62,8 @@ type fakeConverter struct {
 	// cancel is called, and err returned, as the first job runs (like Ctrl-C
 	// reaching ffmpeg before the context is cancelled).
 	cancel func()
+	// before is called as each job starts.
+	before func(context.Context, encode.Job)
 }
 
 func (f *fakeConverter) Check(context.Context, []encode.Target) error { return f.checkErr }
@@ -79,6 +81,12 @@ func (f *fakeConverter) All(ctx context.Context, jobs []encode.Job, _ int, done 
 	for i, j := range jobs {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if f.before != nil {
+			f.before(ctx, j)
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 		}
 		if filepath.Base(j.Source) == f.failOn {
 			return nil, errors.New(j.Source + ": ffmpeg: broken")

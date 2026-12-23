@@ -640,7 +640,8 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 }
 
 // write adds the albums one after another, reporting each track, and returns
-// how many it added or replaced. An album
+// how many it added or replaced. While one album is written, the next is
+// converted (D37). An album
 // whose tracks can't be converted is passed over (nothing of it is written),
 // and the rest go on; the error at the end lists how many. A problem writing
 // to the drive stops the run.
@@ -650,13 +651,36 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 	var added, replaced, skipped, tracks int
 	var written int64
 	var failed []string
+	// The next album is converted while this one is written (its messages
+	// held back until its turn); it's stopped, and its folder removed, if the
+	// run ends first.
+	var next *preparing
+	defer func() { next.discard() }()
 	for i, it := range todo {
 		if ctx.Err() != nil {
 			say("Stopped. Albums added before this are complete.\n")
 			return added + replaced, ctx.Err()
 		}
 		say("\n[%d/%d] %s\n", i+1, len(todo), it.Album.Dir)
-		res, album, err := addOne(ctx, say, d, it, existing, pause, conv, int64(d.Free)-written) //nolint:gosec // free space fits
+		cur, ahead := next, next != nil
+		if !ahead {
+			cur = prepare(ctx, conv, it)
+		}
+		next = nil
+		cur.show(say)
+		album, stage, err := cur.wait()
+		if err != nil && ahead && ctx.Err() == nil {
+			// Converted alongside the last album's temporary files, it may
+			// have run out of room: try once more, now they're gone.
+			say("  trying again, now the last album's temporary files are gone\n")
+			cur = prepare(ctx, conv, it)
+			cur.show(say)
+			album, stage, err = cur.wait()
+		}
+		if err == nil && i+1 < len(todo) && len(todo[i+1].Convert) > 0 {
+			next = prepare(ctx, conv, todo[i+1])
+		}
+		res, err := addOne(ctx, say, d, album, stage, err, existing, pause, int64(d.Free)-written) //nolint:gosec // free space fits
 		var convErr *convertError
 		switch {
 		case err == nil:
@@ -727,13 +751,12 @@ type convertError struct{ err error }
 func (e *convertError) Error() string { return e.err.Error() }
 func (e *convertError) Unwrap() error { return e.err }
 
-// addOne converts an item's tracks, if it has any to convert, then writes it,
-// unless the files it now has need more than free bytes.
-func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, it transfer.Item, existing drive.Existing,
-	pause time.Duration, conv converter, free int64) (drive.Result, drive.Album, error) {
-	album, stage, err := convert(ctx, say, conv, it)
-	if err != nil {
-		return 0, album, &convertError{err}
+// addOne writes an album, converted (into stage, removed afterwards) unless
+// convErr says it couldn't be.
+func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, album drive.Album, stage string, convErr error,
+	existing drive.Existing, pause time.Duration, free int64) (drive.Result, error) {
+	if convErr != nil {
+		return 0, &convertError{convErr}
 	}
 	if stage != "" {
 		defer func() {
@@ -744,7 +767,7 @@ func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, it tr
 		}()
 	}
 	if need := album.Size(); need > free {
-		return 0, album, fmt.Errorf("not enough space on the drive once converted: it needs %s, and %s is left", size(need), size(free))
+		return 0, fmt.Errorf("not enough space on the drive once converted: it needs %s, and %s is left", size(need), size(free))
 	}
 	res, err := d.WriteAlbum(ctx, album, drive.Options{Existing: existing, Pause: pause,
 		Progress: func(p drive.Progress) {
@@ -752,7 +775,76 @@ func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, it tr
 				say("  %d/%d  %s\n", p.Index, p.Total, p.File)
 			}
 		}})
-	return res, album, err
+	return res, err
+}
+
+// preparing is an album being converted in the background.
+type preparing struct {
+	mu     sync.Mutex
+	held   []string             // messages, until shown
+	live   func(string, ...any) // where messages go once shown
+	done   chan struct{}        // closed when converted (or failed)
+	cancel context.CancelFunc   // stops the conversion
+	album  drive.Album
+	stage  string
+	err    error
+}
+
+// prepare starts converting an album's tracks (if any) in the background.
+func prepare(ctx context.Context, conv converter, it transfer.Item) *preparing {
+	ctx, cancel := context.WithCancel(ctx)
+	p := &preparing{done: make(chan struct{}), cancel: cancel}
+	go func() {
+		defer close(p.done)
+		defer func() {
+			// A crash here would end the run partway through writing the
+			// album before: it's this album's failure instead.
+			if r := recover(); r != nil {
+				p.err = fmt.Errorf("converting failed unexpectedly: %v", r)
+			}
+		}()
+		p.album, p.stage, p.err = convert(ctx, p.say, conv, it)
+	}()
+	return p
+}
+
+func (p *preparing) say(format string, a ...any) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.live != nil {
+		p.live(format, a...)
+		return
+	}
+	p.held = append(p.held, fmt.Sprintf(format, a...))
+}
+
+// show prints the messages so far, and from now on prints them as they come.
+func (p *preparing) show(say func(string, ...any)) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, m := range p.held {
+		say("%s", m)
+	}
+	p.held, p.live = nil, say
+}
+
+// wait waits for the conversion to finish.
+func (p *preparing) wait() (drive.Album, string, error) {
+	<-p.done
+	p.cancel()
+	return p.album, p.stage, p.err
+}
+
+// discard stops a conversion that won't be used, and removes its folder.
+func (p *preparing) discard() {
+	if p == nil {
+		return
+	}
+	p.cancel()
+	<-p.done
+	if p.stage != "" {
+		_ = os.RemoveAll(p.stage) // the computer's temporary folder: nothing the user made
+	}
 }
 
 // convert converts an item's tracks into a new staging folder on the computer

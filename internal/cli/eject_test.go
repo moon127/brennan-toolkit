@@ -10,10 +10,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
 )
 
@@ -265,5 +268,187 @@ func TestFreeSpaceAfterLock(t *testing.T) {
 	addEnv.driveFree = func(*drive.Drive) (uint64, error) { return 10, nil }
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err == nil || !strings.Contains(err.Error(), "not enough space") {
 		t.Errorf("%v", err)
+	}
+}
+
+// The next album is converted while one is written, and its messages wait
+// for its turn.
+func TestAddConvertsAhead(t *testing.T) {
+	lib := convertLibrary(t)
+	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
+	drv := fakeDrive(t, 1<<30)
+	first := filepath.Join(drv, "hardfi", "music", "Bjork   Homogenic")
+	var firstThere bool // when the second album's conversion began
+	conv := &fakeConverter{before: func(_ context.Context, j encode.Job) {
+		if filepath.Base(j.Source) == "01 Believe.flac" {
+			_, err := os.Stat(first)
+			firstThere = err == nil
+		}
+	}}
+	addEnv.converter = func(string, library.Prober) converter { return conv }
+	// The pause between tracks makes writing the first album take a while.
+	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, pause: 300 * time.Millisecond}, "")
+	if err != nil || firstThere {
+		t.Fatalf("%v; the first album was already written when the second began converting: %v\n%s", err, firstThere, out)
+	}
+	// The output reads as if one album were done after the other.
+	want := []string{"[1/2] Bjork   Homogenic", "converting 1 track", "converted 1/1  01 Hunter.flac", "1/2  Hunter.mp3",
+		"2/2  Joga.mp3", "[2/2] ", "converting 1 track", "converted 1/1  01 Believe.flac", "1/1  ", "Done: 2 album folders added"}
+	rest := out
+	for _, w := range want {
+		i := strings.Index(rest, w)
+		if i < 0 {
+			t.Fatalf("missing %q, in order, in:\n%s", w, out)
+		}
+		rest = rest[i+len(w):]
+	}
+}
+
+// Converting ahead needs room for two albums' temporary files: an album that
+// couldn't be converted alongside the last one is tried again on its own.
+func TestAddConvertsAgainInItsTurn(t *testing.T) {
+	lib := convertLibrary(t)
+	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
+	drv := fakeDrive(t, 1<<30)
+	tries := 0
+	conv := &fakeConverter{before: func(_ context.Context, j encode.Job) {
+		if filepath.Base(j.Source) == "01 Believe.flac" {
+			tries++
+		}
+	}}
+	conv.failOn = "01 Believe.flac"
+	addEnv.converter = func(string, library.Prober) converter {
+		return &onceFailing{fakeConverter: conv}
+	}
+	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
+	if err != nil || tries != 2 || !strings.Contains(out, "trying again, now the last album's temporary files are gone") ||
+		!strings.Contains(out, "Done: 2 album folders added") {
+		t.Errorf("%v, %d tries\n%s", err, tries, out)
+	}
+}
+
+// onceFailing fails its failOn track the first time only.
+type onceFailing struct {
+	*fakeConverter
+	failed bool
+}
+
+func (o *onceFailing) All(ctx context.Context, jobs []encode.Job, n int, done func(int, int64)) ([]int64, error) {
+	if !o.failed {
+		for _, j := range jobs {
+			if filepath.Base(j.Source) == o.failOn {
+				o.failed = true
+				return o.fakeConverter.All(ctx, jobs, n, done)
+			}
+		}
+	}
+	saved := o.failOn
+	o.failOn = ""
+	defer func() { o.failOn = saved }()
+	return o.fakeConverter.All(ctx, jobs, n, done)
+}
+
+// A crash while converting ahead is that album's failure, not the run's.
+func TestAddConvertPanics(t *testing.T) {
+	lib := convertLibrary(t)
+	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
+	drv := fakeDrive(t, 1<<30)
+	conv := &fakeConverter{before: func(_ context.Context, j encode.Job) {
+		if filepath.Base(j.Source) == "01 Believe.flac" {
+			panic("boom")
+		}
+	}}
+	addEnv.converter = func(string, library.Prober) converter { return conv }
+	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
+	if err == nil || err.Error() != "1 album folder couldn't be converted" || !strings.Contains(out, "converting failed unexpectedly: boom") ||
+		!strings.Contains(out, "Done: 1 album folder added") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// When the run stops while the next album is being converted, that
+// conversion is stopped and its temporary folder removed.
+func TestAddDiscardsTheNextAlbum(t *testing.T) {
+	lib := convertLibrary(t)
+	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
+	drv := fakeDrive(t, 1<<30)
+	var stages []string
+	staging := addEnv.staging
+	addEnv.staging = func() (string, error) {
+		dir, err := staging()
+		stages = append(stages, dir)
+		return dir, err
+	}
+	// The first album is too big once converted, which stops the run; the
+	// second is converting meanwhile, until it's stopped.
+	conv := &fakeConverter{size: 2 << 30, before: func(ctx context.Context, j encode.Job) {
+		if filepath.Base(j.Source) == "01 Believe.flac" {
+			<-ctx.Done()
+		}
+	}}
+	addEnv.converter = func(string, library.Prober) converter { return conv }
+	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
+	if err == nil || !strings.Contains(err.Error(), "not enough space on the drive once converted") || len(stages) != 2 {
+		t.Fatalf("%v %q\n%s", err, stages, out)
+	}
+	for _, s := range stages {
+		if _, err := os.Stat(s); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s left: %v", s, err)
+		}
+	}
+	if strings.Contains(out, "[2/2]") || strings.Contains(out, "01 Believe.flac") {
+		t.Errorf("the second album's messages shown:\n%s", out)
+	}
+}
+
+// Stopped after the next album has finished converting: its folder is removed.
+func TestAddDiscardsAConvertedNextAlbum(t *testing.T) {
+	lib := convertLibrary(t)
+	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
+	drv := fakeDrive(t, 1<<30)
+	var mu sync.Mutex
+	var stages []string
+	staging := addEnv.staging
+	addEnv.staging = func() (string, error) {
+		dir, err := staging()
+		mu.Lock()
+		stages = append(stages, dir)
+		mu.Unlock()
+		return dir, err
+	}
+	addEnv.converter = func(string, library.Prober) converter { return &fakeConverter{} }
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var out bytes.Buffer
+	w := writerFunc(func(b []byte) (int, error) {
+		out.Write(b)
+		if strings.Contains(string(b), "1/2  Hunter.mp3") {
+			// The first album is being written: wait for the second to be
+			// converted, then stop.
+			for range 500 {
+				mu.Lock()
+				n := len(stages)
+				var last string
+				if n == 2 {
+					last = stages[1]
+				}
+				mu.Unlock()
+				if entries, _ := os.ReadDir(last); n == 2 && len(entries) > 0 {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			cancel()
+		}
+		return len(b), nil
+	})
+	err := runAdd(ctx, []string{lib}, addFlags{to: drv, yes: true, pause: 100 * time.Millisecond}, strings.NewReader(""), w, io.Discard)
+	if !errors.Is(err, context.Canceled) || len(stages) != 2 {
+		t.Fatalf("%v %q\n%s", err, stages, out.String())
+	}
+	for _, s := range stages {
+		if _, err := os.Stat(s); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s left: %v", s, err)
+		}
 	}
 }

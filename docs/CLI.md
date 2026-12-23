@@ -190,7 +190,14 @@ same album given twice is added once.
 
 **Converting.** Before an album is written, its tracks to convert are converted
 with ffmpeg into a new folder in the system's temporary folder, as many at once as
-the computer has processors; the folder is deleted once the album is written. An MP3 is LAME CBR at
+the computer has processors; the folder is deleted once the album is written.
+While an album is written to the drive, the next album's conversion, if it
+needs one, runs too, so the temporary folder can hold two albums at once; its
+messages are shown when its turn comes, so the output reads one album after
+another. If that conversion fails (for example, the temporary folder had room
+for only one album), it's tried again in its turn, once the album before has been
+written and its folder deleted, and `trying again` is shown. If the run stops
+first, that conversion is stopped and its folder deleted. An MP3 is LAME CBR at
 `--bitrate`, 44.1 kHz stereo, ID3v2.3, with the source's tags (the file's and its
 audio stream's, where Ogg keeps them) and its attached picture copied unchanged
 as cover art (if ffmpeg can't copy it, the track is converted again without it). A WAV is `pcm_s16le`, 44.1 kHz, stereo, with

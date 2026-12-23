@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -18,13 +17,14 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 )
 
 // ejects records ejects, failing with err.
 func ejects(t *testing.T, err error) *[]string {
 	t.Helper()
 	var got []string
-	addEnv.eject = func(_ context.Context, d *drive.Drive) error {
+	pipeline.Env.Eject = func(_ context.Context, d *drive.Drive) error {
 		got = append(got, d.Root)
 		return err
 	}
@@ -95,53 +95,17 @@ func TestEjectCmd(t *testing.T) {
 		t.Error("music removed")
 	}
 	// Not a JB7 drive: refused, as for add.
-	addEnv.openDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, drive.ErrNoMusicDir }
+	pipeline.Env.OpenDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, drive.ErrNoMusicDir }
 	if err := runEject(context.Background(), drv, &out, io.Discard); err == nil || len(*got) != 1 {
 		t.Errorf("%v %q", err, *got)
 	}
 	// Through the command line.
-	addEnv.openDrive = func(string, device.Profile) (*drive.Drive, error) {
+	pipeline.Env.OpenDrive = func(string, device.Profile) (*drive.Drive, error) {
 		return &drive.Drive{Root: drv, Music: device.JB7().MusicPath(drv), Profile: device.JB7()}, nil
 	}
 	code, stdout, _ := run(t, []string{"eject", drv}, nil)
 	if code != 0 || !strings.Contains(stdout, "Ejected") {
 		t.Errorf("%d %s", code, stdout)
-	}
-}
-
-// Failures to tidy are harmless, so they're mentioned, not errors.
-func TestTidyFailed(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("needs Unix permissions")
-	}
-	drv := fakeDrive(t, 1<<30)
-	makeFiles(t, drv, "hardfi/music/A   B/.DS_Store")
-	dir := filepath.Join(drv, "hardfi", "music", "A   B")
-	if err := os.Chmod(dir, 0o555); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
-	var out strings.Builder
-	tidy(func(f string, a ...any) { fmt.Fprintf(&out, f, a...) },
-		&drive.Drive{Root: drv, Music: device.JB7().MusicPath(drv), Profile: device.JB7()}, false)
-	if !strings.Contains(out.String(), "couldn't remove hardfi/music/A   B/.DS_Store") {
-		t.Error(out.String())
-	}
-	// A drive gone read-only lists a few, not hundreds.
-	for i := range 8 {
-		makeFiles(t, drv, fmt.Sprintf("hardfi/music/C   D/x%d/Thumbs.db", i))
-	}
-	for i := range 8 {
-		_ = os.Chmod(filepath.Join(drv, "hardfi", "music", "C   D", fmt.Sprintf("x%d", i)), 0o555)
-		t.Cleanup(func() { _ = os.Chmod(filepath.Join(drv, "hardfi", "music", "C   D", fmt.Sprintf("x%d", i)), 0o755) })
-	}
-	out.Reset()
-	makeFiles(t, drv, ".Trashes/501/song.mp3")
-	tidy(func(f string, a ...any) { fmt.Fprintf(&out, f, a...) },
-		&drive.Drive{Root: drv, Music: device.JB7().MusicPath(drv), Profile: device.JB7()}, false)
-	if strings.Count(out.String(), "couldn't remove") != 5 || !strings.Contains(out.String(), "  and 4 more\n") ||
-		!strings.Contains(out.String(), "empty the Trash before ejecting") {
-		t.Error(out.String())
 	}
 }
 
@@ -159,7 +123,7 @@ func TestAddEjectAfterErrors(t *testing.T) {
 	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
 	drv := fakeDrive(t, 1<<30)
 	got := ejects(t, nil)
-	addEnv.converter = func(string, library.Prober) converter { return &fakeConverter{failOn: "01 Hunter.flac"} }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return &fakeConverter{failOn: "01 Hunter.flac"} }
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, eject: true}, "")
 	if err == nil || err.Error() != "1 album folder couldn't be converted" || len(*got) != 1 || !strings.Contains(out, "Restore Music") {
 		t.Errorf("%v %q\n%s", err, *got, out)
@@ -169,7 +133,7 @@ func TestAddEjectAfterErrors(t *testing.T) {
 	got = ejects(t, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	addEnv.converter = func(string, library.Prober) converter {
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter {
 		return &fakeConverter{cancel: cancel, err: errors.New("ffmpeg: exit status 255")}
 	}
 	var o bytes.Buffer
@@ -186,7 +150,7 @@ func TestDriveBusy(t *testing.T) {
 	fakeEnv(t, p)
 	drv := fakeDrive(t, 1<<30)
 	got := ejects(t, nil)
-	addEnv.lock = func(*drive.Drive) (func(), error) { return nil, drive.ErrBusy }
+	pipeline.Env.Lock = func(*drive.Drive) (func(), error) { return nil, drive.ErrBusy }
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); !errors.Is(err, drive.ErrBusy) {
 		t.Errorf("add: %v", err)
 	}
@@ -206,7 +170,7 @@ type locks struct{ taken, freed int }
 
 func (l *locks) fake(t *testing.T) {
 	t.Helper()
-	addEnv.lock = func(*drive.Drive) (func(), error) {
+	pipeline.Env.Lock = func(*drive.Drive) (func(), error) {
 		l.taken++
 		return func() { l.freed++ }, nil
 	}
@@ -220,7 +184,7 @@ func TestLockFreed(t *testing.T) {
 	var l locks
 	l.fake(t)
 	var order []string
-	addEnv.eject = func(context.Context, *drive.Drive) error {
+	pipeline.Env.Eject = func(context.Context, *drive.Drive) error {
 		order = append(order, fmt.Sprintf("eject (freed %d)", l.freed))
 		return nil
 	}
@@ -247,7 +211,7 @@ func TestLockFails(t *testing.T) {
 	fakeEnv(t, p)
 	drv := fakeDrive(t, 1<<30)
 	got := ejects(t, nil)
-	addEnv.lock = func(*drive.Drive) (func(), error) { return nil, errors.New("can't lock the drive: no locks available") }
+	pipeline.Env.Lock = func(*drive.Drive) (func(), error) { return nil, errors.New("can't lock the drive: no locks available") }
 	var out, errOut bytes.Buffer
 	err := runAdd(context.Background(), []string{lib}, addFlags{to: drv, yes: true}, strings.NewReader(""), &out, &errOut)
 	if err != nil || !strings.Contains(errOut.String(), "Warning: can't lock the drive: no locks available. Going on without it") ||
@@ -265,7 +229,7 @@ func TestFreeSpaceAfterLock(t *testing.T) {
 	lib, p := addLibrary(t)
 	fakeEnv(t, p)
 	drv := fakeDrive(t, 1<<30)
-	addEnv.driveFree = func(*drive.Drive) (uint64, error) { return 10, nil }
+	pipeline.Env.DriveFree = func(*drive.Drive) (uint64, error) { return 10, nil }
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err == nil || !strings.Contains(err.Error(), "not enough space") {
 		t.Errorf("%v", err)
 	}
@@ -285,7 +249,7 @@ func TestAddConvertsAhead(t *testing.T) {
 			firstThere = err == nil
 		}
 	}}
-	addEnv.converter = func(string, library.Prober) converter { return conv }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return conv }
 	// The pause between tracks makes writing the first album take a while.
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, pause: 300 * time.Millisecond}, "")
 	if err != nil || firstThere {
@@ -317,7 +281,7 @@ func TestAddConvertsAgainInItsTurn(t *testing.T) {
 		}
 	}}
 	conv.failOn = "01 Believe.flac"
-	addEnv.converter = func(string, library.Prober) converter {
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter {
 		return &onceFailing{fakeConverter: conv}
 	}
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
@@ -358,7 +322,7 @@ func TestAddConvertPanics(t *testing.T) {
 			panic("boom")
 		}
 	}}
-	addEnv.converter = func(string, library.Prober) converter { return conv }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return conv }
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
 	if err == nil || err.Error() != "1 album folder couldn't be converted" || !strings.Contains(out, "converting failed unexpectedly: boom") ||
 		!strings.Contains(out, "Done: 1 album folder added") {
@@ -373,8 +337,8 @@ func TestAddDiscardsTheNextAlbum(t *testing.T) {
 	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
 	drv := fakeDrive(t, 1<<30)
 	var stages []string
-	staging := addEnv.staging
-	addEnv.staging = func() (string, error) {
+	staging := pipeline.Env.Staging
+	pipeline.Env.Staging = func() (string, error) {
 		dir, err := staging()
 		stages = append(stages, dir)
 		return dir, err
@@ -386,7 +350,7 @@ func TestAddDiscardsTheNextAlbum(t *testing.T) {
 			<-ctx.Done()
 		}
 	}}
-	addEnv.converter = func(string, library.Prober) converter { return conv }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return conv }
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
 	if err == nil || !strings.Contains(err.Error(), "not enough space on the drive once converted") || len(stages) != 2 {
 		t.Fatalf("%v %q\n%s", err, stages, out)
@@ -408,15 +372,15 @@ func TestAddDiscardsAConvertedNextAlbum(t *testing.T) {
 	drv := fakeDrive(t, 1<<30)
 	var mu sync.Mutex
 	var stages []string
-	staging := addEnv.staging
-	addEnv.staging = func() (string, error) {
+	staging := pipeline.Env.Staging
+	pipeline.Env.Staging = func() (string, error) {
 		dir, err := staging()
 		mu.Lock()
 		stages = append(stages, dir)
 		mu.Unlock()
 		return dir, err
 	}
-	addEnv.converter = func(string, library.Prober) converter { return &fakeConverter{} }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return &fakeConverter{} }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var out bytes.Buffer

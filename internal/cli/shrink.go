@@ -16,6 +16,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/shrink"
 )
 
@@ -118,7 +119,7 @@ func shrinkOptions(dir string, f shrinkFlags) (shrink.Options, error) {
 			return o, err
 		}
 		// --out may not exist yet: judged by its nearest folder that does.
-		if within(existingParent(o.Out), o.Root) || within(o.Root, o.Out) {
+		if pipeline.Within(existingParent(o.Out), o.Root) || pipeline.Within(o.Root, o.Out) {
 			return o, fmt.Errorf("--out %s: use a folder outside %s, and not holding it", f.out, dir)
 		}
 	}
@@ -196,7 +197,7 @@ func runShrink(ctx context.Context, dir string, f shrinkFlags, stdin io.Reader, 
 		return nil
 	}
 	where := cmp.Or(o.Out, o.Root)
-	if free, err := addEnv.freeSpace(existingParent(where)); err == nil && uint64(need) > free { //nolint:gosec // sizes are positive
+	if free, err := pipeline.Env.FreeSpace(existingParent(where)); err == nil && uint64(need) > free { //nolint:gosec // sizes are positive
 		return fmt.Errorf("not enough space: the copies need about %s at once, and %s is free on the disk holding %s",
 			size(need), size(int64(free)), where) //nolint:gosec // free space fits
 	}
@@ -261,16 +262,9 @@ func existingParent(path string) string {
 	}
 }
 
-// checkConverter tries the ffmpeg on each target before anything is written.
+// checkConverter tries ffmpeg on each target before anything is written.
 func checkConverter(ctx context.Context, check func(context.Context, []encode.Target) error, ts []encode.Target, ff string) error {
-	if err := check(ctx, ts); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("%w.\nThe ffmpeg used is %s. Use the ffmpeg that comes with Brennan Toolkit (keep it in the same\n"+
-			"folder as brennan), or give a newer one (version 5.1 or later, with LAME) with --ffmpeg", err, ff)
-	}
-	return nil
+	return pipeline.CheckConverter(ctx, check, ts, ff, "with --ffmpeg")
 }
 
 // showShrinkPlan lists what a run will do, album by album, and returns the

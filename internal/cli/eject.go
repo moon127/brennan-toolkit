@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 )
 
 func newEjectCmd() *cobra.Command {
@@ -26,17 +27,11 @@ func newEjectCmd() *cobra.Command {
 }
 
 func runEject(ctx context.Context, path string, stdout, stderr io.Writer) error {
-	p := device.JB7()
-	d, err := addEnv.openDrive(path, p)
-	if err != nil {
-		return driveError(path, p, err)
-	}
-	unlock, err := lockDrive(stderr, d)
+	warn := func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, format, a...) }
+	session, err := pipeline.Open(path, device.JB7(), true, warn)
 	if err != nil {
 		return err
 	}
-	defer unlock()
-	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
-	tidy(say, d, true)
-	return ejectDrive(ctx, say, d)
+	defer session.Close()
+	return session.Eject(ctx, func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) })
 }

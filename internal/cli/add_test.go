@@ -19,8 +19,8 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
-	"github.com/moon127/brennan-toolkit/internal/transfer"
 )
 
 // fakeDrive makes a JB7 drive in a temp folder and has add open it as FAT,
@@ -31,9 +31,9 @@ func fakeDrive(t *testing.T, free uint64, warnings ...string) string {
 	if err := os.MkdirAll(filepath.Join(root, "hardfi", "music"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	orig := addEnv
-	t.Cleanup(func() { addEnv = orig })
-	addEnv.openDrive = func(path string, p device.Profile) (*drive.Drive, error) {
+	orig, origPipe := addEnv, pipeline.Env
+	t.Cleanup(func() { addEnv, pipeline.Env = orig, origPipe })
+	pipeline.Env.OpenDrive = func(path string, p device.Profile) (*drive.Drive, error) {
 		if path != root {
 			return nil, fmt.Errorf("opened %s, not the drive", path)
 		}
@@ -41,13 +41,13 @@ func fakeDrive(t *testing.T, free uint64, warnings ...string) string {
 			Warnings: warnings}, nil
 	}
 	addEnv.interactive = func(io.Reader) bool { return false }
-	addEnv.converter = func(string, library.Prober) converter { return &fakeConverter{} }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return &fakeConverter{} }
 	stage := t.TempDir()
-	addEnv.staging = func() (string, error) { return os.MkdirTemp(stage, "c") }
-	addEnv.freeSpace = func(string) (uint64, error) { return 1 << 40, nil }
-	addEnv.eject = func(context.Context, *drive.Drive) error { return errors.New("not expected to eject") }
-	addEnv.lock = func(*drive.Drive) (func(), error) { return func() {}, nil }
-	addEnv.driveFree = func(*drive.Drive) (uint64, error) { return free, nil }
+	pipeline.Env.Staging = func() (string, error) { return os.MkdirTemp(stage, "c") }
+	pipeline.Env.FreeSpace = func(string) (uint64, error) { return 1 << 40, nil }
+	pipeline.Env.Eject = func(context.Context, *drive.Drive) error { return errors.New("not expected to eject") }
+	pipeline.Env.Lock = func(*drive.Drive) (func(), error) { return func() {}, nil }
+	pipeline.Env.DriveFree = func(*drive.Drive) (uint64, error) { return free, nil }
 	return root
 }
 
@@ -274,7 +274,7 @@ func TestAddDriveErrors(t *testing.T) {
 		fmt.Errorf("x is exfat: %w", drive.ErrNotFAT): `x is exfat: drive isn't FAT32.` + "\n" + `The Brennan JB7 needs a drive formatted as FAT32 (on a Mac, "MS-DOS (FAT)")`,
 		errors.New("boom"):                            "can't use /v: boom",
 	} {
-		addEnv.openDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, err }
+		pipeline.Env.OpenDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, err }
 		if _, got := addRun(t, []string{lib}, addFlags{to: "/v", yes: true, existing: "skip", kind: "auto"}, ""); got == nil ||
 			!strings.Contains(got.Error(), want) {
 			t.Errorf("%v: %v, want %q", err, got, want)
@@ -307,7 +307,7 @@ func TestAddFFmpegMissing(t *testing.T) {
 	lib, p := addLibrary(t)
 	fakeEnv(t, p)
 	drv := fakeDrive(t, 1<<30)
-	env.check = func(context.Context, string) error { return errors.New("exec format error") }
+	pipeline.Env.Check = func(context.Context, string) error { return errors.New("exec format error") }
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, existing: "skip", kind: "auto"}, ""); err == nil ||
 		!strings.Contains(err.Error(), "won't run") {
 		t.Errorf("err = %v", err)
@@ -390,8 +390,8 @@ func TestWithin(t *testing.T) {
 		dir: true, sub: true, filepath.Join(dir, "A"): true,
 		filepath.Dir(dir): false, dir + "x": false, t.TempDir(): false,
 	} {
-		if got := within(path, dir); got != want {
-			t.Errorf("within(%s, %s) = %v", path, dir, got)
+		if got := pipeline.Within(path, dir); got != want {
+			t.Errorf("pipeline.Within(%s, %s) = %v", path, dir, got)
 		}
 	}
 }
@@ -545,7 +545,7 @@ func TestAddMoreDriveErrors(t *testing.T) {
 		fmt.Errorf("x: %w; give the drive", drive.ErrInsideMusic): "inside the drive's music folder",
 		fmt.Errorf("stat: %w", fs.ErrNotExist):                    "is the drive plugged in?",
 	} {
-		addEnv.openDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, err }
+		pipeline.Env.OpenDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, err }
 		if _, got := addRun(t, []string{lib}, addFlags{to: "/v", yes: true, existing: "skip", kind: "auto"}, ""); got == nil ||
 			!strings.Contains(got.Error(), want) {
 			t.Errorf("%v: %v, want %q", err, got, want)
@@ -589,7 +589,7 @@ func TestAddConverts(t *testing.T) {
 	}
 
 	conv := &fakeConverter{}
-	addEnv.converter = func(string, library.Prober) converter { return conv }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return conv }
 	out, err = addRun(t, []string{lib}, addFlags{to: drv, yes: true, existing: "skip", kind: "auto", bitrate: "192"}, "")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -659,7 +659,7 @@ func TestAddConvertFails(t *testing.T) {
 	makeFiles(t, lib, "Cher/Believe/01 Believe.flac")
 	drv := fakeDrive(t, 1<<30)
 	conv := &fakeConverter{failOn: "01 Hunter.flac"}
-	addEnv.converter = func(string, library.Prober) converter { return conv }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return conv }
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
 	if err == nil || err.Error() != "1 album folder couldn't be converted" {
 		t.Errorf("err = %v\n%s", err, out)
@@ -684,13 +684,13 @@ func TestAddConvertFails(t *testing.T) {
 
 	// Everything fails: no eject line, since nothing was added.
 	drv = fakeDrive(t, 1<<30)
-	addEnv.converter = func(string, library.Prober) converter { return &fakeConverter{err: errors.New("broken")} }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return &fakeConverter{err: errors.New("broken")} }
 	out, err = addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
 	if err == nil || err.Error() != "2 album folders couldn't be converted" || strings.Contains(out, "Restore Music") {
 		t.Errorf("all fail: %v\n%s", err, out)
 	}
 
-	addEnv.staging = func() (string, error) { return "", errors.New("disk full") }
+	pipeline.Env.Staging = func() (string, error) { return "", errors.New("disk full") }
 	if out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err == nil ||
 		!strings.Contains(out, "can't make a folder to convert in: disk full") {
 		t.Errorf("staging: %v\n%s", err, out)
@@ -704,7 +704,7 @@ func TestAddCtrlCDuringConversion(t *testing.T) {
 	drv := fakeDrive(t, 1<<30)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	addEnv.converter = func(string, library.Prober) converter {
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter {
 		return &fakeConverter{cancel: cancel, err: errors.New("ffmpeg: exit status 255")}
 	}
 	var out bytes.Buffer
@@ -717,7 +717,7 @@ func TestAddCtrlCDuringConversion(t *testing.T) {
 func TestAddChecksTheConverter(t *testing.T) {
 	lib := convertLibrary(t)
 	drv := fakeDrive(t, 1<<30)
-	addEnv.converter = func(string, library.Prober) converter {
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter {
 		return &fakeConverter{checkErr: fmt.Errorf("%w (to MP3 320k): Option 'ochl' not found", encode.ErrTooOld)}
 	}
 	_, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
@@ -729,7 +729,7 @@ func TestAddChecksTheConverter(t *testing.T) {
 		t.Errorf("wrote %q", names)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	addEnv.converter = func(string, library.Prober) converter {
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter {
 		cancel()
 		return &fakeConverter{checkErr: errors.New("killed")}
 	}
@@ -748,7 +748,7 @@ func TestAddBitrateWithWAV(t *testing.T) {
 func TestAddTemporaryFolderSpace(t *testing.T) {
 	lib := convertLibrary(t)
 	drv := fakeDrive(t, 1<<30)
-	addEnv.freeSpace = func(string) (uint64, error) { return 1000, nil }
+	pipeline.Env.FreeSpace = func(string) (uint64, error) { return 1000, nil }
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
 	if err == nil || !strings.Contains(out, "has 1.0 KB free, and converting this album needs about 2.") ||
 		!strings.Contains(out, "set TMPDIR") {
@@ -764,7 +764,7 @@ func TestAddTemporaryFolderSpace(t *testing.T) {
 func TestAddDriveSpaceAfterConverting(t *testing.T) {
 	lib := convertLibrary(t)
 	drv := fakeDrive(t, 5<<20)
-	addEnv.converter = func(string, library.Prober) converter { return &fakeConverter{size: 6 << 20} }
+	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return &fakeConverter{size: 6 << 20} }
 	_, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
 	if err == nil || !strings.Contains(err.Error(), "not enough space on the drive once converted: it needs 6.") {
 		t.Errorf("err = %v", err)
@@ -774,38 +774,10 @@ func TestAddDriveSpaceAfterConverting(t *testing.T) {
 	}
 }
 
-func TestNewStaging(t *testing.T) {
-	tmp := t.TempDir()
-	t.Setenv("TMPDIR", tmp)
-	t.Setenv("TEMP", tmp)
-	t.Setenv("TMP", tmp)
-	old := filepath.Join(tmp, stagingPrefix+"old")
-	recent := filepath.Join(tmp, stagingPrefix+"recent")
-	for _, d := range []string{old, recent} {
-		if err := os.Mkdir(d, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	day := time.Now().Add(-25 * time.Hour)
-	if err := os.Chtimes(old, day, day); err != nil {
-		t.Fatal(err)
-	}
-	dir, err := newStaging()
-	if err != nil || !strings.HasPrefix(filepath.Base(dir), stagingPrefix) {
-		t.Fatalf("%s %v", dir, err)
-	}
-	if _, err := os.Stat(old); !errors.Is(err, fs.ErrNotExist) {
-		t.Error("a day-old folder wasn't removed")
-	}
-	if _, err := os.Stat(recent); err != nil {
-		t.Error("a recent one was removed (another run may be using it)")
-	}
-}
-
 func TestAddChecksFFmpegBeforeConverting(t *testing.T) {
 	lib := convertLibrary(t)
 	drv := fakeDrive(t, 1<<30)
-	env.check = func(_ context.Context, path string) error {
+	pipeline.Env.Check = func(_ context.Context, path string) error {
 		if path == "ffmpeg" {
 			return errors.New("exec format error")
 		}
@@ -818,7 +790,7 @@ func TestAddChecksFFmpegBeforeConverting(t *testing.T) {
 	// Nothing to convert: ffmpeg isn't needed.
 	plain, p := addLibrary(t)
 	fakeEnv(t, p)
-	env.check = func(_ context.Context, path string) error {
+	pipeline.Env.Check = func(_ context.Context, path string) error {
 		if path == "ffmpeg" {
 			return errors.New("exec format error")
 		}
@@ -835,21 +807,5 @@ func TestAddConvertSpaceIsAnEstimate(t *testing.T) {
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err == nil ||
 		!strings.Contains(err.Error(), "the albums need about 2.") {
 		t.Errorf("err = %v", err)
-	}
-}
-
-func TestConvertNote(t *testing.T) {
-	mp3, wav := encode.Target{Format: encode.MP3}, encode.Target{Format: encode.CDWAV}
-	files := make([]drive.File, 3)
-	all := transfer.Item{Album: drive.Album{Files: files}, Convert: []transfer.Convert{{Target: mp3}, {Target: mp3}, {Target: mp3}}}
-	if got := convertNote(all); got != "converted to MP3 320k" {
-		t.Errorf("all: %q", got)
-	}
-	mixed := transfer.Item{Album: drive.Album{Files: files}, Convert: []transfer.Convert{{Target: mp3}, {Target: wav}, {Target: mp3}}}
-	if got := convertNote(mixed); got != "2 tracks converted to MP3 320k, 1 to CD-quality WAV" {
-		t.Errorf("mixed: %q", got)
-	}
-	if got := convertCounts(mixed, ""); got != "2 tracks to MP3 320k, 1 to CD-quality WAV" {
-		t.Errorf("progress: %q", got)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/transfer"
 )
 
@@ -147,10 +148,10 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 		if mb != nil {
 			r, err := idfile.Lookup(ctx, mb, ask, a, parts, idfile.Options{Shows: p.Shows, Fallback: true, Ask: f.ask})
 			if err != nil {
-				if ctx.Err() != nil || errors.Is(err, errNoAnswer) {
+				if ctx.Err() != nil || errors.Is(err, pipeline.ErrNoAnswer) {
 					return cmp.Or(ctx.Err(), err)
 				}
-				if offline(err) {
+				if pipeline.Offline(err) {
 					say("\nDone: %s written before stopping.\n", plural(written, "id file"))
 					return fmt.Errorf("%w: stopped at %s", err, name)
 				}
@@ -162,7 +163,7 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 				say("%s: no id file written: %s\n", name, r.Note)
 				continue
 			}
-			in, from = r.Infos[0], describe(r)
+			in, from = r.Infos[0], pipeline.Describe(r)
 		}
 		text := p.IDText(in)
 		if f.dryRun {
@@ -190,39 +191,6 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 	return nil
 }
 
-// describe says where a result's details came from.
-func describe(r idfile.Result) string {
-	switch r.Source {
-	case idfile.FromMusicBrainz:
-		s := "MusicBrainz (" + strings.Join(nonEmpty(r.Release.Title, r.Release.Artist, r.Release.Year, r.Release.Genre), ", ") + ")"
-		switch {
-		case r.Release.Year == "" && r.Release.Genre == "":
-			s += ", with the year and genre from its tags"
-		case r.Release.Year == "":
-			s += ", with the year from its tags"
-		case r.Release.Genre == "":
-			s += ", with the genre from its tags"
-		}
-		if r.Note != "" {
-			s += "; " + r.Note
-		}
-		return s
-	case idfile.FromFallback:
-		return "its tags, with year 1970 and genre Unknown where it has none"
-	}
-	return "its tags"
-}
-
-func nonEmpty(ss ...string) []string {
-	var out []string
-	for _, s := range ss {
-		if s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 // indent shows an id file's lines, without its CR CR LF endings.
 func indent(b []byte) string {
 	var out strings.Builder
@@ -248,76 +216,12 @@ func writeIDFile(path string, b []byte) error {
 	return err
 }
 
-// lookUpIDFiles gets MusicBrainz details for the albums about to be added
-// (add --id-files musicbrainz). An album keeps its own id file if it has one
-// (ID-2), and keeps the details from its tags if MusicBrainz can't be asked or
-// nothing is chosen. items is the whole plan, for each album's discs.
-func lookUpIDFiles(ctx context.Context, say func(string, ...any), mb idfile.Finder, ask idfile.Asker, p device.Profile,
-	items, todo []transfer.Item) error {
-	done := map[*library.Album]bool{}
-	down := false // MusicBrainz can't be reached: the rest keep their tags
-	for _, it := range todo {
-		a := it.Source
-		if done[a] || it.KeptInfo || it.Album.Info == nil {
-			continue
-		}
-		done[a] = true
-		if down {
-			continue
-		}
-		var parts []library.Part
-		for _, x := range items {
-			if x.Source == a {
-				parts = append(parts, x.Part)
-			}
-		}
-		name := filepath.Base(a.Dir)
-		r, err := idfile.Lookup(ctx, mb, ask, a, parts, idfile.Options{Shows: p.Shows})
-		if err != nil {
-			if ctx.Err() != nil || errors.Is(err, errNoAnswer) {
-				return cmp.Or(ctx.Err(), err)
-			}
-			if offline(err) {
-				say("%s, so this album and the rest have id files from their tags\n", err)
-				down = true
-				continue
-			}
-			say("%s: couldn't look it up on MusicBrainz (%v), so its id file is from its tags\n", name, err)
-			continue
-		}
-		if r.Source == idfile.Skipped {
-			say("%s: its id file is from its tags (%s)\n", name, r.Note)
-			continue
-		}
-		say("%s: id file from %s\n", name, describe(r))
-		for i := range todo {
-			if todo[i].Source != a {
-				continue
-			}
-			for j, part := range parts {
-				if part.Disc == todo[i].Part.Disc {
-					todo[i].Album.Info = p.IDText(r.Infos[j])
-				}
-			}
-		}
-	}
-	return nil
-}
-
-// offline: MusicBrainz can't be asked now, so there's no point asking about
-// the next album either.
-func offline(err error) bool {
-	return errors.Is(err, musicbrainz.ErrUnreachable) || errors.Is(err, musicbrainz.ErrBusy)
-}
-
 // prompter asks at the terminal.
 type prompter struct {
 	ctx context.Context
 	say func(string, ...any)
 	in  *lines
 }
-
-var errNoAnswer = errors.New("stopped: no answer was given")
 
 func (p prompter) Pick(question string, choices []string, def int) (int, error) {
 	p.say("\n%s\n", question)
@@ -333,7 +237,7 @@ func (p prompter) Pick(question string, choices []string, def int) (int, error) 
 		}
 		s, err := p.in.ask(p.ctx)
 		if errors.Is(err, io.EOF) {
-			return 0, errNoAnswer
+			return 0, pipeline.ErrNoAnswer
 		}
 		if err != nil {
 			return 0, err
@@ -354,7 +258,7 @@ func (p prompter) Confirm(question string) (bool, error) {
 		p.say("\n%s [Y/n] ", question)
 		s, err := p.in.ask(p.ctx)
 		if errors.Is(err, io.EOF) {
-			return false, errNoAnswer
+			return false, pipeline.ErrNoAnswer
 		}
 		if err != nil {
 			return false, err
@@ -378,7 +282,7 @@ func (p prompter) Name(question, def string) (string, error) {
 	}
 	s, err := p.in.ask(p.ctx)
 	if errors.Is(err, io.EOF) {
-		return "", errNoAnswer
+		return "", pipeline.ErrNoAnswer
 	}
 	if err != nil {
 		return "", err

@@ -13,6 +13,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 	"github.com/moon127/brennan-toolkit/internal/shrink"
 )
@@ -59,10 +60,10 @@ func shrinkLibrary(t *testing.T, conv *fakeShrinker) string {
 	fakeEnv(t, fakeProber{infos: map[string]probe.Info{
 		"01 Hunter.wav": cdWAV, "02 Joga.wav": cdWAV, "01 Here With Me.m4a": alacInfo,
 	}})
-	origAdd, origShrink := addEnv, shrinkEnv
-	t.Cleanup(func() { addEnv, shrinkEnv = origAdd, origShrink })
+	origAdd, origShrink, origPipe := addEnv, shrinkEnv, pipeline.Env
+	t.Cleanup(func() { addEnv, shrinkEnv, pipeline.Env = origAdd, origShrink, origPipe })
 	addEnv.interactive = func(io.Reader) bool { return false }
-	addEnv.freeSpace = func(string) (uint64, error) { return 1 << 40, nil }
+	pipeline.Env.FreeSpace = func(string) (uint64, error) { return 1 << 40, nil }
 	shrinkEnv.converter = func(string, library.Prober) shrinkConverter { return conv }
 	shrinkEnv.workers = func() int { return 1 }
 	return root
@@ -210,7 +211,7 @@ func TestShrinkChecks(t *testing.T) {
 		t.Errorf("old ffmpeg: %d %s", code, errOut)
 	}
 	root = shrinkLibrary(t, &fakeShrinker{})
-	addEnv.freeSpace = func(string) (uint64, error) { return 10, nil }
+	pipeline.Env.FreeSpace = func(string) (uint64, error) { return 10, nil }
 	if code, _, errOut := run(t, []string{"shrink", root, "--yes"}, nil); code == 0 || !strings.Contains(errOut, "not enough space") {
 		t.Errorf("space: %d %s", code, errOut)
 	}

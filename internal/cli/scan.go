@@ -21,6 +21,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/ffmpeg"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 )
 
@@ -30,10 +31,6 @@ type scanEnv struct {
 	prober     func(ffprobe string) library.Prober
 	isTerminal func(io.Writer) bool
 	now        func() time.Time
-	// check runs ffprobe once before a scan: one that starts but can't work
-	// (the wrong architecture, blocked by antivirus) would otherwise fail every
-	// file, which looks like damaged or protected music.
-	check func(ctx context.Context, ffprobe string) error
 }
 
 var env = scanEnv{
@@ -41,10 +38,6 @@ var env = scanEnv{
 	prober:     func(p string) library.Prober { return probe.Prober{FFprobe: p} },
 	isTerminal: isTerminal,
 	now:        time.Now,
-	check: func(ctx context.Context, ffprobe string) error {
-		_, err := ffmpeg.Version(ctx, ffmpeg.Exec{}, ffprobe)
-		return err
-	},
 }
 
 // isTerminal: w is a console or terminal, so a progress line can be redrawn.
@@ -163,16 +156,8 @@ func startProber(ctx context.Context, configured string) (library.Prober, ffmpeg
 	return namedProber{env.prober(tools.FFprobe), tools.FFprobe}, tools, nil
 }
 
-// checkTool checks ffmpeg or ffprobe runs.
-func checkTool(ctx context.Context, path string) error {
-	if err := env.check(ctx, path); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return fmt.Errorf("%s (%s) won't run: %w", strings.TrimSuffix(filepath.Base(path), ".exe"), path, err)
-	}
-	return nil
-}
+// checkTool checks ffmpeg or ffprobe runs (see pipeline.CheckTool).
+func checkTool(ctx context.Context, path string) error { return pipeline.CheckTool(ctx, path) }
 
 // namedProber remembers where ffprobe is, for messages.
 type namedProber struct {
@@ -534,49 +519,6 @@ func joinNote(a, b string) string {
 	return a + "; " + b
 }
 
-func plural(n int, word string) string {
-	if n == 1 {
-		return "1 " + word
-	}
-	return count(n) + " " + word + "s"
-}
-
-// count writes n with thousands separators: 12,345.
-func count(n int) string {
-	s := fmt.Sprint(n)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return s
-}
-
-func size(b int64) string {
-	units := []string{"bytes", "KB", "MB", "GB", "TB"}
-	v, i := float64(b), 0
-	for v >= 1000 && i < len(units)-1 {
-		v /= 1000
-		i++
-	}
-	if i == 0 {
-		return fmt.Sprintf("%d bytes", b)
-	}
-	return fmt.Sprintf("%.1f %s", v, units[i])
-}
-
-func duration(d time.Duration) string {
-	m := int(d.Round(time.Minute).Minutes())
-	days, hours, mins := m/(24*60), m/60%24, m%60
-	switch {
-	case days > 0:
-		return fmt.Sprintf("%d d %d h", days, hours)
-	case hours > 0:
-		return fmt.Sprintf("%d h %d min", hours, mins)
-	case mins == 0:
-		return "under 1 min"
-	}
-	return fmt.Sprintf("%d min", mins)
-}
-
 // --- JSON
 
 type jsonLibrary struct {
@@ -692,3 +634,9 @@ func writeJSON(w io.Writer, lib *library.Library) error {
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)
 }
+
+// plural, count, size and duration write numbers for people (see pipeline).
+func plural(n int, word string) string { return pipeline.Plural(n, word) }
+func count(n int) string               { return pipeline.Count(n) }
+func size(b int64) string              { return pipeline.Size(b) }
+func duration(d time.Duration) string  { return pipeline.Duration(d) }

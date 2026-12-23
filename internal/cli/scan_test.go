@@ -18,6 +18,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/ffmpeg"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 )
 
@@ -42,11 +43,12 @@ func (f fakeProber) Probe(_ context.Context, path string) (probe.Info, error) {
 func fakeEnv(t *testing.T, p library.Prober) {
 	t.Helper()
 	orig := env
-	t.Cleanup(func() { env = orig })
+	origPipe := pipeline.Env
+	t.Cleanup(func() { env, pipeline.Env = orig, origPipe })
 	env.find = func(string) (ffmpeg.Tools, error) { return ffmpeg.Tools{FFmpeg: "ffmpeg", FFprobe: "ffprobe"}, nil }
 	env.prober = func(string) library.Prober { return p }
 	env.isTerminal = func(io.Writer) bool { return false }
-	env.check = func(context.Context, string) error { return nil }
+	pipeline.Env.Check = func(context.Context, string) error { return nil }
 }
 
 func makeFiles(t *testing.T, root string, names ...string) {
@@ -221,7 +223,7 @@ func TestScanFFmpegErrors(t *testing.T) {
 	}
 	// An ffprobe that starts but can't work stops the scan before it begins.
 	fakeEnv(t, p)
-	env.check = func(context.Context, string) error { return errors.New("exec format error") }
+	pipeline.Env.Check = func(context.Context, string) error { return errors.New("exec format error") }
 	if code, _, errOut := run(t, []string{"scan", root}, nil); code != 1 || errOut != "Error: ffprobe (ffprobe) won't run: exec format error\n" {
 		t.Errorf("check: code %d, %q", code, errOut)
 	}
@@ -465,12 +467,12 @@ func TestProtectedTypeCantBeConverted(t *testing.T) {
 // The check before a scan: a real one against a program that isn't ffprobe.
 func TestCheckFFprobe(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	if err := env.check(ctx, filepath.Join(t.TempDir(), "none")); err == nil {
+	if err := pipeline.Env.Check(ctx, filepath.Join(t.TempDir(), "none")); err == nil {
 		t.Error("a missing ffprobe passed the check")
 	}
 	root, p := testLibrary(t)
 	fakeEnv(t, p)
-	env.check = func(context.Context, string) error { cancel(); return errors.New("signal: interrupt") }
+	pipeline.Env.Check = func(context.Context, string) error { cancel(); return errors.New("signal: interrupt") }
 	if err := runScan(ctx, root, scanFlags{kind: "auto", minTracks: 4}, io.Discard, io.Discard); !errors.Is(err, context.Canceled) {
 		t.Errorf("cancelled check: %v", err)
 	}

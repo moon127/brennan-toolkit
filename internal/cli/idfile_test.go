@@ -13,6 +13,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 )
 
@@ -57,8 +58,8 @@ func idLibrary(t *testing.T) string {
 	fakeEnv(t, fakeProber{infos: map[string]probe.Info{
 		"01 Here With Me.mp3": {Codec: "mp3", Tags: probe.Tags{Title: "Here With Me", Artist: "Dido", Album: "No Angel", Track: 1, Year: 1999}},
 	}})
-	orig := addEnv
-	t.Cleanup(func() { addEnv = orig })
+	orig, origPipe := addEnv, pipeline.Env
+	t.Cleanup(func() { addEnv, pipeline.Env = orig, origPipe })
 	addEnv.interactive = func(io.Reader) bool { return false }
 	return root
 }
@@ -161,13 +162,13 @@ func TestIDFileAsks(t *testing.T) {
 		}
 	}
 	// Running out of answers stops.
-	if _, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "musicbrainz"}, ""); !errors.Is(err, errNoAnswer) {
+	if _, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "musicbrainz"}, ""); !errors.Is(err, pipeline.ErrNoAnswer) {
 		t.Errorf("%v", err)
 	}
-	if _, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "musicbrainz"}, "0\n"); !errors.Is(err, errNoAnswer) {
+	if _, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "musicbrainz"}, "0\n"); !errors.Is(err, pipeline.ErrNoAnswer) {
 		t.Errorf("%v", err)
 	}
-	if _, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "musicbrainz"}, "0\n-\n"); !errors.Is(err, errNoAnswer) {
+	if _, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "musicbrainz"}, "0\n-\n"); !errors.Is(err, pipeline.ErrNoAnswer) {
 		t.Errorf("%v", err)
 	}
 }
@@ -227,7 +228,7 @@ func TestPrompterName(t *testing.T) {
 			t.Errorf("%q %v, want %q", got, err, want)
 		}
 	}
-	if _, err := p.Name("q", ""); !errors.Is(err, errNoAnswer) {
+	if _, err := p.Name("q", ""); !errors.Is(err, pipeline.ErrNoAnswer) {
 		t.Errorf("%v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -298,7 +299,7 @@ func TestAddIDFiles(t *testing.T) {
 		t.Errorf("%v\n%s", err, out)
 	}
 	// ...and no answer to the question: nothing is written.
-	if _, err = addRun(t, []string{lib}, addFlags{to: drv, existing: "replace", idFiles: "musicbrainz"}, "y\n"); !errors.Is(err, errNoAnswer) {
+	if _, err = addRun(t, []string{lib}, addFlags{to: drv, existing: "replace", idFiles: "musicbrainz"}, "y\n"); !errors.Is(err, pipeline.ErrNoAnswer) {
 		t.Errorf("%v", err)
 	}
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, idFiles: "cddb"}, ""); err == nil ||
@@ -460,12 +461,12 @@ func TestDescribe(t *testing.T) {
 	for year, want := range map[string]string{"": "MusicBrainz (T, A), with the year and genre from its tags",
 		"1999": "MusicBrainz (T, A, 1999), with the genre from its tags"} {
 		r.Release.Year = year
-		if got := describe(r); got != want {
+		if got := pipeline.Describe(r); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}
 	r.Release.Year, r.Release.Genre = "", "Pop"
-	if got := describe(r); got != "MusicBrainz (T, A, Pop), with the year from its tags" {
+	if got := pipeline.Describe(r); got != "MusicBrainz (T, A, Pop), with the year from its tags" {
 		t.Error(got)
 	}
 }

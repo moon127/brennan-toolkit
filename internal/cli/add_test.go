@@ -38,7 +38,7 @@ func fakeDrive(t *testing.T, free uint64, warnings ...string) string {
 			return nil, fmt.Errorf("opened %s, not the drive", path)
 		}
 		return &drive.Drive{Root: root, Music: p.MusicPath(root), Format: "msdos", Free: free, Profile: p,
-			Warnings: warnings}, nil
+			Warnings: warnings, ShortNamesLong: drive.ShortNamesGetLongEntries}, nil
 	}
 	addEnv.interactive = func(io.Reader) bool { return false }
 	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return &fakeConverter{} }

@@ -21,7 +21,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan scan FOLDER` | Reports what's in a music folder. Changes nothing |
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
-| `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz |
+| `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
 | `brennan eject DRIVE` | Tidies up a JB7 drive and ejects it, ready to unplug |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
@@ -231,7 +231,7 @@ and the new album gets the next free ` (n)` name.
 
 **How it writes.** Albums are written one after another, each into
 `hardfi/music/Brennan Toolkit unfinished album` (a leftover from an interrupted
-run is deleted first): the `id` file, then the tracks, one at a time in play order,
+run is deleted first): the `id` file (from Linux only), then the tracks, one at a time in play order,
 each flushed to the drive and its size checked before the next starts. On a Mac,
 the `._` file macOS makes beside each new file is deleted before the next file is
 written. The folder must then hold exactly those files; with `--existing replace`
@@ -255,13 +255,17 @@ FAT32-illegal characters are dropped, `_` becomes `-`, Windows device names
 gets ` (2)`. Names over 255 UTF-16 units are shortened, the title first, never the
 ` CDn` or suffix.
 
-**The `id` file.** Made from the tags: `Artist / Album` (or `Various / Album`),
+**The `id` file.** Written only from Linux: macOS and Windows give a short
+lowercase name like `id` no FAT long-name entry, so the JB7 doesn't recognise it
+and lists it as an unplayable first track. From those, no `id` file is written
+(not even one already in the album's folder), and the summary shown before you
+say yes says so. On Linux, it's made from the tags: `Artist / Album` (or `Various / Album`),
 year, genre, then one line per track (`Track Artist / Title` on a compilation), in
 plain ASCII (with `?` for characters it can't spell), every line ending
 `CR CR LF`. The year and genre come from the first track that has each, and the
 track lines list only the tracks being written. Each disc's album line ends
-` CDn`. A single-disc album whose folder already holds an `id` file (a JB7 backup)
-keeps it, if it's UTF-8 text under 1 MB with three header lines and one line per
+` CDn`. On Linux, a single-disc album whose folder already holds an `id` file (a
+JB7 backup) keeps it, if it's UTF-8 text under 1 MB with three header lines and one line per
 track of the album: its header and the lines of the tracks being written (all of
 them, unless some are left out) are written again as made ones are (plain ASCII,
 single spaces, `Unknown Artist / Unknown Album` or `Unknown Track` for an empty
@@ -283,7 +287,7 @@ chooses where new ones come from.
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
 | `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says `Not ejected, because of the error below.` Answering no ejects nothing, and a dry run doesn't eject (it says so). If the eject itself fails, the albums are still complete on the drive, but the exit code is `1` |
-| `--id-files SOURCE` | `tags` | Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
+| `--id-files SOURCE` | `tags` | On Linux only: from macOS or Windows no `id` file is written (the JB7 can't read one made there; the summary says so once), and this changes nothing. Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
 
 From when it starts until it ends, including while it waits for your yes or a
 MusicBrainz choice (not on a dry run), `add` keeps other Brennan Toolkit commands
@@ -370,7 +374,8 @@ does an original that couldn't be deleted after its copy passed.
 ## `brennan idfile FOLDER...`
 
 Makes an `id` file in each album's folder on the computer, which `add` then copies
-to the JB7 with the album. Guide:
+to the JB7 with the album when run on Linux (from macOS or Windows, `add` writes no
+`id` file: see *The `id` file* under `add`). Guide:
 [Get the right album details on your JB7](ALBUM-DETAILS.md).
 
 Each FOLDER is scanned as `scan` does (always with `--kind auto`); an album

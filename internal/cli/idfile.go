@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
+	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
@@ -44,7 +45,8 @@ func newIDFileCmd() *cobra.Command {
 		Short: "Make the id file that names an album on the JB7, in its folder on your computer",
 		Long: `Make an "id" file in each album's folder on your computer: the album's name,
 year, genre and track titles, as the JB7 shows them. "brennan add" copies it to
-the JB7 with the album.
+the JB7 with the album when run on Linux (from macOS or Windows it can't: the JB7
+can't read an id file written from there).
 
 The details come from the tracks' own tags (--source tags, the default), or from
 MusicBrainz (--source musicbrainz), the free online music database. With
@@ -185,6 +187,10 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 	default:
 		say("\nDone: %s written.\n", plural(written, "id file"))
 	}
+	if !idFilesCopied() {
+		say("From this computer, brennan add doesn't copy id files to the JB7: it can't read one written from here. " +
+			"They're used when you add the albums from Linux.\n")
+	}
 	if failed > 0 {
 		return fmt.Errorf("%s had no id file written: see above", plural(failed, "album"))
 	}
@@ -294,4 +300,9 @@ func (p prompter) Name(question, def string) (string, error) {
 		return "", nil
 	}
 	return s, nil
+}
+
+// idFilesCopied: add copies id files to a JB7 from this computer (D55).
+func idFilesCopied() bool {
+	return pipeline.IDFilesReadable(&drive.Drive{Profile: device.JB7(), ShortNamesLong: drive.ShortNamesGetLongEntries})
 }

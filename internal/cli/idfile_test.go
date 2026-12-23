@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
@@ -468,5 +469,16 @@ func TestDescribe(t *testing.T) {
 	r.Release.Year, r.Release.Genre = "", "Pop"
 	if got := pipeline.Describe(r); got != "MusicBrainz (T, A, Pop), with the year from its tags" {
 		t.Error(got)
+	}
+}
+
+// From macOS or Windows, idfile says add won't copy its files to the JB7 (D55).
+func TestIDFileSaysAddWontCopyIt(t *testing.T) {
+	t.Cleanup(func() { drive.ShortNamesGetLongEntries = true })
+	for _, long := range []bool{true, false} {
+		drive.ShortNamesGetLongEntries = long
+		if got := idFilesCopied(); got != long {
+			t.Errorf("long names %v: copied %v", long, got)
+		}
 	}
 }

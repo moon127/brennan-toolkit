@@ -100,9 +100,10 @@ right:
      - **Smallest: everything MP3**: WAVs you already have, such as CD rips,
        become MP3 too. Choose it if your drive or JB7 is short of space.
    - **MP3 quality**: **320k**, the best.
-   - **Album details**: **From the music's tags**. If your tags are missing or
-     wrong, choose **Look them up on MusicBrainz**
-     ([more](ALBUM-DETAILS.md)).
+   - **Album details** (on Linux only): **From the music's tags**. If your tags
+     are missing or wrong, choose **Look them up on MusicBrainz**
+     ([more](ALBUM-DETAILS.md)). On a Mac or Windows PC there's no such choice:
+     see [The `id` file](#the-id-file).
    - **Albums already there**: **Leave them as they are**
      ([more](#replace-albums-already-on-the-drive)).
    - **Folder name ending**: empty. Type `DL`, say, to mark downloads
@@ -126,7 +127,7 @@ button, and click **Add to my JB7**. Brennan Toolkit lists what it will add:
 Below the list it asks whether to go ahead. Nothing has been written yet: click
 **Yes** to add the albums, or **No** if you only wanted to look.
 
-If you chose MusicBrainz for the album details, it may ask **Which is it?** for
+If you chose MusicBrainz for the album details (on Linux), it may ask **Which is it?** for
 an album with several matches: pick yours, or **None of these** to use the
 music's tags.
 
@@ -341,7 +342,8 @@ albums, which are about four times the size of MP3s at 320k.
 The new albums appear on your JB7 with their tracks in the right order. To check,
 find the artist on your JB7 and play the album's first couple of tracks. On the
 drive, each album is a folder in `hardfi/music` named `Artist   Album`, holding the
-tracks and a small file called `id` that describes the album.
+tracks (and, if you added from Linux, a small file called `id` that describes the
+album).
 
 ## If something goes wrong
 
@@ -435,6 +437,14 @@ the terminal. Where a fix differs, the app's way is given first.
   these for you, in case you want them back.
 - **The JB7 doesn't find the albums after Restore Music**: check they're inside
   `hardfi/music`, and see the warning above.
+- **An album starts at track 2, and going back shows a "WAV" track 1 that's
+  skipped at once**: an earlier version of Brennan Toolkit added it from a Mac or
+  Windows PC with an `id` file the JB7 can't read. When you add music, such an
+  album is listed under **Already on the drive** as "has an id file". Add it
+  again with **Albums already there** set to **Replace them with the new copy**
+  (`--existing replace`), then Restore Music. What the JB7 then does with the copy
+  it already has hasn't been tried yet: if the old one is still there, delete it
+  on the JB7.
 
 ## Advanced
 
@@ -445,7 +455,7 @@ the terminal. Where a fix differs, the app's way is given first.
 | Its folders are | `--kind` |
 | Tracks become | `--as` |
 | MP3 quality | `--bitrate` |
-| Album details | `--id-files` |
+| Album details (Linux only) | `--id-files` |
 | Albums already there | `--existing` (the app has no `stop`) |
 | Folder name ending | `--suffix` |
 | Eject the drive when done | `--eject` |
@@ -508,7 +518,7 @@ the wrong place in the play order.
 - Letters with accents are written without them, and other special letters are
   spelled out: `Björk` becomes `Bjork`, `Straße` becomes `Strasse`. That's how the
   JB7's own CD database spells names. Characters with no plain equivalent, such as
-  Japanese, are left out of names (and shown as `?` in the `id` file); an album or
+  Japanese, are left out of names (and shown as `?` in the `id` file, from Linux); an album or
   track whose name would be left with nothing isn't added. A name that's simply
   missing from the tags becomes `Unknown Artist`, `Unknown Album` or
   `Unknown Track`.
@@ -530,6 +540,19 @@ matters.
 
 ### The `id` file
 
+**From a Mac or Windows PC, no `id` file is written.** The JB7 can't read one
+made there: it would show up as a silent first track ("WAV", skipped at once),
+because macOS and Windows store a short name like `id` in a way the JB7 doesn't
+find ([why](HOW-THE-JB7-WORKS.md#why-the-jb7-ignores-computer-made-hardfi-folders)).
+An `id` file already in an album's folder isn't copied either. The JB7 still
+shows each album's artist, album and track names: from the MP3s' tags, and from
+the folder and file names Brennan Toolkit makes (shown on a JB7 for MP3 albums;
+not yet tried with WAV albums). WAV albums, which carry no tags, lose their year
+and genre, and any characters a file name can't hold, such as `?`. On a Mac or
+Windows PC, `--id-files` has no effect. The rest of this section is about adding
+from Linux, where the JB7 should be able to read the file (not yet tried on a
+JB7).
+
 The JB7 shows each album's names, year and genre from a small file called `id`
 in its folder. Each album gets an `id` file made from the tags in its tracks:
 artist and album, year and genre (from the first track that has them) and the
@@ -537,7 +560,7 @@ titles of the tracks being copied, in the JB7's own format
 ([details](HOW-THE-JB7-WORKS.md#the-id-file)). Each disc of a multi-disc set gets
 its own, with ` CD1`, ` CD2` after the album name.
 
-A single-disc album that already has an `id` file, such as one from a JB7 backup
+From Linux, a single-disc album that already has an `id` file, such as one from a JB7 backup
 or one you made with `brennan idfile` (or corrected by hand), keeps its details,
 if the file has a line for each of the album's tracks (accents and curly quotes
 are made plain for the JB7). If
@@ -573,8 +596,9 @@ those, and the rest is as with **MP3 where needed**. Not sure? Try one album wit
 Tracks are judged by what's inside, not their names: an `.m4a` may hold AAC or
 Apple Lossless. Lossless tracks at a higher resolution than CD (such as 24-bit,
 96 kHz) are brought down to CD quality, as that's all the JB7 plays. WAVs carry
-no tags or cover art: the JB7 names them from the album's `id` file and the file
-names ([more](#what-converted-tracks-are-like)).
+no tags or cover art: the JB7 names them from the folder and file names (and the
+album's `id` file, when added from Linux)
+([more](#what-converted-tracks-are-like)).
 
 **Best sound** makes lossy tracks, such as AAC from the Music app, into MP3, not
 WAV: as WAV they'd take about four times the space of a 320k MP3 (five times the
@@ -609,7 +633,8 @@ To change it, use `--existing replace`
 - **MP3**: at 44.1 kHz, stereo, with the tags of the original, and its cover art
   copied unchanged.
 - **WAV**: exactly CD format, like the WAVs the JB7 makes itself. WAVs carry no
-  tags, so the JB7 takes the names from the album's `id` file and the file names.
+  tags, so the JB7 takes the names from the folder and file names (and the
+  album's `id` file, when added from Linux).
   A track already at CD quality (such as a FLAC ripped from a CD) comes out as the
   same audio, bit for bit, as the CD (if the rip was accurate). A higher-quality
   recording (24-bit, 96 kHz) is brought down to CD quality, with
@@ -648,8 +673,8 @@ reference is in the [command-line reference](CLI.md#brennan-add-folder---to-driv
 ### How the copy works
 
 Brennan Toolkit writes each album into a new folder called
-`Brennan Toolkit unfinished album`: its `id` file first, then the tracks one at a
-time in play order. Each track is fully written to the drive before the next
+`Brennan Toolkit unfinished album`: its `id` file first (from Linux only), then
+the tracks one at a time in play order. Each track is fully written to the drive before the next
 begins. When the album is complete and checked, the folder is renamed to the
 album's name, so an album only appears under its own name once it's whole. A Mac
 adds a hidden `._` file beside every file it creates on the drive; Brennan Toolkit

@@ -1,9 +1,16 @@
 # Get the right album details on your JB7
 
 Your JB7 shows each album's artist, title, year and genre, and the name of every
-track. It reads them from a small file called `id` in the album's folder. Brennan
-Toolkit makes that file for you each time you add an album, from the details
-stored in your music files (their **tags**).
+track. It can read them from a small file called `id` in the album's folder. When
+you add albums from Linux, Brennan Toolkit makes that file for you, from the
+details stored in your music files (their **tags**).
+
+**For now, this is only for adding albums from Linux**, where the JB7 should be
+able to read the file (not yet tried on a JB7). From a Mac or
+Windows PC, the JB7 can't read an `id` file Brennan Toolkit writes, so none is
+written: the JB7 names albums from the music's tags and the folder and file
+names instead ([why](ADD-MUSIC.md#the-id-file)). On a Mac or Windows PC, the best way to
+better album details is to fix the tags in your music itself.
 
 This page shows how to get better details when your tags are missing or wrong.
 For example, a vinyl recording from VinylStudio may have tracks called
@@ -43,7 +50,8 @@ trust the matches.
 ## Make the `id` files ahead of time
 
 Each `id` file goes into the album's own folder, beside its tracks, and
-`brennan add` copies it to the JB7 with the album, every time you add it. Only
+`brennan add` copies it to the JB7 with the album, every time you add it from
+Linux. From a Mac or Windows PC it stays on your computer and isn't copied. Only
 this one small file is added: your tracks, and their tags, aren't changed.
 
 1. See what would be written, without writing anything. Type
@@ -183,8 +191,8 @@ their tags when you add them.
 On the computer, each album says `id file written, from MusicBrainz (…)` (with
 `with the year from its tags` when MusicBrainz had none), and the
 last line is `Done:`, with the number of files written. Once you've added the
-albums and done [Restore Music](ADD-MUSIC.md#3-load-them-onto-your-jb7) on the
-JB7, it shows the artist, album, year and genre from the `id` file, and each
+albums from Linux and done [Restore Music](ADD-MUSIC.md#3-load-them-onto-your-jb7)
+on the JB7, it should show the artist, album, year and genre from the `id` file, and each
 track's name in order. An `id` file made with `brennan idfile` stays in the
 album's folder on your computer, so the next time you add the album, the same
 details go with it.

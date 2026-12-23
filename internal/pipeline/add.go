@@ -278,8 +278,18 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 		verb := map[drive.Existing]string{drive.Skip: "left as they are", drive.Replace: "replaced",
 			drive.Stop: "so nothing will be written"}[existing]
 		say("\nAlready on the drive (%s; see %s):\n", verb, terms.existing())
+		old := false // an id file the player can't read, from an older version
 		for _, dir := range there {
-			say("  %s\n", dir)
+			note := ""
+			if _, err := os.Lstat(filepath.Join(d.Music, dir, d.Profile.IDFile)); err == nil && !IDFilesReadable(d) {
+				note, old = "  (has an id file)", true
+			}
+			say("  %s%s\n", dir, note)
+		}
+		if old && existing != drive.Replace {
+			say("An album marked \"has an id file\" was added by an older version from this computer: the %s "+
+				"shows the file as an extra first track it can't play. To fix it, add the album again with %s set to replace.\n",
+				d.Profile.Name, terms.existing())
 		}
 	}
 	if len(plan.Refused) > 0 {

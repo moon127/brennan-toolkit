@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -64,10 +65,21 @@ type Drive struct {
 	Format  string // the file system, as the OS names it ("msdos", "vfat", "FAT32")
 	Free    uint64 // bytes free when checked
 	Profile device.Profile
+	// ShortNamesLong: a short lowercase name written here (such as "id") gets
+	// a FAT long-name entry, which a LongNamesOnly player needs to find it
+	// (plan §2.0). From ShortNamesGetLongEntries.
+	ShortNamesLong bool
 	// Warnings are worth showing before writing, but don't stop it: for
 	// example, the player's folders look as if a computer made them.
 	Warnings []string
 }
+
+// ShortNamesGetLongEntries says whether this computer's FAT driver gives a
+// short lowercase name such as "id" a long-name entry. Linux's vfat does (its
+// default shortname=mixed); macOS and Windows store such a name as a short
+// entry alone, so a JB7 can't find it, and reads an "id" file written there
+// as an unplayable track (live test, 2026-12-23; plan §2.0, D55).
+var ShortNamesGetLongEntries = runtime.GOOS == "linux"
 
 // Open checks that path is a drive the profile's player can read, and finds its
 // music folder. path may be the drive itself or any folder of the music path
@@ -116,7 +128,7 @@ func Open(path string, p device.Profile) (*Drive, error) {
 	} else if b, err := volumeOf(music); err != nil || a != b {
 		return nil, fmt.Errorf("%s: %w (%s is on another drive)", root, ErrNoMusicDir, filepath.Join(p.MusicDir...))
 	}
-	d := &Drive{Root: root, Music: music, Format: format, Free: free, Profile: p}
+	d := &Drive{Root: root, Music: music, Format: format, Free: free, Profile: p, ShortNamesLong: shortNamesLongAt(music)}
 	d.Warnings = madeByComputer(root, p.MusicDir)
 	return d, nil
 }
@@ -178,6 +190,10 @@ type Album struct {
 	Dir   string // the folder's name, in the music folder
 	Info  []byte // the profile's info file (a JB7 "id" file); nil for none
 	Files []File // in play order
+	// Match is the info file it would have, never written: when Info is nil
+	// (the player can't read one written from here), it still tells the same
+	// album on the drive from another (D55).
+	Match []byte
 }
 
 // File is one track: copied from Source to Name.
@@ -423,9 +439,13 @@ func splitName(name string) (base, suffix string) {
 // file may come from somewhere else each time (its tags, then MusicBrainz).
 func (d *Drive) Holds(dir string, a Album) bool {
 	path := filepath.Join(d.Music, dir)
-	if d.Profile.IDFile != "" && a.Info != nil {
+	key := a.Info
+	if key == nil {
+		key = a.Match
+	}
+	if d.Profile.IDFile != "" && key != nil {
 		if b, err := os.ReadFile(filepath.Join(path, d.Profile.IDFile)); err == nil &&
-			strings.EqualFold(firstLine(b), firstLine(a.Info)) {
+			strings.EqualFold(firstLine(b), firstLine(key)) {
 			return true
 		}
 	}

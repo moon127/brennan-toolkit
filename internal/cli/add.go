@@ -143,7 +143,7 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.suffix, "suffix", "", "add `TEXT` in square brackets to the end of each album folder's name, such as "+
 		"\"[DL]\" for downloads (albums whose source folder name already ends in [...] keep theirs)")
 	fl.BoolVar(&f.eject, "eject", false, "eject the drive when the albums are added, so it can be unplugged")
-	fl.StringVar(&f.idFiles, "id-files", "tags", "where each album's id file comes from: `SOURCE` = tags, musicbrainz or none "+
+	fl.StringVar(&f.idFiles, "id-files", "tags", "on Linux only (from macOS or Windows no id file is written): where each album's id file comes from: `SOURCE` = tags, musicbrainz or none "+
 		"(with tags or musicbrainz, an id file already in the album's folder is used)")
 	return cmd
 }

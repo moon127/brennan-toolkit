@@ -9,6 +9,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
+
+	"github.com/moon127/brennan-toolkit/internal/drive"
 )
 
 // TestScreenshots draws the app's screens into docs/images for the user docs,
@@ -18,6 +20,9 @@ func TestScreenshots(t *testing.T) {
 	if dir == "" {
 		t.Skip("set BRENNAN_SCREENSHOTS to a folder to make them")
 	}
+	// The shots show a Mac, which offers no Album details (D55).
+	drive.ShortNamesGetLongEntries = false
+	t.Cleanup(func() { drive.ShortNamesGetLongEntries = true })
 	shot := func(w fyne.Window, name string) {
 		t.Helper()
 		f, err := os.Create(filepath.Join(dir, name))

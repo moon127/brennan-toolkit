@@ -197,13 +197,14 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 		widget.NewFormItem("", s.Numbered),
 		widget.NewFormItem("ffmpeg", container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)),
 	)))
-	s.form = widget.NewForm(
-		s.asItem,
-		widget.NewFormItem("MP3 quality", s.Bitrate),
-		widget.NewFormItem("Album details", s.IDFiles),
-		widget.NewFormItem("Albums already there", s.Existing),
-		widget.NewFormItem("Folder name ending", s.Suffix),
-	)
+	s.form = widget.NewForm(s.asItem, widget.NewFormItem("MP3 quality", s.Bitrate))
+	// Album details are the JB7's id files, which it can't read when written
+	// from macOS or Windows (D55): no choice to offer there.
+	if pipeline.IDFilesReadable(&drive.Drive{Profile: device.JB7(), ShortNamesLong: drive.ShortNamesGetLongEntries}) {
+		s.form.Append("Album details", s.IDFiles)
+	}
+	s.form.Append("Albums already there", s.Existing)
+	s.form.Append("Folder name ending", s.Suffix)
 	s.asHint()
 	options := widget.NewCard("3. Options", "", container.NewVBox(s.form, advanced))
 	drv := widget.NewCard("4. Your JB7 drive", "The USB drive the JB7 made a music folder on",

@@ -181,6 +181,13 @@ func (s *Session) Holds(path string) bool {
 	return Within(path, s.Drive.Music) || Within(s.Drive.Music, path)
 }
 
+// IDFilesReadable reports whether the player can read an album information
+// file (a JB7 "id" file) written to d from this computer: one that needs a
+// long name (LongNamesOnly) gets none on macOS or Windows (D55).
+func IDFilesReadable(d *drive.Drive) bool {
+	return d.Profile.IDFile != "" && (!d.Profile.LongNamesOnly || d.ShortNamesLong)
+}
+
 // IDFiles says where albums' id files come from.
 type IDFiles string
 
@@ -234,13 +241,25 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 	if s.locked {
 		s.refresh()
 	}
+	unreadable := !IDFilesReadable(d)
 	o.Plan.NoInfo = o.IDFiles == IDNone
 	plan := transfer.Make(albums, d.Profile, o.Plan)
+	if unreadable { // made, to find the album on the drive by, but not written
+		for i := range plan.Items {
+			a := &plan.Items[i].Album
+			a.Match, a.Info = a.Info, nil
+		}
+	}
 	placeOnDrive(d, plan.Items)
 
 	todo, need, there := showPlan(say, d, plan, o.Existing, ui.Terms)
 	if o.Existing == drive.Stop && there > 0 {
 		return fmt.Errorf("%s already on the drive (%s stop): nothing was written", Plural(there, "album folder is"), ui.Terms.existing())
+	}
+	if unreadable && o.IDFiles != IDNone && len(todo) > 0 {
+		say("\nNo %s files: the %s can't read one written from this computer (it would show as a silent extra "+
+			"first track), so it names the albums from the music's tags and the folder and file names.\n",
+			d.Profile.IDFile, d.Profile.Name)
 	}
 	if len(todo) == 0 {
 		say("\nNothing to add.\n")
@@ -265,7 +284,7 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 		}
 	}
 	if o.DryRun {
-		if o.IDFiles == IDFromMusicBrainz {
+		if o.IDFiles == IDFromMusicBrainz && !unreadable {
 			say("\nThe albums' id files are looked up on MusicBrainz when they're added.")
 		}
 		if o.Eject {
@@ -288,7 +307,7 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 			return nil
 		}
 	}
-	if o.IDFiles == IDFromMusicBrainz {
+	if o.IDFiles == IDFromMusicBrainz && !unreadable {
 		say("\n")
 		if err := lookUpIDFiles(ctx, say, o.MusicBrainz, ui.Asker, d.Profile, plan.Items, todo); err != nil {
 			return err

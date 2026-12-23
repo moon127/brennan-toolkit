@@ -84,7 +84,7 @@ func newFakes(t *testing.T) *fakes {
 			return nil, fmt.Errorf("can't find %s: %w", path, os.ErrNotExist)
 		}
 		return &drive.Drive{Root: path, Music: p.MusicPath(path), Format: "msdos", Free: 1 << 30, Profile: p,
-			Warnings: []string{"hardfi has a date"}}, nil
+			Warnings: []string{"hardfi has a date"}, ShortNamesLong: drive.ShortNamesGetLongEntries}, nil
 	}
 	pipeline.Env.Lock = func(*drive.Drive) (func(), error) { return func() {}, nil }
 	pipeline.Env.DriveFree = func(*drive.Drive) (uint64, error) { return 1 << 30, nil }
@@ -630,6 +630,25 @@ func TestAddRememberedDriveQuiet(t *testing.T) {
 		m.until(t, "the check", func() bool { return h.Add.DriveInfo.Text == want })
 		if h.Window.Canvas().Overlays().Top() != nil {
 			t.Errorf("%s: a dialogue on opening", path)
+		}
+	}
+}
+
+// Album details (the JB7's id files) are offered only where the JB7 can read
+// them: not when written from macOS or Windows (D55).
+func TestAddAlbumDetailsOffered(t *testing.T) {
+	t.Cleanup(func() { drive.ShortNamesGetLongEntries = true })
+	f := newFakes(t)
+	w := test.NewTempWindow(t, nil)
+	for _, long := range []bool{true, false} {
+		drive.ShortNamesGetLongEntries = long
+		s := newAdd(w, f.env, func() {})
+		offered := false
+		for _, it := range s.form.Items {
+			offered = offered || it.Text == "Album details"
+		}
+		if offered != long {
+			t.Errorf("long names %v: Album details offered %v", long, offered)
 		}
 	}
 }

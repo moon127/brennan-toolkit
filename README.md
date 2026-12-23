@@ -7,10 +7,11 @@ macOS or Linux, with nothing else to install.
 
 Pick your albums in the app (or from the command line), plug in a USB drive, and
 Brennan Toolkit converts and copies them so they play in the right order, with
-the album details the JB7 shows. Then it clears off the hidden files your
-computer left (the JB7 doesn't need them), and can eject the drive for you.
-When your album details are missing or wrong, as on many vinyl recordings, it
-can look them up in MusicBrainz, the free online music database.
+names the JB7 shows. Then it clears off the hidden files your computer left (the
+JB7 doesn't need them), and can eject the drive for you. Adding from Linux, it
+can also write the JB7's album-details file, looking the details up in
+MusicBrainz, the free online music database, when your tags are missing or
+wrong.
 
 Before you add anything, it can check your library: which formats you have, which
 albums need a look, and which tracks are copy-protected. And it can free up space on

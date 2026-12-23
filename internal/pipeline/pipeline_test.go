@@ -12,6 +12,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 )
 
@@ -29,7 +30,8 @@ func fakeDrive(t *testing.T) (root string, locks *int) {
 		if path != root {
 			return nil, fmt.Errorf("can't find %s: %w", path, os.ErrNotExist)
 		}
-		return &drive.Drive{Root: root, Music: p.MusicPath(root), Format: "msdos", Free: 1 << 20, Profile: p}, nil
+		return &drive.Drive{Root: root, Music: p.MusicPath(root), Format: "msdos", Free: 1 << 20, Profile: p,
+			ShortNamesLong: drive.ShortNamesGetLongEntries}, nil
 	}
 	Env.Lock = func(*drive.Drive) (func(), error) { *locks++; return func() { *locks-- }, nil }
 	Env.DriveFree = func(*drive.Drive) (uint64, error) { return 1 << 30, nil }
@@ -254,5 +256,142 @@ func TestTerms(t *testing.T) {
 	err = s.Add(context.Background(), []*library.Album{a}, AddOptions{IDFiles: IDFromTags, Existing: drive.Stop}, ui)
 	if err == nil || !strings.Contains(err.Error(), `("Albums already there" stop)`) {
 		t.Errorf("%v", err)
+	}
+}
+
+// askedFinder fails the test if MusicBrainz is asked at all.
+type askedFinder struct{ t *testing.T }
+
+func (f askedFinder) Search(context.Context, string, string) ([]musicbrainz.Candidate, error) {
+	f.t.Error("MusicBrainz asked")
+	return nil, nil
+}
+
+func (f askedFinder) Artists(context.Context, string) ([]musicbrainz.Artist, error) {
+	f.t.Error("MusicBrainz asked")
+	return nil, nil
+}
+
+func (f askedFinder) Albums(context.Context, string) ([]musicbrainz.Candidate, error) {
+	f.t.Error("MusicBrainz asked")
+	return nil, nil
+}
+
+func (f askedFinder) Release(context.Context, string) (musicbrainz.Release, error) {
+	f.t.Error("MusicBrainz asked")
+	return musicbrainz.Release{}, nil
+}
+
+// Written from macOS or Windows, a JB7's id file gets no long name, so the
+// JB7 takes it for a track it can't play: none is written, MusicBrainz isn't
+// asked for one, and the plan says why, once (D55).
+func TestAddNoIDFilesWithoutLongNames(t *testing.T) {
+	drive.ShortNamesGetLongEntries = false
+	t.Cleanup(func() { drive.ShortNamesGetLongEntries = true })
+	root, _ := fakeDrive(t)
+	s, err := Open(root, device.JB7(), true, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if IDFilesReadable(s.Drive) {
+		t.Fatal("id files readable without long names")
+	}
+	dir := filepath.Join(root, "hardfi", "music", "Dido   No Angel")
+	for _, from := range []IDFiles{IDFromTags, IDFromMusicBrainz, IDNone} {
+		var out strings.Builder
+		ui := UI{Say: func(f string, a ...any) { fmt.Fprintf(&out, f, a...) },
+			Confirm: func(context.Context, string) (bool, error) { return true, nil }}
+		o := AddOptions{IDFiles: from, Existing: drive.Replace, MusicBrainz: askedFinder{t}}
+		if err := s.Add(context.Background(), []*library.Album{album(t)}, o, ui); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "Hunter.mp3")); err != nil {
+			t.Errorf("%s: album not written: %v", from, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "id")); err == nil {
+			t.Errorf("%s: id file written", from)
+		}
+		n := strings.Count(out.String(), "No id files: the Brennan JB7 can't read one written from this computer")
+		if want := map[bool]int{true: 0, false: 1}[from == IDNone]; n != want {
+			t.Errorf("%s: said %d times, want %d:\n%s", from, n, want, out.String())
+		}
+	}
+}
+
+func TestIDFilesReadable(t *testing.T) {
+	for _, c := range []struct {
+		p     device.Profile
+		long  bool
+		wants bool
+	}{
+		{device.JB7(), true, true},
+		{device.JB7(), false, false},
+		{device.Profile{IDFile: "id"}, false, true},        // a player that reads short names
+		{device.Profile{LongNamesOnly: true}, true, false}, // no id file at all
+	} {
+		if got := IDFilesReadable(&drive.Drive{Profile: c.p, ShortNamesLong: c.long}); got != c.wants {
+			t.Errorf("%+v, long names %v: %v", c.p.IDFile, c.long, got)
+		}
+	}
+}
+
+// Without id files: an album added before with an id file and other track
+// names is still found by the id file it would have, so it's replaced, not
+// written again as "(2)"; one left as it is gets a hint; a dry run with
+// MusicBrainz doesn't promise a lookup; --existing stop says no more (D55).
+func TestAddWithoutIDFilesFindsOldCopies(t *testing.T) {
+	drive.ShortNamesGetLongEntries = false
+	t.Cleanup(func() { drive.ShortNamesGetLongEntries = true })
+	root, _ := fakeDrive(t)
+	s, err := Open(root, device.JB7(), true, func(string, ...any) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	music := filepath.Join(root, "hardfi", "music")
+	old := filepath.Join(music, "Dido   No Angel")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"id": "Dido / No Angel\r\r\n", "Here With Me.wav": "w", "Hunter.wav": "w"} {
+		if err := os.WriteFile(filepath.Join(old, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func(o AddOptions) string {
+		t.Helper()
+		var out strings.Builder
+		ui := UI{Say: func(f string, a ...any) { fmt.Fprintf(&out, f, a...) },
+			Confirm: func(context.Context, string) (bool, error) { return true, nil }}
+		err := s.Add(context.Background(), []*library.Album{album(t)}, o, ui)
+		if err != nil && o.Existing != drive.Stop {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	out := run(AddOptions{IDFiles: IDFromMusicBrainz, MusicBrainz: askedFinder{t}, DryRun: true})
+	if !strings.Contains(out, "Dido   No Angel  (has an id file)") || !strings.Contains(out, "added by an older version") ||
+		strings.Contains(out, "looked up on MusicBrainz") {
+		t.Errorf("left as it is:\n%s", out)
+	}
+	if out := run(AddOptions{Existing: drive.Stop}); strings.Contains(out, "No id files") {
+		t.Errorf("stop:\n%s", out)
+	}
+	out = run(AddOptions{Existing: drive.Replace, MusicBrainz: askedFinder{t}, IDFiles: IDFromMusicBrainz})
+	if strings.Contains(out, "older version") || strings.Contains(out, "\n\n\n") {
+		t.Errorf("replaced:\n%q", out)
+	}
+	entries, _ := os.ReadDir(music)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if len(names) != 1 || names[0] != "Dido   No Angel" {
+		t.Fatalf("music holds %q", names)
+	}
+	if _, err := os.Stat(filepath.Join(old, "Hunter.mp3")); err != nil {
+		t.Error("not replaced")
+	}
+	if _, err := os.Stat(filepath.Join(old, "id")); err == nil {
+		t.Error("the old id file stayed")
 	}
 }

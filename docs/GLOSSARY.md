@@ -37,7 +37,7 @@ Terms used in these docs, in a line each.
 | **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
 | **Hidden files** | Files a computer leaves on a drive for itself: `.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows. Their names start with a dot (or Windows hides them), so you don't normally see them. Brennan Toolkit removes them from a JB7 drive. |
-| **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names. Brennan Toolkit makes it for you. |
+| **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names. Brennan Toolkit makes it when you add albums from Linux; from a Mac or Windows PC the JB7 can't read one, so none is made. |
 | **JB7 backup** | A USB drive the JB7 has backed music up to: a `hardfi` folder holding a folder per album. |
 | **JSON** | A text format for data that programs read, used by `brennan scan --json`. |
 | **LAME** | The MP3 encoder inside ffmpeg that Brennan Toolkit uses. |
@@ -47,7 +47,7 @@ Terms used in these docs, in a line each.
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
-| **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details. Free to use, with no account. |
+| **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details (for their `id` files, when adding from Linux). Free to use, with no account. |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
 | **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |
 | **Original** | The file you started with, as opposed to the copy converted from it. Brennan Toolkit deletes an original only when you ask it to, and only once the copy is checked. |

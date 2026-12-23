@@ -95,7 +95,8 @@ any of them. It only ever removes these hidden files, never your music.
 
 - Some characters can't be used in file names on a FAT32 drive (`" * / : < > ? \ |`).
   They're dropped from file names, so `What Do I Do Now?` becomes the file
-  `What Do I Do Now.wav`, but they're kept in the `id` file.
+  `What Do I Do Now.wav`, but they're kept in the `id` file, when there is one
+  (albums added from Linux).
 - The JB7 doesn't accept `_` in names, so Brennan Toolkit replaces it with `-`.
 - The JB7's own CD database uses plain letters only (`Bjork`, `Motorhead`), so
   Brennan Toolkit writes names the same way: accents are left off, and letters
@@ -141,7 +142,12 @@ Sleeper / What Do I Do Now?
 - Then one line per track: the title, or `Track Artist / Title` on a compilation.
 
 The JB7's own `id` files list every track on the CD, even tracks that aren't on
-the drive. As far as we know, the JB7 doesn't need an `id` file to play an album.
+the drive. The JB7 doesn't need an `id` file to play an album: without one, it
+takes the names from the tracks' tags and the folder and file names. Brennan
+Toolkit writes `id` files only when adding from Linux (where the JB7 should be
+able to read them; not yet tried), as the JB7 can't read one written from a Mac or
+Windows PC
+([why](#why-the-jb7-ignores-computer-made-hardfi-folders)).
 
 ## Advanced
 
@@ -162,12 +168,17 @@ so every operating system writes a long-name entry for them. That's why they wor
 wherever they were made. A short name that fits the 8.3 form and is all one case,
 such as `id`, `intro.mp3`, `ABBA.mp3` or `1979.mp3`, doesn't get one, so the JB7
 can't see a track named like that. Brennan Toolkit puts the track number in front
-(`03 intro.mp3`), which makes the name long. Whether the JB7 reads an `id` file made
-on a computer hasn't been tested yet.
+(`03 intro.mp3`), which makes the name long. An `id` file can't be renamed, and a
+JB7 test confirmed it: an `id` file written from a Mac isn't read as the album's
+details, but shown as an unplayable first track. So Brennan Toolkit writes no `id`
+file from a Mac or Windows PC.
 
 Linux is different: by default it writes a long-name entry for any name that isn't
 all capitals, so a `hardfi` made on Linux may be accepted. This hasn't been tested
-yet.
+yet. Brennan Toolkit goes by the operating system, not by how the drive is
+mounted, except that on Linux it checks for the two mounts that store `id`
+without a long name, as macOS does: the `msdos` driver, and `vfat` with
+`shortname=winnt`. From those, it writes no `id` file either.
 
 | Name | As the JB7 writes it | As a Mac writes it |
 |---|---|---|

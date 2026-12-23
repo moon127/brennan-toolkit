@@ -54,6 +54,13 @@ func TestOpenFindsTheRoot(t *testing.T) {
 		if len(d.Warnings) != 0 {
 			t.Errorf("Open(%s): warnings for JB7-made folders: %q", path, d.Warnings)
 		}
+		if d.ShortNamesLong != ShortNamesGetLongEntries {
+			t.Errorf("Open(%s): ShortNamesLong %v", path, d.ShortNamesLong)
+		}
+	}
+	// Only Linux's FAT driver gives "id" a long name (D55).
+	if ShortNamesGetLongEntries != (runtime.GOOS == "linux") {
+		t.Errorf("on %s, ShortNamesGetLongEntries is %v", runtime.GOOS, ShortNamesGetLongEntries)
 	}
 }
 

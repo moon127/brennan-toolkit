@@ -550,6 +550,9 @@ func (e Encoder) All(ctx context.Context, jobs []Job, workers int, done func(i i
 	for range min(max(1, workers), len(jobs)) {
 		wg.Go(func() {
 			for i := range next {
+				if ctx.Err() != nil {
+					continue // a job handed out as another failed: don't start it
+				}
 				n, err := e.Encode(ctx, jobs[i].Source, jobs[i].Info, jobs[i].Out, jobs[i].Target)
 				mu.Lock()
 				if err != nil {
@@ -569,6 +572,11 @@ func (e Encoder) All(ctx context.Context, jobs []Job, workers int, done func(i i
 	}
 feed:
 	for i := range jobs {
+		// select picks at random when both are ready, so check for a stop
+		// first: no job is handed out after a failure is known.
+		if ctx.Err() != nil {
+			break
+		}
 		select {
 		case next <- i:
 		case <-ctx.Done():
@@ -577,7 +585,7 @@ feed:
 	}
 	close(next)
 	wg.Wait()
-	if first == nil && ctx.Err() != nil { // cancelled before any job began
+	if first == nil && ctx.Err() != nil { // cancelled from outside: some jobs may not have run
 		first = ctx.Err()
 	}
 	return sizes, first

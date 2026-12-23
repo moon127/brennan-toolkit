@@ -428,11 +428,13 @@ func TestAllStopsAtFirstError(t *testing.T) {
 		return fmt.Errorf("ffmpeg: %w", ctx.Err())
 	}}
 	e := Encoder{FFmpeg: "ffmpeg", Runner: r, Probe: fakeProbe{info: cdInfo}}
-	_, err := e.All(context.Background(), jobs(dir, 20), 2, nil)
+	_, err := e.All(context.Background(), jobs(dir, 200), 8, nil)
 	if err == nil || !strings.Contains(err.Error(), "in1.flac: broken") {
 		t.Errorf("error %v", err)
 	}
-	if n := started.Load(); n > 3 {
+	// 8 workers take jobs 0 to 7, in1 among them, and the rest wait for the
+	// failure, so at most 8 can start: a 9th is a job handed out after it.
+	if n := started.Load(); n > 8 {
 		t.Errorf("%d conversions started after the failure", n)
 	}
 }

@@ -249,12 +249,8 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 			return err
 		}
 		conv = addEnv.converter(tools.FFmpeg, prober)
-		if err := conv.Check(ctx, targets(todo)); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			return fmt.Errorf("%w.\nThe ffmpeg used is %s. Use the ffmpeg that comes with Brennan Toolkit (keep it in the same\n"+
-				"folder as brennan), or give a newer one (version 5.1 or later, with LAME) with --ffmpeg", err, tools.FFmpeg)
+		if err := checkConverter(ctx, conv.Check, targets(todo), tools.FFmpeg); err != nil {
+			return err
 		}
 	}
 	if f.dryRun {

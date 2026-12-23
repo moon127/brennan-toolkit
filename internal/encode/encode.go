@@ -1,5 +1,6 @@
-// Package encode converts audio files with ffmpeg (EN-*, D32): to MP3, or to
-// CD-format WAV for a player that needs it (EN-7). Each conversion writes a new
+// Package encode converts audio files with ffmpeg (EN-*, D32, D33): to MP3, or
+// to CD-format WAV for a player that needs it (EN-7), and, for the music library
+// on a computer, to FLAC or AAC. Each conversion writes a new
 // file, which is checked before it counts: a failed, cancelled or unchecked
 // conversion leaves nothing behind (EN-9).
 //
@@ -13,13 +14,17 @@ package encode
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,7 +41,16 @@ const (
 	// CDWAV is a WAV exactly as a CD holds it: 16-bit PCM, 44.1 kHz, stereo, with
 	// a plain 44-byte header and nothing else (EN-7).
 	CDWAV Format = "cdwav"
+	// FLAC is lossless: the same audio, sample rate, channels and bit depth,
+	// with the tags and cover art. It's checked bit for bit against the source.
+	FLAC Format = "flac"
+	// AAC is AAC-LC in an .m4a at a constant bit rate, keeping the channels,
+	// the tags and cover art; a sample rate over 48 kHz is brought down.
+	AAC Format = "aac"
 )
+
+// Lossy: the target loses something of the source.
+func (f Format) Lossy() bool { return f == MP3 || f == AAC }
 
 // Bitrates are the MP3 bit rates offered, in kbit/s (EN-2).
 var Bitrates = []int{128, 160, 192, 224, 256, 320}
@@ -59,18 +73,51 @@ func (t Target) bitrate() int {
 
 // Ext is the file extension the target's files get.
 func (t Target) Ext() string {
-	if t.Format == CDWAV {
+	switch t.Format {
+	case CDWAV:
 		return ".wav"
+	case FLAC:
+		return ".flac"
+	case AAC:
+		return ".m4a"
 	}
 	return ".mp3"
 }
 
-// String names the target for people: "MP3 320k", "CD-quality WAV".
+// String names the target for people: "MP3 320k", "CD-quality WAV", "FLAC",
+// "AAC 256k".
 func (t Target) String() string {
-	if t.Format == CDWAV {
+	switch t.Format {
+	case CDWAV:
 		return "CD-quality WAV"
+	case FLAC:
+		return "FLAC"
+	case AAC:
+		return fmt.Sprintf("AAC %dk", t.bitrate())
 	}
 	return fmt.Sprintf("MP3 %dk", t.bitrate())
+}
+
+// aacRate is the sample rate an AAC keeps: the source's, up to 48 kHz; above
+// that, 44.1 kHz for the CD family (88.2, 176.4 kHz) and 48 kHz otherwise.
+func aacRate(in int) int {
+	switch {
+	case in <= 48000:
+		return in
+	case in%44100 == 0:
+		return 44100
+	}
+	return 48000
+}
+
+// KeepsExactly: FLAC holds this source's samples exactly. It holds integer
+// samples of up to 24 bits; floating-point and 32-bit audio would be changed.
+func KeepsExactly(in probe.Info) bool {
+	switch in.Codec {
+	case "pcm_f32le", "pcm_f64le", "pcm_f32be", "pcm_f64be", "pcm_s32le", "pcm_s32be", "pcm_s64le":
+		return false
+	}
+	return in.BitsPerSample <= 24
 }
 
 // cdBytesPerSecond: 44,100 samples a second, 2 channels, 2 bytes each.
@@ -88,6 +135,15 @@ const wavHeader = 44
 // again once the files are made.
 func Estimate(in probe.Info, size int64, t Target) int64 {
 	secs := in.Duration.Seconds()
+	if t.Format == FLAC {
+		// About 60% of the uncompressed audio; a lossless source is already
+		// about that, so no more than its size, and its art comes along.
+		raw := int64(secs * float64(in.SampleRate*in.Channels*((max(in.BitsPerSample, 16)+7)/8)))
+		if raw <= 0 {
+			return size
+		}
+		return min(size, raw*6/10+64<<10)
+	}
 	if secs <= 0 || LengthGuessed(in) {
 		if t.Format == CDWAV {
 			return 12 * size
@@ -147,18 +203,29 @@ func Args(src, out string, in probe.Info, t Target, art bool) []string {
 	args = append(args, "-i", "file:"+src, "-map", "0:a:0")
 	if t.Format == CDWAV {
 		args = append(args, "-map_metadata", "-1")
-	} else {
+	} else { // tags and art go into MP3, FLAC and AAC alike
 		if art {
 			args = append(args, "-map", "0:v:"+strconv.Itoa(in.CoverStream), "-c:v", "copy", "-disposition:v:0", "attached_pic")
 		}
 		// Tags from the file and from its audio stream (where Ogg keeps them).
 		args = append(args, "-map_metadata:g", "0:s:a:0", "-map_metadata:g", "0:g")
 	}
-	return append(append(args, audioArgs(in.Channels, t)...), "file:"+out)
+	return append(append(args, audioArgs(in, t)...), "file:"+out)
 }
 
 // audioArgs convert the audio to the target, up to the output's name.
-func audioArgs(channels int, t Target) []string {
+func audioArgs(in probe.Info, t Target) []string {
+	switch t.Format {
+	case FLAC: // as it is: ffmpeg keeps the rate, channels and bit depth
+		return []string{"-c:a", "flac", "-f", "flac"}
+	case AAC:
+		var af []string
+		if r := aacRate(in.SampleRate); r != in.SampleRate {
+			af = []string{"-af", "aresample=osr=" + strconv.Itoa(r)}
+		}
+		return append(af, "-c:a", "aac", "-b:a", strconv.Itoa(t.bitrate())+"k", "-movflags", "+faststart", "-f", "ipod")
+	}
+	channels := in.Channels
 	resample := "aresample=osr=44100:ochl=stereo"
 	if t.Format == CDWAV {
 		// s16 with triangular dither when the source has more bits; none is added
@@ -179,7 +246,7 @@ func audioArgs(channels int, t Target) []string {
 var ErrTooOld = errors.New("this ffmpeg can't convert as Brennan Toolkit needs")
 
 // Check runs each target's conversion on a moment of generated silence, mono at
-// 48 kHz so the resampler and the channel options are used, and writes nothing.
+// 96 kHz so the resampler and the channel options are used, and writes nothing.
 // It finds an ffmpeg that can't convert before anything is written.
 func (e Encoder) Check(ctx context.Context, targets []Target) error {
 	r := e.Runner
@@ -187,14 +254,23 @@ func (e Encoder) Check(ctx context.Context, targets []Target) error {
 		r = ffmpeg.Exec{}
 	}
 	for _, t := range targets {
-		args := append([]string{"-hide_banner", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-			"anullsrc=r=48000:cl=mono", "-t", "0.1"}, audioArgs(1, t)...)
-		args = append(args[:len(args)-2], "-f", "null", "-") // in place of -f mp3/wav
-		if err := r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Args: args}); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
+		// Mono, and stereo given as Args gives it (-ch_layout, which ffmpeg
+		// before 5.1 doesn't know).
+		for _, in := range [][]string{{"-f", "lavfi", "-i", "anullsrc=r=96000:cl=mono"},
+			{"-ch_layout", "stereo", "-f", "lavfi", "-i", "anullsrc=r=96000:cl=stereo"}} {
+			channels := 1
+			if len(in) > 4 {
+				channels = 2
 			}
-			return fmt.Errorf("%w (to %s): %w", ErrTooOld, t, err)
+			args := append(append([]string{"-hide_banner", "-nostdin", "-v", "error"}, in...), "-t", "0.1")
+			args = append(args, audioArgs(probe.Info{Channels: channels, SampleRate: 96000}, t)...)
+			args = append(args[:len(args)-2], "-f", "null", "-") // in place of the -f
+			if err := r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Args: args}); err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				return fmt.Errorf("%w (to %s): %w", ErrTooOld, t, err)
+			}
 		}
 	}
 	return nil
@@ -210,7 +286,15 @@ type Encoder struct {
 	FFmpeg string        // path to ffmpeg
 	Runner ffmpeg.Runner // nil means ffmpeg.Exec
 	Probe  Prober        // checks each result
+	// Strict is for a copy that may replace its original (shrink): a decode
+	// error fails it (ffmpeg's -xerror; without it, ffmpeg skips what it can't
+	// read and exits 0), cover art that can't be copied fails it rather than
+	// being left out, and the check also needs the original's tags and art.
+	Strict bool
 }
+
+// ErrMetadata is a copy that lacks some of its original's tags or its art.
+var ErrMetadata = errors.New("the copy hasn't all its original's tags and cover art")
 
 // ErrCheck is a conversion whose result failed its check.
 var ErrCheck = errors.New("the converted file failed its check")
@@ -233,16 +317,16 @@ func (e Encoder) encode(ctx context.Context, src string, in probe.Info, out stri
 	if r == nil {
 		r = ffmpeg.Exec{}
 	}
-	art := t.Format == MP3 && in.HasCover
-	err := r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Args: Args(src, out, in, t, art)})
-	if err != nil && art && ctx.Err() == nil {
+	art := t.Format != CDWAV && in.HasCover
+	err := r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Args: e.args(src, out, in, t, art)})
+	if err != nil && art && ctx.Err() == nil && !e.Strict {
 		_ = os.Remove(out) // try again without the art; a leftover would stop -n
-		err = r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Args: Args(src, out, in, t, false)})
+		err = r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Args: e.args(src, out, in, t, false)})
 	}
 	if err != nil {
 		return 0, err
 	}
-	if err := e.check(ctx, in, out, t); err != nil {
+	if err := e.Verify(ctx, src, in, out, t); err != nil {
 		return 0, err
 	}
 	st, err := os.Stat(out)
@@ -252,8 +336,19 @@ func (e Encoder) encode(ctx context.Context, src string, in probe.Info, out stri
 	return st.Size(), nil
 }
 
-// check reads the result back: the format it should be, as long as the source.
-func (e Encoder) check(ctx context.Context, in probe.Info, out string, t Target) error {
+// args are Args, with -xerror when strict.
+func (e Encoder) args(src, out string, in probe.Info, t Target, art bool) []string {
+	a := Args(src, out, in, t, art)
+	if e.Strict {
+		a = slices.Insert(a, slices.Index(a, "-n")+1, "-xerror")
+	}
+	return a
+}
+
+// Verify reads a converted file back: the format it should be, as long as the
+// source, and for FLAC the very same audio as src, sample for sample. A file
+// that passes can stand in for its source.
+func (e Encoder) Verify(ctx context.Context, src string, in probe.Info, out string, t Target) error {
 	got, err := e.Probe.Probe(ctx, out)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -261,8 +356,15 @@ func (e Encoder) check(ctx context.Context, in probe.Info, out string, t Target)
 		}
 		return fmt.Errorf("%w: %w", ErrCheck, err)
 	}
-	codec := map[Format]string{MP3: "mp3", CDWAV: "pcm_s16le"}[t.Format]
-	if got.Codec != codec || got.SampleRate != 44100 || got.Channels != 2 {
+	codec := map[Format]string{MP3: "mp3", CDWAV: "pcm_s16le", FLAC: "flac", AAC: "aac"}[t.Format]
+	rate, channels := 44100, 2
+	switch t.Format {
+	case FLAC:
+		rate, channels = in.SampleRate, in.Channels
+	case AAC:
+		rate, channels = aacRate(in.SampleRate), in.Channels
+	}
+	if got.Codec != codec || got.SampleRate != rate || got.Channels != channels {
 		return fmt.Errorf("%w: it's %s, %d Hz, %d channels", ErrCheck, got.Codec, got.SampleRate, got.Channels)
 	}
 	if in.Duration > 0 && !LengthGuessed(in) {
@@ -275,10 +377,116 @@ func (e Encoder) check(ctx context.Context, in probe.Info, out string, t Target)
 				got.Duration.Round(time.Millisecond), in.Duration.Round(time.Millisecond))
 		}
 	}
-	if t.Format == CDWAV {
+	if e.Strict && t.Format != CDWAV {
+		if err := sameMetadata(in, got); err != nil {
+			return err
+		}
+	}
+	switch t.Format {
+	case CDWAV:
 		return plainWAV(out)
+	case FLAC:
+		return e.same(ctx, src, out)
 	}
 	return nil
+}
+
+// sameMetadata: the copy has each tag its original has, and its cover art.
+func sameMetadata(in, got probe.Info) error {
+	a, b := in.Tags, got.Tags
+	var missing []string
+	for _, f := range []struct {
+		name string
+		ok   bool
+	}{
+		{"title", a.Title == "" || a.Title == b.Title},
+		{"artist", a.Artist == "" || a.Artist == b.Artist},
+		{"album artist", a.AlbumArtist == "" || a.AlbumArtist == b.AlbumArtist},
+		{"album", a.Album == "" || a.Album == b.Album},
+		{"genre", a.Genre == "" || a.Genre == b.Genre},
+		{"year", a.Year == 0 || a.Year == b.Year},
+		{"track number", a.Track == 0 || a.Track == b.Track},
+		{"disc number", a.Disc == 0 || a.Disc == b.Disc},
+		{"cover art", !in.HasCover || got.HasCover},
+	} {
+		if !f.ok {
+			missing = append(missing, f.name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("%w: its %s", ErrMetadata, strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// same: src and out hold the same audio, sample for sample. Each is decoded to
+// 24-bit PCM (exact for the sources FLAC takes, KeepsExactly) and hashed.
+func (e Encoder) same(ctx context.Context, src, out string) error {
+	a, err := e.audioHash(ctx, src)
+	if err != nil {
+		return err
+	}
+	b, err := e.audioHash(ctx, out)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(a, b) {
+		return fmt.Errorf("%w: its audio isn't the same as the original's", ErrCheck)
+	}
+	return nil
+}
+
+func (e Encoder) audioHash(ctx context.Context, path string) ([]byte, error) {
+	r := e.Runner
+	if r == nil {
+		r = ffmpeg.Exec{}
+	}
+	w := &pcmHash{h: sha256.New()}
+	err := r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Stdout: w, Args: []string{"-hide_banner", "-nostdin", "-v", "error",
+		"-xerror", "-i", "file:" + path, "-map", "0:a:0", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+		"-c:a", "pcm_s24le", "-f", "wav", "pipe:1"}})
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: couldn't read back %s: %w", ErrCheck, path, err)
+	}
+	if !w.found || w.n == 0 {
+		return nil, fmt.Errorf("%w: no audio read back from %s", ErrCheck, path)
+	}
+	return w.h.Sum(nil), nil
+}
+
+// pcmHash hashes a WAV stream's audio: what follows its data chunk's header.
+// The header before it isn't hashed: it may name the channels differently.
+type pcmHash struct {
+	h     hash.Hash
+	head  []byte
+	found bool
+	n     int64 // audio bytes hashed
+}
+
+func (p *pcmHash) Write(b []byte) (int, error) {
+	if p.found {
+		p.n += int64(len(b))
+		return p.h.Write(b)
+	}
+	p.head = append(p.head, b...)
+	for off := 12; len(p.head) >= off+8; {
+		size := binary.LittleEndian.Uint32(p.head[off+4 : off+8])
+		if bytes.Equal(p.head[off:off+4], []byte("data")) {
+			p.found = true
+			p.n += int64(len(p.head) - off - 8)
+			p.h.Write(p.head[off+8:])
+			p.head = nil
+			break
+		}
+		if size > 1<<20 { // no header chunk is that big
+			return 0, errors.New("not a WAV stream")
+		}
+		off += 8 + int(size+size%2)
+	}
+	return len(b), nil
 }
 
 // PlainWAV: the file is a plain WAV as the JB7 writes it: the 44-byte header

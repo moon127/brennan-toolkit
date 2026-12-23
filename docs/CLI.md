@@ -20,9 +20,8 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan` | Opens the app |
 | `brennan scan FOLDER` | Reports what's in a music folder. Changes nothing |
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
+| `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan version` | Prints the version (as does `brennan --version`) |
-
-More commands are coming, to shrink a library.
 
 ## `brennan scan FOLDER`
 
@@ -274,12 +273,76 @@ a copy on the drive (both copies are there until the new one is complete). It ru
 with `--dry-run` too. It adds up file sizes, not the space FAT32 rounds each file
 up to, so leave some room spare.
 
+## `brennan shrink FOLDER`
+
+Converts tracks in FOLDER, on the computer, to a smaller format, and asks first.
+Guide: [Make your music library take less space](SHRINK-YOUR-LIBRARY.md).
+
+FOLDER is scanned as `scan` does (with `--kind auto`). The tracks converted are
+those `--from` chooses, except: MP3s, which never are; tracks already in the
+target's codec; tracks whose copy is already there (counted as already
+converted); and, listed as left out: copy-protected tracks, unreadable files,
+codecs our ffmpeg can't decode, files with a video stream (other than cover art)
+or more than one audio stream, WavPack with a `.wvc` correction file beside it,
+and for FLAC, floating-point and 32-bit sources, which it can't hold exactly.
+Copy names are compared ignoring case and Unicode normalisation. Two sources that would make the same copy (`01 X.wav` and
+`01 X.aiff`) convert only the first; the second is left out.
+
+**Where copies go.** A copy is named like its original with the target's
+extension (`.flac`, `.m4a`, `.mp3`), beside it, or with `--out`, in the same
+folders under `--out` (made as needed). A copy whose name would be its original's
+(Apple Lossless `.m4a` to AAC) is left out, unless `--delete-originals` is given:
+then the checked copy is renamed over the original. FOLDER and `--out` are refused
+on a JB7 drive (a path through a `hardfi` folder, after following links, or a
+drive whose scan would go into one), and so is a scan that finds any album in a
+`hardfi` folder.
+
+**Converting.** As many tracks at once as the computer has processors. Each copy
+is written as `.NAME.XXXXXXXX.brennan-partial` beside its destination (leftovers
+in the folders written to are removed before the run starts), with ffmpeg's
+`-xerror` (a decode error fails it; without it, ffmpeg skips undecodable data),
+probed, and renamed only if it passes: the right codec;
+sample rate (FLAC: the source's; AAC: the source's up to 48 kHz, else 44.1 kHz
+for multiples of 44.1 kHz and 48 kHz otherwise; MP3: 44.1 kHz) and channels (MP3:
+2; FLAC and AAC: the source's); length, as for `add`; and the source's title, artist,
+album artist, album, genre, year, track and disc numbers, and cover art. A FLAC is
+also decoded (with `-xerror`), as is its source, to 24-bit PCM, and the two are
+compared by SHA-256; no audio at all fails. FLAC is
+ffmpeg's `flac` at its default level; AAC is ffmpeg's `aac` encoder, CBR at
+`--bitrate`, in an `.m4a` with `+faststart`; MP3 is as for `add`. All three carry
+the source's tags and cover art; unlike `add`, a copy whose cover art ffmpeg can't
+copy fails, rather than being made again without it. If a destination name is taken while its copy is
+made, the copy is removed and the track counts as failed.
+
+**Deleting.** Only with `--delete-originals`, and only once a copy has passed its
+check. The `._NAME` file beside an original is deleted with it. With
+`--delete-originals`, a FLAC copy already there is checked as above, and its
+original deleted if it passes. An existing AAC or MP3 copy is left, and so is
+its original.
+
+The free space check is on the disk the copies go to: all the copies, or with
+`--delete-originals`, the largest few (as many as are converted at once).
+
+| Option | Default | What it does |
+|---|---|---|
+| `--as FORMAT` | `flac` | What tracks become: `flac`, `aac` or `mp3` |
+| `--from WHICH` | `lossless` | Which tracks: `lossless` (PCM in WAV, AIFF and others, FLAC, Apple Lossless, WavPack, Monkey's Audio, WMA Lossless), `aac`, or `all`. `--from aac` is refused with `--as flac` |
+| `--bitrate RATE` | `256k` (AAC), `320k` (MP3) | As for `add`. Refused with `--as flac` |
+| `--out FOLDER` | none | Puts the copies under FOLDER instead of beside their originals. Refused inside FOLDER, around it, or with `--delete-originals` |
+| `--delete-originals` | off | Deletes each original once its copy is checked |
+| `--dry-run` | off | Shows what would be converted, and changes nothing |
+| `--yes`, `-y` | off | Doesn't ask. As for `add`, without it `shrink` needs a terminal |
+| `--ffmpeg LOCATION` | found by itself | As for `scan`; checked as for `add` |
+
+A track that fails is listed and the others carry on; the run then exits `1`. So
+does an original that couldn't be deleted after its copy passed.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` with albums left out, or with nothing to add, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, or an album that couldn't be converted or written. The reason is printed on standard error, after `Error:` |
+| `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, or a track `shrink` couldn't convert or whose original it couldn't delete. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

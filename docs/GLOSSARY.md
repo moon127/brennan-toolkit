@@ -45,6 +45,7 @@ Terms used in these docs, in a line each.
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
 | **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |
+| **Original** | The file you started with, as opposed to the copy converted from it. Brennan Toolkit deletes an original only when you ask it to, and only once the copy is checked. |
 | **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |

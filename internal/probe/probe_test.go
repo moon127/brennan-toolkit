@@ -42,7 +42,7 @@ func TestParseALAC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Info{Format: "mov,mp4,m4a", Codec: "alac", Duration: 183500 * time.Millisecond, BitRate: 1411200,
+	want := Info{Format: "mov,mp4,m4a", Codec: "alac", AudioStreams: 1, Duration: 183500 * time.Millisecond, BitRate: 1411200,
 		SampleRate: 44100, Channels: 2, BitsPerSample: 24, HasCover: true,
 		Tags: Tags{Title: "White Flag", Artist: "Dido", AlbumArtist: "Dido", Album: "Life For Rent", Genre: "Pop",
 			Year: 2003, Track: 1, TrackTotal: 11, Disc: 1, DiscTotal: 2}}
@@ -231,7 +231,14 @@ func TestParseCoverAfterAVideo(t *testing.T) {
  {"codec_type":"video","codec_name":"png","disposition":{"attached_pic":1}},
  {"codec_type":"video","codec_name":"mjpeg","disposition":{"attached_pic":1}}],"format":{"format_name":"mov"}}`
 	info, err := Prober{FFprobe: "ffprobe", Runner: &fakeRunner{out: js}}.Probe(context.Background(), "a.mp4")
-	if err != nil || !info.HasCover || info.CoverStream != 1 {
+	if err != nil || !info.HasCover || info.CoverStream != 1 || !info.HasVideo || info.AudioStreams != 1 {
+		t.Errorf("%+v %v", info, err)
+	}
+	// A track with only a cover isn't a video; a second audio stream is counted.
+	js = `{"streams":[{"codec_type":"audio","codec_name":"alac","channels":2},{"codec_type":"audio","codec_name":"aac"},
+ {"codec_type":"video","codec_name":"png","disposition":{"attached_pic":1}}],"format":{"format_name":"mov"}}`
+	info, err = Prober{FFprobe: "ffprobe", Runner: &fakeRunner{out: js}}.Probe(context.Background(), "b.m4a")
+	if err != nil || !info.HasCover || info.HasVideo || info.AudioStreams != 2 || info.Codec != "alac" {
 		t.Errorf("%+v %v", info, err)
 	}
 }

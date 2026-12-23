@@ -1,7 +1,9 @@
 package encode
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -109,15 +111,19 @@ func TestCheck(t *testing.T) {
 	if err := e.Check(context.Background(), []Target{{Format: MP3}, {Format: CDWAV}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.calls) != 2 {
+	if len(r.calls) != 4 {
 		t.Fatalf("calls %q", r.calls)
 	}
+	if st := strings.Join(r.calls[1], " "); !strings.Contains(st, "-ch_layout stereo -f lavfi -i anullsrc=r=96000:cl=stereo -t 0.1") ||
+		strings.Contains(st, "rmvol") {
+		t.Errorf("stereo check: %s", st)
+	}
 	mp3 := strings.Join(r.calls[0], " ")
-	if !strings.Contains(mp3, "-f lavfi -i anullsrc=r=48000:cl=mono -t 0.1 -af aresample=osr=44100:ochl=stereo:rmvol=") ||
+	if !strings.Contains(mp3, "-f lavfi -i anullsrc=r=96000:cl=mono -t 0.1 -af aresample=osr=44100:ochl=stereo:rmvol=") ||
 		!strings.HasSuffix(mp3, "-c:a libmp3lame -b:a 320k -id3v2_version 3 -f null -") {
 		t.Errorf("MP3 check: %s", mp3)
 	}
-	if wav := strings.Join(r.calls[1], " "); !strings.HasSuffix(wav, "-c:a pcm_s16le -f null -") {
+	if wav := strings.Join(r.calls[2], " "); !strings.HasSuffix(wav, "-c:a pcm_s16le -f null -") {
 		t.Errorf("WAV check: %s", wav)
 	}
 	e.Runner = &fakeRunner{run: func(context.Context, []string) error { return errors.New("Option 'ochl' not found") }}
@@ -615,6 +621,109 @@ func TestRealConversions(t *testing.T) {
 		}
 	})
 
+	t.Run("FLAC keeps 24-bit 96 kHz audio bit for bit, and is checked so", func(t *testing.T) {
+		src := filepath.Join(dir, "hires.wav")
+		makeTone(t, ff, src, "-f", "lavfi", "-i", "sine=f=1000:r=96000:d=1", "-af", "volume=0.9", "-ac", "2", "-c:a", "pcm_s24le")
+		out, got := conv(t, src, Target{Format: FLAC})
+		if got.Codec != "flac" || got.SampleRate != 96000 || got.Channels != 2 || got.BitsPerSample != 24 {
+			t.Errorf("got %+v", got)
+		}
+		// A FLAC of other audio fails the check.
+		other := filepath.Join(dir, "other.wav")
+		makeTone(t, ff, other, "-f", "lavfi", "-i", "sine=f=1001:r=96000:d=1", "-af", "volume=0.9", "-ac", "2", "-c:a", "pcm_s24le")
+		in, err := pr.Probe(ctx, other)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Verify(ctx, other, in, out, Target{Format: FLAC}); !errors.Is(err, ErrCheck) {
+			t.Errorf("a FLAC of other audio passed: %v", err)
+		}
+	})
+
+	t.Run("FLAC from Apple Lossless keeps tags and cover art", func(t *testing.T) {
+		src := filepath.Join("..", "..", "ffmpeg", "testdata", "alac-jpeg-art.m4a")
+		tagged := filepath.Join(dir, "tagged-flac.m4a")
+		makeTone(t, ff, tagged, "-i", src, "-map", "0", "-c", "copy", "-disposition:v:0", "attached_pic",
+			"-metadata", "title=Jóga", "-metadata", "artist=Björk")
+		_, got := conv(t, tagged, Target{Format: FLAC})
+		if got.Codec != "flac" || !got.HasCover || got.Tags.Title != "Jóga" || got.Tags.Artist != "Björk" {
+			t.Errorf("got %+v", got)
+		}
+	})
+
+	t.Run("AAC keeps tags and art, and brings 96 kHz down to 48", func(t *testing.T) {
+		src := filepath.Join(dir, "aacsrc.flac")
+		makeTone(t, ff, src, "-f", "lavfi", "-i", "sine=f=440:r=96000:d=2", "-ac", "2", "-c:a", "flac",
+			"-metadata", "title=Hunter", "-metadata", "album=Homogenic")
+		_, got := conv(t, src, Target{Format: AAC, Bitrate: 256})
+		if got.Codec != "aac" || got.SampleRate != 48000 || got.Channels != 2 || got.Tags.Title != "Hunter" ||
+			got.Tags.Album != "Homogenic" {
+			t.Errorf("got %+v", got)
+		}
+		_, got = conv(t, filepath.Join("..", "..", "ffmpeg", "testdata", "alac-jpeg-art.m4a"), Target{Format: AAC})
+		if got.Codec != "aac" || !got.HasCover {
+			t.Errorf("AAC with art: %+v", got)
+		}
+	})
+
+	t.Run("strict: a damaged file fails, where it would pass", func(t *testing.T) {
+		good := filepath.Join(dir, "damaged-src.m4a")
+		makeTone(t, ff, good, "-f", "lavfi", "-i", "sine=f=440:d=10", "-ac", "2", "-c:a", "alac")
+		b, err := os.ReadFile(good)
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := bytes.Index(b, []byte("mdat")) + 20000
+		for k := at; k < at+2000; k++ {
+			b[k] ^= 0x5a
+		}
+		bad := filepath.Join(dir, "damaged.m4a")
+		if err := os.WriteFile(bad, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		in, err := pr.Probe(ctx, bad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		strict := Encoder{FFmpeg: ff, Probe: pr, Strict: true}
+		out := filepath.Join(dir, "damaged-strict.flac")
+		if _, err := strict.Encode(ctx, bad, in, out, Target{Format: FLAC}); err == nil {
+			t.Error("a damaged file converted in strict mode")
+		}
+		if _, err := os.Stat(out); err == nil {
+			t.Error("output left behind")
+		}
+	})
+
+	t.Run("strict: tags and art carry into each format, and are checked", func(t *testing.T) {
+		src := filepath.Join(dir, "fulltags.m4a")
+		makeTone(t, ff, src, "-i", filepath.Join("..", "..", "ffmpeg", "testdata", "alac-jpeg-art.m4a"), "-map", "0", "-c", "copy",
+			"-disposition:v:0", "attached_pic", "-metadata", "title=Jóga", "-metadata", "artist=Björk",
+			"-metadata", "album_artist=Björk", "-metadata", "album=Homogenic", "-metadata", "genre=Electronic",
+			"-metadata", "date=1997", "-metadata", "track=2/10", "-metadata", "disc=1/1")
+		in, err := pr.Probe(ctx, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if in.Tags.Year != 1997 || in.Tags.Track != 2 || in.Tags.Disc != 1 || !in.HasCover {
+			t.Fatalf("source tags: %+v", in)
+		}
+		strict := Encoder{FFmpeg: ff, Probe: pr, Strict: true}
+		for _, tg := range []Target{{Format: FLAC}, {Format: AAC}, {Format: MP3}} {
+			out := filepath.Join(dir, "fulltags-strict"+tg.Ext())
+			if _, err := strict.Encode(ctx, src, in, out, tg); err != nil {
+				t.Errorf("%s: %v", tg, err)
+			}
+		}
+		// A copy without the tags fails the check.
+		bare := filepath.Join(dir, "bare.flac")
+		makeTone(t, ff, bare, "-i", src, "-map", "0:a", "-map_metadata", "-1", "-c:a", "flac")
+		if err := strict.Verify(ctx, src, in, bare, Target{Format: FLAC}); !errors.Is(err, ErrMetadata) ||
+			!strings.Contains(err.Error(), "title") || !strings.Contains(err.Error(), "cover art") {
+			t.Errorf("bare copy: %v", err)
+		}
+	})
+
 	t.Run("lossy formats convert", func(t *testing.T) {
 		for _, f := range []string{"aac-png-art.m4a", "opus.ogg", "vorbis.ogg", "wma.wma", "wavpack.wv", "f64.caf", "s16.aiff"} {
 			src := filepath.Join("..", "..", "ffmpeg", "testdata", f)
@@ -657,7 +766,7 @@ func TestRealConversions(t *testing.T) {
 	})
 
 	t.Run("the ffmpeg can convert", func(t *testing.T) {
-		if err := e.Check(ctx, []Target{{Format: MP3}, {Format: CDWAV}}); err != nil {
+		if err := e.Check(ctx, []Target{{Format: MP3}, {Format: CDWAV}, {Format: FLAC}, {Format: AAC}}); err != nil {
 			t.Error(err)
 		}
 	})
@@ -688,3 +797,206 @@ func TestRealConversions(t *testing.T) {
 		}
 	})
 }
+
+func TestLibraryTargets(t *testing.T) {
+	for _, c := range []struct {
+		t        Target
+		ext, str string
+		lossy    bool
+	}{
+		{Target{Format: FLAC}, ".flac", "FLAC", false},
+		{Target{Format: AAC, Bitrate: 256}, ".m4a", "AAC 256k", true},
+		{Target{Format: AAC}, ".m4a", "AAC 320k", true},
+		{Target{Format: MP3}, ".mp3", "MP3 320k", true},
+		{Target{Format: CDWAV}, ".wav", "CD-quality WAV", false},
+	} {
+		if c.t.Ext() != c.ext || c.t.String() != c.str || c.t.Format.Lossy() != c.lossy {
+			t.Errorf("%+v: %s %s %v", c.t, c.t.Ext(), c.t, c.t.Format.Lossy())
+		}
+	}
+	for in, want := range map[int]int{0: 0, 22050: 22050, 44100: 44100, 48000: 48000, 88200: 44100, 96000: 48000, 176400: 44100, 192000: 48000} {
+		if got := aacRate(in); got != want {
+			t.Errorf("aacRate(%d) = %d, want %d", in, got, want)
+		}
+	}
+	for _, c := range []struct {
+		in   probe.Info
+		want bool
+	}{
+		{probe.Info{Codec: "pcm_s16le", BitsPerSample: 16}, true},
+		{probe.Info{Codec: "pcm_s24le", BitsPerSample: 24}, true},
+		{probe.Info{Codec: "alac", BitsPerSample: 24}, true},
+		{probe.Info{Codec: "flac", BitsPerSample: 32}, false},
+		{probe.Info{Codec: "pcm_s32le", BitsPerSample: 32}, false},
+		{probe.Info{Codec: "pcm_f32le", BitsPerSample: 32}, false},
+		{probe.Info{Codec: "pcm_f64be"}, false},
+	} {
+		if got := KeepsExactly(c.in); got != c.want {
+			t.Errorf("KeepsExactly(%+v) = %v", c.in, got)
+		}
+	}
+	hi := probe.Info{Duration: time.Minute, SampleRate: 96000, Channels: 2, BitsPerSample: 24}
+	if got := Estimate(hi, 40<<20, Target{Format: FLAC}); got != 60*96000*2*3*6/10+64<<10 {
+		t.Errorf("FLAC estimate: %d", got)
+	}
+	if got := Estimate(hi, 1000, Target{Format: FLAC}); got != 1000 {
+		t.Errorf("FLAC estimate, at most the source: %d", got)
+	}
+	if got := Estimate(probe.Info{}, 1000, Target{Format: FLAC}); got != 1000 {
+		t.Errorf("FLAC estimate, unknown length: %d", got)
+	}
+	if got := Estimate(probe.Info{Duration: time.Minute}, 1000, Target{Format: AAC, Bitrate: 256}); got != 60*256000/8+64<<10 {
+		t.Errorf("AAC estimate: %d", got)
+	}
+}
+
+func TestLibraryArgs(t *testing.T) {
+	in := probe.Info{Channels: 2, SampleRate: 96000, HasCover: true, CoverStream: 1}
+	flac := strings.Join(Args("a.wav", "b.flac", in, Target{Format: FLAC}, true), " ")
+	for _, want := range []string{"-ch_layout stereo -i file:a.wav", "-map 0:v:1 -c:v copy -disposition:v:0 attached_pic",
+		"-map_metadata:g 0:g", "-c:a flac -f flac file:b.flac"} {
+		if !strings.Contains(flac, want) {
+			t.Errorf("FLAC args lack %q:\n%s", want, flac)
+		}
+	}
+	if strings.Contains(flac, "aresample") {
+		t.Errorf("FLAC resampled:\n%s", flac)
+	}
+	aac := strings.Join(Args("a.flac", "b.m4a", in, Target{Format: AAC, Bitrate: 256}, false), " ")
+	if !strings.Contains(aac, "-af aresample=osr=48000 -c:a aac -b:a 256k -movflags +faststart -f ipod file:b.m4a") {
+		t.Errorf("AAC args:\n%s", aac)
+	}
+	in.SampleRate = 44100
+	if aac := strings.Join(Args("a", "b", in, Target{Format: AAC}, false), " "); strings.Contains(aac, "aresample") {
+		t.Errorf("AAC at 44.1 kHz resampled:\n%s", aac)
+	}
+}
+
+// pcmHash finds the audio after any chunks, however the stream is split.
+func TestPCMHash(t *testing.T) {
+	stream := []byte("RIFF\xff\xff\xff\xffWAVEfmt \x10\x00\x00\x00")
+	stream = append(stream, make([]byte, 16)...)
+	stream = append(stream, "LIST\x03\x00\x00\x00abc\x00"...) // odd size, padded
+	stream = append(stream, "data\xff\xff\xff\xff"...)
+	stream = append(stream, "AUDIO"...)
+	want := sha256.Sum256([]byte("AUDIO"))
+	for _, step := range []int{1, 7, len(stream)} {
+		p := &pcmHash{h: sha256.New()}
+		for i := 0; i < len(stream); i += step {
+			if _, err := p.Write(stream[i:min(i+step, len(stream))]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !p.found || !bytes.Equal(p.h.Sum(nil), want[:]) {
+			t.Errorf("step %d: found %v", step, p.found)
+		}
+	}
+	bad := &pcmHash{h: sha256.New()}
+	if _, err := bad.Write([]byte("RIFF\x00\x00\x00\x00WAVEjunk\xff\xff\xff\xff")); err == nil {
+		t.Error("a huge header chunk accepted")
+	}
+}
+
+func TestVerifyFLAC(t *testing.T) {
+	in := probe.Info{Codec: "pcm_s16le", SampleRate: 44100, Channels: 2, Duration: time.Second}
+	out := filepath.Join(t.TempDir(), "o.flac")
+	if err := os.WriteFile(out, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	flacInfo := in
+	flacInfo.Codec = "flac"
+	stream := func(audio string) []byte {
+		return append([]byte("RIFF\x00\x00\x00\x00WAVEdata\x00\x00\x00\x00"), audio...)
+	}
+	for _, c := range []struct {
+		name    string
+		src     string // the audio each read gives, by file
+		out     string
+		runErr  error
+		wantErr string
+	}{
+		{"the same", "abc", "abc", nil, ""},
+		{"different", "abc", "abd", nil, "isn't the same"},
+		{"no audio", "", "-", nil, "no audio"},
+		{"an empty data chunk", "", "", nil, "no audio"},
+		{"ffmpeg fails", "abc", "abc", errors.New("boom"), "couldn't read back"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := &recordingRunner{run: func(cmd ffmpeg.Cmd) error {
+				if c.runErr != nil {
+					return c.runErr
+				}
+				path := cmd.Args[slices.Index(cmd.Args, "-i")+1]
+				a := c.src
+				if strings.HasSuffix(path, ".flac") {
+					a = c.out
+				}
+				if a == "-" {
+					_, err := cmd.Stdout.Write([]byte("RIFF"))
+					return err
+				}
+				_, err := cmd.Stdout.Write(stream(a))
+				return err
+			}}
+			e := Encoder{FFmpeg: "ffmpeg", Runner: r, Probe: fakeProbe{info: flacInfo}}
+			err := e.Verify(context.Background(), "s.wav", in, out, Target{Format: FLAC})
+			if c.wantErr == "" && err != nil || c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)) {
+				t.Errorf("got %v, want %q", err, c.wantErr)
+			}
+		})
+	}
+	// Cancelled while reading back.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	e := Encoder{FFmpeg: "ffmpeg", Runner: &recordingRunner{run: func(ffmpeg.Cmd) error { return context.Canceled }}}
+	if _, err := e.audioHash(ctx, "x"); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
+	}
+	// The wrong rate or channels for a FLAC fail the check.
+	wrong := flacInfo
+	wrong.Channels = 1
+	e = Encoder{FFmpeg: "ffmpeg", Probe: fakeProbe{info: wrong}}
+	if err := e.Verify(context.Background(), "s.wav", in, out, Target{Format: FLAC}); !errors.Is(err, ErrCheck) {
+		t.Errorf("mono FLAC of a stereo source: %v", err)
+	}
+}
+
+// Strict mode doesn't fall back to a copy without art.
+func TestStrictKeepsArt(t *testing.T) {
+	in := probe.Info{Codec: "alac", SampleRate: 44100, Channels: 2, HasCover: true}
+	r := &fakeRunner{run: func(_ context.Context, args []string) error {
+		if slices.Contains(args, "attached_pic") {
+			return errors.New("picture too big")
+		}
+		return writeOut(args, nil)
+	}}
+	out := filepath.Join(t.TempDir(), "o.m4a")
+	e := Encoder{FFmpeg: "ffmpeg", Runner: r, Probe: fakeProbe{info: probe.Info{Codec: "aac", SampleRate: 44100, Channels: 2}}, Strict: true}
+	if _, err := e.Encode(context.Background(), "s.m4a", in, out, Target{Format: AAC}); err == nil || len(r.calls) != 1 {
+		t.Errorf("strict: %v after %d runs", err, len(r.calls))
+	}
+	if !slices.Contains(r.calls[0], "-xerror") {
+		t.Errorf("no -xerror: %q", r.calls[0])
+	}
+}
+
+func TestSameMetadata(t *testing.T) {
+	full := probe.Info{HasCover: true, Tags: probe.Tags{Title: "T", Artist: "A", AlbumArtist: "AA", Album: "B", Genre: "G",
+		Year: 1997, Track: 2, Disc: 1, TrackTotal: 10}}
+	if err := sameMetadata(full, full); err != nil {
+		t.Error(err)
+	}
+	if err := sameMetadata(probe.Info{}, probe.Info{}); err != nil {
+		t.Error(err)
+	}
+	err := sameMetadata(full, probe.Info{Tags: probe.Tags{Title: "T"}})
+	want := "artist, album artist, album, genre, year, track number, disc number, cover art"
+	if !errors.Is(err, ErrMetadata) || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("%v", err)
+	}
+}
+
+// recordingRunner hands each command, with its Stdout, to run.
+type recordingRunner struct{ run func(ffmpeg.Cmd) error }
+
+func (r *recordingRunner) Run(_ context.Context, c ffmpeg.Cmd) error { return r.run(c) }

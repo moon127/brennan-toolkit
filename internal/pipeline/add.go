@@ -358,7 +358,7 @@ func write(ctx context.Context, say func(string, ...any), progress func(done, to
 			return added + replaced, ctx.Err()
 		case errors.As(err, &convErr):
 			say("  couldn't convert this album, so nothing of it was written: %v\n", convErr.err)
-			failed = append(failed, it.Album.Dir)
+			failed = append(failed, fmt.Sprintf("%s: %v", it.Album.Dir, convErr.err))
 			continue
 		case errors.Is(err, drive.ErrExists):
 			return added + replaced, fmt.Errorf("%s is already on the drive (%s stop)", it.Album.Dir, terms.existing())
@@ -390,10 +390,8 @@ func write(ctx context.Context, say func(string, ...any), progress func(done, to
 	}
 	say(" (%s, %s) in %s.\n", Plural(tracks, "track"), Size(written), Duration(Env.Now().Sub(start)))
 	if len(failed) > 0 {
-		say("Not added, because a track couldn't be converted (see above):\n")
-		for _, dir := range failed {
-			say("  %s\n", dir)
-		}
+		say("Not added, because a track couldn't be converted:\n")
+		sayList(say, failed)
 	}
 	if len(failed) > 0 {
 		return added + replaced, notConverted(len(failed))

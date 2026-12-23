@@ -169,3 +169,19 @@ func CodecName(c string, lossless bool) string {
 	}
 	return name
 }
+
+// listedAtMost is how many of a run's failures its summary lists by name.
+const listedAtMost = 50
+
+// sayList says each item on a line of its own, at most listedAtMost of them:
+// a summary at the end of a long run, whose earlier lines a window may not
+// show any more.
+func sayList(say func(string, ...any), items []string) {
+	for i, it := range items {
+		if i == listedAtMost {
+			say("  and %d more (above)\n", len(items)-listedAtMost)
+			return
+		}
+		say("  %s\n", it)
+	}
+}

@@ -94,6 +94,11 @@ When it's done:
   last lines of the list, and see [If something goes wrong](#if-something-goes-wrong).
 - **Nothing was changed.** after you clicked **No**.
 
+For a long run the window shows only the latest lines of the list, and says how
+many earlier ones it isn't showing. What went wrong is listed again at the end. To
+keep the whole list, click **Save report…** (at any time, even while it's working)
+and choose a folder: it's saved there as a text file.
+
 Click **Done** to go back.
 
 To stop part way, click **Stop**. Copies already made are kept, and any copy

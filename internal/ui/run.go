@@ -4,12 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
@@ -21,24 +26,35 @@ type Run struct {
 	Log    *widget.Label
 	Status *widget.Label
 	Stop   *widget.Button
-	Close  *widget.Button      // shown when the task has finished
-	Bar    *widget.ProgressBar // tracks done of all, once the task says
-	Done   chan struct{}       // closed when the task has finished
+	Close  *widget.Button // shown when the task has finished
+	Save   *widget.Button // saves the whole report to a file
+	// pick asks for a folder (Env.PickFolder); without it, there's no Save.
+	pick func(title, start string) (string, error)
+	Bar  *widget.ProgressBar // tracks done of all, once the task says
+	Done chan struct{}       // closed when the task has finished
 	// The task's question to go ahead, below the report so it can be read
 	// first: Question, then Yes and No.
 	Question *widget.Label
 	Yes, No  *widget.Button
 
-	w        fyne.Window
-	scroll   *container.Scroll
-	mu       sync.Mutex
-	text     strings.Builder
-	ctx      context.Context
-	cancel   context.CancelFunc
-	answer   chan bool
-	declined bool   // the user said no: nothing was done
-	closing  func() // asks before closing the window mid-task
-	notes    runNotes
+	w      fyne.Window
+	scroll *container.Scroll
+	mu     sync.Mutex
+	text   strings.Builder
+
+	// Updates waiting for the app's goroutine: each is drawn once, with the
+	// latest text or count, however many came meanwhile (a long run sends
+	// thousands faster than a window can lay them out); the report at most
+	// every drawEvery.
+	logQueued bool
+	drawn     time.Time
+	bars      latest
+	ctx       context.Context
+	cancel    context.CancelFunc
+	answer    chan bool
+	declined  bool   // the user said no: nothing was done
+	closing   func() // asks before closing the window mid-task
+	notes     runNotes
 }
 
 // runNotes say what stopping a task leaves, and how it can end.
@@ -72,6 +88,8 @@ func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyn
 	})
 	r.Close.Importance = widget.HighImportance
 	r.Close.Hide()
+	r.Save = widget.NewButton("Save report…", r.save)
+	r.Save.Hide()
 	r.Question = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	r.Question.Wrapping = fyne.TextWrapWord
 	r.Yes = widget.NewButton("Yes", func() { r.reply(true) })
@@ -79,8 +97,66 @@ func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyn
 	r.No = widget.NewButton("No", func() { r.reply(false) })
 	r.showQuestion(false)
 	head := widget.NewLabelWithStyle(title, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	foot := container.NewBorder(nil, nil, r.Stop, container.NewHBox(r.No, r.Yes, r.Close), r.Question)
+	foot := container.NewBorder(nil, nil, container.NewHBox(r.Stop, r.Save), container.NewHBox(r.No, r.Yes, r.Close), r.Question)
 	return r, container.NewBorder(container.NewVBox(head, r.Status, r.Bar), foot, nil, nil, r.scroll)
+}
+
+// saveTo lets the report be saved, asking for a folder with pick.
+func (r *Run) saveTo(pick func(title, start string) (string, error)) {
+	r.pick = pick
+	r.Save.Show()
+}
+
+// save writes the whole report, as it is so far, to a new file in a folder
+// the user chooses: the window shows only its latest lines.
+func (r *Run) save() {
+	text := r.Text()
+	go func() {
+		dir, err := r.pick("Choose where to save the report", "")
+		if err != nil || dir == "" {
+			if err != nil {
+				onMain(func() { showError(err, r.w) })
+			}
+			return
+		}
+		path, err := writeReport(dir, text, time.Now())
+		onMain(func() {
+			if err != nil {
+				showError(fmt.Errorf("couldn't save the report: %w", err), r.w)
+				return
+			}
+			dialog.ShowInformation("Report saved", "Saved as "+path, r.w)
+		})
+	}()
+}
+
+// writeReport writes text to a new file in dir, named by the time, and
+// returns its path. An existing file is never replaced.
+func writeReport(dir, text string, at time.Time) (string, error) {
+	base := "Brennan Toolkit report " + at.Format("2006-01-02 15.04.05")
+	for i := 1; ; i++ {
+		name := base + ".txt"
+		if i > 1 {
+			name = fmt.Sprintf("%s (%d).txt", base, i)
+		}
+		path := filepath.Join(dir, name)
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) && i < 100 {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, err = f.WriteString(text)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			_ = os.Remove(path)
+			return "", err
+		}
+		return path, nil
+	}
 }
 
 // stop stops the task: the album being written is removed, so the drive holds
@@ -173,7 +249,7 @@ func (r *Run) progress(done, total int) { r.bar("Tracks: %d of %d", done, total)
 func (r *Run) reading(done, total int) { r.bar("Reading the folder: %d of %d files", done, total) }
 
 func (r *Run) bar(format string, done, total int) {
-	onMain(func() {
+	set := func() {
 		if total <= 0 {
 			r.Bar.Hide()
 			return
@@ -182,19 +258,88 @@ func (r *Run) bar(format string, done, total int) {
 		r.Bar.Max = float64(total)
 		r.Bar.SetValue(float64(done))
 		r.Bar.Show()
+	}
+	r.bars.do(set)
+}
+
+// latest runs, on the app's goroutine, only the latest of the updates given
+// it meanwhile: a count that changes thousands of times a second is drawn
+// once each time the app gets to it.
+type latest struct {
+	mu     sync.Mutex
+	queued bool
+	f      func()
+}
+
+// do runs f, unless a later update replaces it first. Safe from any goroutine.
+func (l *latest) do(f func()) {
+	l.mu.Lock()
+	l.f = f
+	queued := l.queued
+	l.queued = true
+	l.mu.Unlock()
+	if queued {
+		return // the update already waiting runs this one
+	}
+	onMain(func() {
+		l.mu.Lock()
+		f := l.f
+		l.queued = false
+		l.mu.Unlock()
+		f()
 	})
 }
+
+// shownLines is how much of the report the window shows: the latest lines.
+// The whole report is kept (Text).
+const shownLines = 200
+
+// drawEvery is how often, at most, the report is drawn again: laying it out
+// takes the app's goroutine away from clicks and drawing.
+const drawEvery = 200 * time.Millisecond
 
 // say adds to the report; safe from any goroutine.
 func (r *Run) say(format string, a ...any) {
 	r.mu.Lock()
 	fmt.Fprintf(&r.text, format, a...)
-	text := r.text.String()
+	queued := r.logQueued
+	r.logQueued = true
+	wait := time.Until(r.drawn.Add(drawEvery))
 	r.mu.Unlock()
-	onMain(func() {
+	if queued {
+		return // the update already waiting shows this too
+	}
+	draw := func() {
+		r.mu.Lock()
+		text := shown(r.text.String())
+		r.logQueued = false
+		r.drawn = time.Now()
+		r.mu.Unlock()
+		// Kept where it is if scrolled up to read something; else follows the end.
+		atEnd := r.scroll.Offset.Y+r.scroll.Size().Height >= r.Log.MinSize().Height-theme.Padding()*4
 		r.Log.SetText(text)
-		r.scroll.ScrollToBottom()
-	})
+		if atEnd {
+			r.scroll.ScrollToBottom()
+		}
+	}
+	if wait <= 0 {
+		onMain(draw)
+		return
+	}
+	time.AfterFunc(wait, func() { onMain(draw) })
+}
+
+// shown is the end of a report, as the window shows it.
+func shown(text string) string {
+	n := strings.Count(text, "\n")
+	if n <= shownLines {
+		return text
+	}
+	i := 0
+	for range n - shownLines {
+		i += strings.IndexByte(text[i:], '\n') + 1
+	}
+	return fmt.Sprintf("(%d earlier lines not shown: Save report keeps them all)\n", n-shownLines) + text[i:]
 }
 
 // Text is the report so far.

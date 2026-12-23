@@ -670,7 +670,7 @@ func TestAddConvertFails(t *testing.T) {
 		t.Errorf("music holds %q", names)
 	}
 	for _, want := range []string{"  couldn't convert this album, so nothing of it was written: ", "01 Hunter.flac: ffmpeg: broken",
-		"Done: 1 album folder added", "Not added, because a track couldn't be converted (see above):\n  Bjork   Homogenic\n",
+		"Done: 1 album folder added", "Not added, because a track couldn't be converted:\n  Bjork   Homogenic: ",
 		"USB Functions > Restore Music"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)

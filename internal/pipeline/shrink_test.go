@@ -373,7 +373,7 @@ func TestShrinkCopyTheRest(t *testing.T) {
 	if question != "Copy 2 tracks and 2 other files as they are? The originals are kept." {
 		t.Errorf("question: %q", question)
 	}
-	if !strings.Contains(got.String(), "couldn't copy "+filepath.FromSlash("A/B/03 gone.mp3")) {
+	if !strings.Contains(got.String(), "What went wrong:\n  couldn't copy "+filepath.FromSlash("A/B/03 gone.mp3")) {
 		t.Errorf("no failed copy in:\n%s", got.String())
 	}
 	if strings.Contains(got.String(), "0 tracks converted") {
@@ -404,5 +404,19 @@ func TestShrinkCopyTheRest(t *testing.T) {
 	}
 	if got := filesNamed(0, 2); got != "2 files" {
 		t.Error(got)
+	}
+}
+
+// A long run's failures are listed again at its end, at most 50 of them.
+func TestSayList(t *testing.T) {
+	var out strings.Builder
+	say := func(f string, a ...any) { out.WriteString(fmtS(f, a...)) }
+	var items []string
+	for i := range 53 {
+		items = append(items, fmtS("track %d", i))
+	}
+	sayList(say, items)
+	if got := out.String(); strings.Count(got, "\n") != 51 || !strings.HasSuffix(got, "  track 49\n  and 3 more (above)\n") {
+		t.Errorf("%q", got)
 	}
 }

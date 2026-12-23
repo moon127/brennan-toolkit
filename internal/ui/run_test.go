@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
@@ -197,5 +199,85 @@ func TestFolderOptions(t *testing.T) {
 	}
 	if got := len(folderOptions("t", "/music")); got != base+1 {
 		t.Errorf("start: %d options, want %d", got, base+1)
+	}
+}
+
+// Thousands of lines and counts reach the window as a few updates, not one
+// each, and the window shows the end of a long report (the whole is kept).
+func TestRunKeepsUp(t *testing.T) {
+	m := fakeMain(t)
+	w := test.NewTempWindow(t, nil)
+	r, _ := newRun(w, "Shrinking", shrinkNotes, func() {})
+	for i := range 3000 {
+		r.say("  converted %d/3000\n", i+1)
+		r.progress(i+1, 3000)
+	}
+	if n := len(m.c); n != 2 {
+		t.Errorf("%d updates waiting, want 2 (one for the report, one for the bar)", n)
+	}
+	m.until(t, "the updates", func() bool { return len(m.c) == 0 })
+	lines := strings.Split(strings.TrimSuffix(r.Log.Text, "\n"), "\n")
+	if len(lines) != shownLines+1 || lines[0] != fmt.Sprintf("(%d earlier lines not shown: Save report keeps them all)", 3000-shownLines) ||
+		lines[len(lines)-1] != "  converted 3000/3000" || strings.Count(r.Text(), "\n") != 3000 {
+		t.Errorf("shown %d lines, first %q, last %q", len(lines), lines[0], lines[len(lines)-1])
+	}
+	if r.Bar.Value != 3000 || r.Bar.TextFormatter() != "Tracks: 3000 of 3000" {
+		t.Errorf("bar %v %q", r.Bar.Value, r.Bar.TextFormatter())
+	}
+	// More after the window caught up: drawn again.
+	r.say("Done.\n")
+	m.until(t, "the last line", func() bool { return strings.HasSuffix(r.Log.Text, "Done.\n") })
+}
+
+// The whole report is saved to a new file, never over another; saving can be
+// cancelled; a folder that can't be written to is said.
+func TestRunSaveReport(t *testing.T) {
+	m := fakeMain(t)
+	w := test.NewTempWindow(t, nil)
+	r, _ := newRun(w, "Shrinking", shrinkNotes, func() {})
+	if r.Save.Visible() {
+		t.Error("Save without a way to choose a folder")
+	}
+	dir := t.TempDir()
+	var pick atomic.Pointer[string]
+	pick.Store(&dir)
+	r.saveTo(func(string, string) (string, error) { return *pick.Load(), nil })
+	for i := range 500 {
+		r.say("line %d\n", i)
+	}
+	test.Tap(r.Save)
+	m.until(t, "the save", func() bool { return w.Canvas().Overlays().Top() != nil })
+	files, _ := filepath.Glob(filepath.Join(dir, "Brennan Toolkit report *.txt"))
+	if len(files) != 1 {
+		t.Fatal(files)
+	}
+	if b, _ := os.ReadFile(files[0]); string(b) != r.Text() {
+		t.Error("not the whole report")
+	}
+	w.Canvas().Overlays().Remove(w.Canvas().Overlays().Top())
+
+	at := time.Date(2026, 12, 23, 14, 0, 0, 0, time.UTC)
+	p1, err1 := writeReport(dir, "a", at)
+	p2, err2 := writeReport(dir, "b", at)
+	if err1 != nil || err2 != nil || p1 == p2 || !strings.HasSuffix(p2, "(2).txt") {
+		t.Errorf("%s %s %v %v", p1, p2, err1, err2)
+	}
+	if _, err := writeReport(filepath.Join(dir, "missing"), "x", at); err == nil {
+		t.Error("wrote into a folder that isn't there")
+	}
+
+	pick.Store(new(string)) // cancelled: nothing happens
+	test.Tap(r.Save)
+	time.Sleep(20 * time.Millisecond)
+	m.until(t, "nothing", func() bool { return len(m.c) == 0 })
+	if w.Canvas().Overlays().Top() != nil {
+		t.Error("a dialogue after cancelling")
+	}
+	missing := filepath.Join(dir, "missing")
+	pick.Store(&missing)
+	test.Tap(r.Save)
+	m.until(t, "the error", func() bool { return w.Canvas().Overlays().Top() != nil })
+	if !strings.Contains(strings.ToLower(text(w.Canvas().Overlays().Top())), "couldn't save the report") {
+		t.Error(text(w.Canvas().Overlays().Top()))
 	}
 }

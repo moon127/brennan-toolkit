@@ -419,9 +419,10 @@ func (s *Add) scan() {
 		tools, prober, err := s.env.Tools(ctx, ff)
 		var lib *library.Library
 		if err == nil {
+			var bar latest
 			lib, err = s.env.Scan(ctx, dir, library.Options{Kind: kind, Prober: prober, Progress: func(p library.Progress) {
 				if p.Total > 0 {
-					onMain(func() {
+					bar.do(func() {
 						if ctx.Err() == nil {
 							s.Progress.SetValue(float64(p.Done) / float64(p.Total))
 						}
@@ -602,6 +603,7 @@ func (s *Add) start() {
 	newFF := ff != s.scannedFF // chosen since the music was read
 	run, content := newRun(s.w, "Adding albums to "+path, addNotes, func() { s.w.SetContent(s.Content) })
 	s.Run = run
+	run.saveTo(s.env.PickFolder)
 	s.w.SetContent(content)
 	run.start(func(ctx context.Context, ui pipeline.UI) error {
 		if newFF {

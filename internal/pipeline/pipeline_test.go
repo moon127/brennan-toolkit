@@ -76,6 +76,14 @@ func TestAddWithAUI(t *testing.T) {
 		!strings.Contains(out.String(), "Nothing was written.") {
 		t.Errorf("asked %q:\n%s", asked, out.String())
 	}
+	// A drive's warnings are said in the question too: the plan above may
+	// have scrolled out of sight.
+	s.Drive.Warnings = []string{"hardfi has a date"}
+	if err := s.Add(context.Background(), []*library.Album{a}, AddOptions{IDFiles: IDFromTags}, no); err != nil ||
+		asked != "Write 1 album folder to "+root+"? Warning: hardfi has a date." {
+		t.Errorf("%v: asked %q", err, asked)
+	}
+	s.Drive.Warnings = nil
 	// The dialog fails (the window closed): that error.
 	gone := errors.New("window closed")
 	failing := UI{Say: say, Confirm: func(context.Context, string) (bool, error) { return false, gone }}

@@ -285,6 +285,7 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 	n := len(p.Jobs)
 	var made, checked, failed, deleted, undeleted, finished int
 	var copiedTracks, copiedOthers, uncopied int
+	var problems []string // each track or file that went wrong, and why: repeated in the summary
 	var was, now, copiedSize int64
 	shrink.Run(ctx, conv, p.Jobs, o, Env.Workers(), func(i int, r shrink.Result) {
 		j := p.Jobs[i]
@@ -306,10 +307,12 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 				now += r.Size
 			}
 			say("  %s: %v\n", name, r.Err)
+			problems = append(problems, fmt.Sprintf("%s: %v", name, r.Err))
 			return
 		case r.Err != nil && j.Copy:
 			uncopied++
 			say("  couldn't copy %s: %v\n", name, r.Err)
+			problems = append(problems, fmt.Sprintf("couldn't copy %s: %v", name, r.Err))
 			return
 		case j.Copy:
 			if j.Other {
@@ -324,10 +327,12 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 			failed++
 			say("  couldn't check %s: %v\n    Its original is kept. To make a new copy, move or delete %s and run again.\n",
 				name, r.Err, filepath.Base(j.Out))
+			problems = append(problems, fmt.Sprintf("couldn't check %s: %v", name, r.Err))
 			return
 		case r.Err != nil:
 			failed++
 			say("  couldn't convert %s: %v\n", name, r.Err)
+			problems = append(problems, fmt.Sprintf("couldn't convert %s: %v", name, r.Err))
 			return
 		case j.Verify:
 			checked++
@@ -390,19 +395,23 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(
 	default:
 		say("The originals are kept: delete them yourself once you're happy with the copies.\n")
 	}
-	var problems []string
+	if len(problems) > 0 {
+		say("\nWhat went wrong:\n")
+		sayList(say, problems)
+	}
+	var summary []string
 	if failed > 0 {
-		problems = append(problems, Plural(failed, "track")+" couldn't be converted or checked; "+
+		summary = append(summary, Plural(failed, "track")+" couldn't be converted or checked; "+
 			map[bool]string{true: "its original is", false: "their originals are"}[failed == 1]+" as before")
 	}
 	if uncopied > 0 {
-		problems = append(problems, Plural(uncopied, "file")+" couldn't be copied")
+		summary = append(summary, Plural(uncopied, "file")+" couldn't be copied")
 	}
 	if undeleted > 0 {
-		problems = append(problems, Plural(undeleted, "original")+" couldn't be deleted, though their copies are made and checked")
+		summary = append(summary, Plural(undeleted, "original")+" couldn't be deleted, though their copies are made and checked")
 	}
-	if len(problems) > 0 {
-		return shrinkProblems(strings.Join(problems, "; ") + " (see above)")
+	if len(summary) > 0 {
+		return shrinkProblems(strings.Join(summary, "; ") + " (listed above)")
 	}
 	return nil
 }

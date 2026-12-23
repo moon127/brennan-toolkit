@@ -223,6 +223,7 @@ func (s *Shrink) start() {
 	env, ff := s.env, strings.TrimSpace(s.FFmpeg.Text)
 	run, content := newRun(s.w, "Shrinking "+o.Root, shrinkNotes, func() { s.w.SetContent(s.Content) })
 	s.Run = run
+	run.saveTo(s.env.PickFolder)
 	s.w.SetContent(content)
 	run.start(func(ctx context.Context, ui pipeline.UI) error {
 		tools, prober, err := env.Tools(ctx, ff)

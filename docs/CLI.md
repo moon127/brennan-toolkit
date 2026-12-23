@@ -171,8 +171,8 @@ ffprobe reports it) are copied byte for byte: MP3s keep their bit rate, sample r
 and tags. A CD-quality WAV is copied only if it's plain: the 44-byte header
 (a 16-byte PCM `fmt ` chunk, then `data`), then the audio and nothing after it,
 with RIFF and data sizes that add up. One with other chunks (`LIST`, `id3 `), an
-extensible header or a streamed header is rewritten as a CD WAV under `auto` and
-`wav` (bit for bit the same audio), or converted to MP3 under `mp3`, and shows as
+extensible header or a streamed header is rewritten as a CD WAV under `auto`,
+`best` and `wav` (bit for bit the same audio), or converted to MP3 under `mp3`, and shows as
 converted. A two-channel source is taken as left and right, whatever channel mask
 it carries. A file is judged by what it holds, not only its name: an `.mp3` holding
 AAC is converted. Other tracks are converted, as `--as` says (below); a track in a
@@ -278,7 +278,7 @@ chooses where new ones come from.
 | `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
 | `--numbered` | off | Starts each track name with its number |
 | `--suffix TEXT` | none | Adds ` [TEXT]` to the end of each album folder's name (`Artist   Album CD2 [DL]`, after any ` CD2`; text already in square brackets, such as `"[DL] [2024]"`, is kept as it is), cleaned as names are and cut to 64 characters, except for albums whose VinylStudio or JB7 source folder already ends in a `[...]` suffix, which keep theirs. The brackets keep it apart from the album's title and disc number when the drive is read again. Refused if nothing of it can be shown. Only the folder name changes, not the `id` file. An album already on the drive is found with or without a suffix (`Artist   Album` and `Artist   Album [DL]` are the same album, if it holds the same album); two different suffixes are two copies. `--existing replace` keeps the folder's existing name |
-| `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `best`: as `auto`, but lossless tracks (FLAC, Apple Lossless, AIFF, high-resolution WAV and others) are converted to CD-quality WAV, so they stay lossless; lossy ones (AAC, Ogg) still become MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
+| `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `best`: as `auto`, but lossless tracks the JB7 can't play (FLAC, Apple Lossless, AIFF, WavPack, Monkey's Audio, WMA Lossless, and WAV that isn't CD quality) become CD-quality WAV: bit for bit from CD-resolution sources, while higher resolutions are brought down to 16-bit 44.1 kHz with dither. Lossy ones (AAC, Ogg, Opus, WMA) still become MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
 | `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |

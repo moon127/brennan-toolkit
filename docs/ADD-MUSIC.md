@@ -146,8 +146,9 @@ When it's done:
 
 For a long run the window shows only the latest lines of the list, and says how
 many earlier ones it isn't showing. What went wrong is listed again at the end. To
-keep the whole list, click **Save report…** (at any time, even while it's working)
-and choose a folder: it's saved there as a text file.
+keep the whole list, click **Save report…** when it has finished (while it's
+working, it saves the list so far) and choose a folder: it's saved there as a
+text file.
 
 Click **Done** to go back.
 

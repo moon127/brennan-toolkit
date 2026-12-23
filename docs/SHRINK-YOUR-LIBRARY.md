@@ -8,7 +8,9 @@ or a CD ripper, not for a JB7 drive. Not sure which to use? Use the app.
 **You don't need this to use your JB7.** It's only for freeing up space on your
 computer. The JB7 can't play FLAC, but that's fine: when you
 [add albums](ADD-MUSIC.md), FLAC is converted on the way. If your music is only in
-the Music app or iTunes, bought or ripped as AAC, this page probably isn't for you.
+the Music app or iTunes, bought or ripped as AAC, this page probably isn't for you,
+unless you want to [make a new library from an old iTunes
+backup](#make-a-new-library-from-an-old-itunes-backup).
 
 It converts your lossless tracks (WAV, AIFF, Apple Lossless and others) to
 **FLAC**, which keeps every bit of the sound, usually in about 60% of the space of
@@ -118,6 +120,66 @@ it each time.
 
 The app remembers the folder and your other choices for next time, except the
 delete box.
+
+## Make a new library from an old iTunes backup
+
+If you have an old iTunes library backed up on a drive, Brennan Toolkit can make
+a new, complete library from it in a folder of its own: lossless tracks become
+FLAC, and everything else (AAC and MP3 tracks, cover pictures, booklets) is copied
+exactly as it is, so nothing loses any sound. Your backup isn't changed.
+
+**Before you start:** a drive with room for the new library: about the size of
+the old one, or less if much of it is WAV or AIFF (FLAC takes about 60% of their
+space). Brennan Toolkit checks there's room before it starts. Every file is read
+twice, once to copy it and once to check it, so a big library on a USB or network
+drive can take hours: keep your computer plugged in, and stop it going to sleep.
+
+1. Open Brennan Toolkit and click **Shrink music**.
+2. **Your music**: click **Choose…** and pick the backup's music folder. In an
+   old iTunes folder it's usually **iTunes Music**, or **iTunes Media → Music** in
+   later versions.
+3. **Copies**: set **Tracks become** to **FLAC** and **Convert** to **Lossless
+   ones**. Not sure? Use those: they're the defaults, but the app remembers your
+   last choices, so check them.
+4. **Where**: click **Choose…** next to **Put the copies** and pick an empty
+   folder for the new library. A box, **Copy the rest as it is (a complete
+   library)**, appears below it: tick it.
+5. Click **Shrink**. Read the plan: how many tracks will be converted, how many
+   tracks and other files copied as they are, and the space they take. Then click
+   **Yes**.
+
+You can click **Stop** at any time, and shrink the same folder again later to go
+on: what's already in the new folder is skipped.
+
+**What success looks like:** **Finished.** at the top, and the last lines say how
+many tracks were converted and how many files copied, and list any left out. The
+new folder has the same artist and album folders as the old one. Play a few albums
+before you rely on it, and keep the old backup.
+
+**What doesn't come across:**
+
+- **Copy-protected tracks** (songs bought from the iTunes Store before 2009, whose
+  names end `.m4p`, and Apple Music downloads) are listed as left out. They only
+  play in Apple's apps anyway.
+- **Playlists, ratings and play counts.** iTunes keeps them in its library file,
+  not in the music folders, so the new folder doesn't have them.
+- The **FLAC** tracks won't play in the Music app or iTunes. They will on your JB7:
+  [add albums](ADD-MUSIC.md) from the new folder, and they're converted on the way.
+
+**If something goes wrong:**
+
+- **"its copy would have the same name as …'s"**: two files would end up with one
+  name in the new folder (for example `Song.wav` and `Song.aiff` both becoming
+  `Song.flac`, or two names that differ only in capitals). Only the first is
+  done: rename the other in the old library, and shrink again.
+- **"a different file with its name is already in …"**: the folder you chose
+  already holds a file of that name. Move it away, or choose an empty folder, and
+  shrink again.
+- **Stopped, or the drive was unplugged**: shrink again; what's already there is
+  skipped.
+
+The details, and the command line, are under
+[Advanced](#what-a-complete-copy-includes).
 
 ## Shrink your music from the command line
 
@@ -244,7 +306,8 @@ original is deleted as soon as its copy is made and checked.
 ## If something goes wrong
 
 In the app, `--out` is **Put the copies**, `--delete-originals` is **Delete each
-original once its copy is checked**, and "run the same command again" means
+original once its copy is checked**, `--copy-the-rest` is **Copy the rest as it
+is**, and "run the same command again" means
 shrink the folder again. If ffmpeg is missing, download Brennan Toolkit again
 and keep everything together (on Windows, extract the whole zip), or click
 **Choose…** under **Advanced** and pick the folder holding `ffmpeg` and
@@ -355,13 +418,11 @@ choose AAC), cover pictures and other files aren't copied. `--out` can't be used
 with `--delete-originals` (in the app, the delete box is greyed out), and can't be
 inside the folder you're shrinking, or hold it.
 
-### Make a complete new copy of an old library
+### What a complete copy includes
 
-To turn an old library (say, a backup of an old iTunes folder) into a new, complete
-one, choose **Tracks become: FLAC** and **Convert: Lossless ones** (the defaults;
-the app remembers your last choices, so check them), and choose another folder
-under **Put the copies**. A box, **Copy the rest as it is**, then appears below
-it: tick it. On the command line, add `--out` and `--copy-the-rest`:
+This is the detail of [making a new library from an old
+backup](#make-a-new-library-from-an-old-itunes-backup). On the command line, add
+`--out` and `--copy-the-rest`:
 
 ```
 brennan shrink "/Volumes/Backup/iTunes/iTunes Music" --out /Users/sam/Music/Library --copy-the-rest
@@ -377,7 +438,9 @@ With those choices, the new folder gets:
   other files in the album's folders, disc folders included, and in folders
   inside them with no music (such as a **Scans** folder of cover pictures). Each
   copy is identical to its original, tags and cover art included: it's read back
-  and compared with the original, and keeps the original's date.
+  and compared with the original ([how](#how-copies-are-checked)), and keeps the
+  original's date where the disk allows. Finder tags and other extended
+  attributes aren't copied, and converted tracks are dated when they're made.
 
 If you choose AAC or MP3 instead, the tracks you chose are converted and the rest
 copied.
@@ -410,6 +473,12 @@ to 24-bit and compared by checksum, which is exact, because only tracks of 24 bi
 or fewer are made into FLAC. Only a copy that passes gets its real name, and only
 then can its original be deleted. On drives that aren't the Mac's own format, the
 `._` file macOS keeps beside a deleted original is deleted with it.
+
+A file copied as it is (with `--copy-the-rest`) is checked differently: it's read
+back and compared with its original by SHA-256 checksum, and must be the same
+size. The original is read only once. The copy is written to the disk before it
+gets its real name, but its read-back can come from the computer's memory rather
+than the disk, so the check catches copying errors, not a failing disk.
 
 When you run again with `--delete-originals`, existing FLAC copies are checked
 the same way before their originals go. Existing AAC or MP3 copies aren't: an

@@ -45,7 +45,7 @@ func newShrinkCmd() *cobra.Command {
 		Example: "  brennan shrink ~/Music/VinylStudio --dry-run\n" +
 			"  brennan shrink ~/Music/VinylStudio --delete-originals\n" +
 			"  brennan shrink ~/Music/Music/Media/Music --from all --as aac --out ~/Music/Small\n" +
-			"  brennan shrink /Volumes/Backup/iTunes/Music --out ~/Music/Library --copy-the-rest",
+			"  brennan shrink \"/Volumes/Backup/iTunes/iTunes Music\" --out ~/Music/Library --copy-the-rest",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f.bitrateSet = cmd.Flags().Changed("bitrate")

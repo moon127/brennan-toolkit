@@ -341,7 +341,7 @@ ffmpeg's `flac` at its default level; AAC is ffmpeg's `aac` encoder, CBR at
 `--bitrate`, in an `.m4a` with `+faststart`; MP3 is as for `add`. All three carry
 the source's tags and cover art; unlike `add`, a copy whose cover art ffmpeg can't
 copy fails, rather than being made again without it. If a destination name is taken while its copy is
-made, the copy is removed and the track counts as failed.
+made, the copy is removed and the track counts as failed (a file copied as it is, with `--copy-the-rest`, counts as couldn't be copied).
 
 **Deleting.** Only with `--delete-originals`, and only once a copy has passed its
 check. The `._NAME` file beside an original is deleted with it. With

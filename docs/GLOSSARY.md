@@ -20,6 +20,7 @@ Terms used in these docs, in a line each.
 | **Codec** | The method a file's sound is stored with, such as MP3, AAC or FLAC. A file's extension doesn't always say: an `.m4a` file can hold AAC or ALAC. |
 | **Compilation** | An album with tracks by different artists, also called Various Artists (VA). The JB7 writes these as `Various   Album`. |
 | **Convert** | Make a new copy of a track in another format (for example FLAC to MP3), for the USB drive. The original is left as it is. |
+| **Copy-protected** | Music with DRM (see **DRM**), which only plays in Apple's apps: iTunes Store songs bought before 2009 (`.m4p` files) and Apple Music downloads. Brennan Toolkit can't convert or copy it. |
 | **Cover art** | The album's picture, stored inside each track's file. |
 | **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
 | **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |

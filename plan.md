@@ -1059,6 +1059,9 @@ The questions as first asked:
   originals untouched). Feedback from those runs, not yet done: say why AAC is
   left out when making FLAC; warn when the copies will be bigger than the
   originals (AAC to 320k MP3); list copy-protected tracks as a count per album.
+- **0.1.0** tagged 2026-12-23 at ec97526 (owner's go-ahead after the live
+  restore and D55); the draft release waits for a GitHub macOS runner, then the
+  owner publishes it. `main` is now 0.2.0-dev; next is Fix my music (Phase 9).
 - First live restore (2026-12-23): Restore Music adds, doesn't replace (L-6); our
   `id` files, written from a Mac, aren't read (L-3), so none are written from macOS
   or Windows (D55); SY-13 (writing FAT entries ourselves) would bring them back.

@@ -103,6 +103,14 @@ expect 0 "licences: includes Go's own licence" has "^Go (runtime and standard li
 expect 1 "licences: a module without a licence fails" licences "$tmp/list-none"
 
 # --- package.sh (the builds themselves run in the edge workflow on each system) ---
+# The Mac app's icon (D51): only where macOS's sips and iconutil are.
+if [[ $(uname) == Darwin ]]; then
+  icns() { mkdir -p "$tmp/icns" && scripts/icons.sh --icns "$tmp/icns" && [[ -s $tmp/icns/icon.icns ]]; }
+  expect 0 "icons: makes the Mac app's icon" icns
+  expect 1 "icons: --icns needs a folder" scripts/icons.sh --icns
+else
+  echo "skip: the Mac icon checks need macOS"
+fi
 pv() { [[ "$(scripts/package.sh --plist-version "$1")" == "$2" ]]; }
 expect 0 "package: plist version 1.2.3 kept" pv 1.2.3 1.2.3
 expect 0 "package: plist version 0.1.0-dev becomes 0.1.0" pv 0.1.0-dev 0.1.0

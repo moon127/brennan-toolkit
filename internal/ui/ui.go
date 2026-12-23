@@ -32,6 +32,7 @@ type Home struct {
 
 // NewHome builds the main window on a, using env for what's outside the app.
 func NewHome(a fyne.App, env Env) *Home {
+	a.SetIcon(Icon)
 	w := a.NewWindow("Brennan Toolkit")
 	h := &Home{Window: w}
 	home := func() {

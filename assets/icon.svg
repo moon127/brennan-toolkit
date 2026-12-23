@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Brennan Toolkit's icon: music dropping into a box player. A made-up
+       player, not any real model, and none of Brennan's marks or colours.
+       The tile sits in the 824-pixel square macOS icons use, with room for
+       its shadow; scripts/icons.sh makes the PNGs and the Mac .icns from it. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#23808a"/><stop offset="1" stop-color="#0e3a41"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#303034"/><stop offset="1" stop-color="#111114"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" filter="url(#shadow)"/>
+  <g transform="translate(100,100) scale(1.8727)">
+    <!-- the note -->
+    <g fill="#ffffff" transform="translate(-12,0)">
+      <rect x="222" y="48" width="20" height="104"/>
+      <ellipse cx="206" cy="152" rx="34" ry="25" transform="rotate(-20 206 152)"/>
+      <path d="M240 48 h2 q50 16 56 66 q-22 -30 -58 -28z"/>
+    </g>
+    <!-- the arrow, into the slot -->
+    <g fill="#7fe0c8">
+      <rect x="208" y="190" width="24" height="26" rx="3"/>
+      <path d="M180 212 h80 l-40 34z"/>
+    </g>
+    <!-- the player -->
+    <rect x="58" y="256" width="324" height="140" rx="24" fill="url(#box)"/>
+    <rect x="160" y="266" width="120" height="9" rx="4.5" fill="#000000"/>
+    <rect x="86" y="292" width="136" height="40" rx="6" fill="#7fe0c8"/>
+    <rect x="86" y="350" width="36" height="18" rx="4" fill="#55555c"/>
+    <rect x="132" y="350" width="36" height="18" rx="4" fill="#55555c"/>
+    <rect x="178" y="350" width="36" height="18" rx="4" fill="#55555c"/>
+    <circle cx="312" cy="330" r="42" fill="#3a3a40"/>
+    <circle cx="312" cy="330" r="31" fill="#1e1e22"/>
+  </g>
+</svg>

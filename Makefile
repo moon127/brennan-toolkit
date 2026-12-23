@@ -21,7 +21,7 @@ APP_LDFLAGS := $(LDFLAGS) -H windowsgui -X $(PKG)/internal/cli.AppOnly=true
 COVERAGE_MIN ?= 90
 DEFAULT_VERSION := $(shell sed -n 's/^var Version = "\(.*\)"/\1/p' internal/version/version.go)
 
-.PHONY: help build run test cover screenshots lint fmt check hooks clean licenses dist shell-scripts
+.PHONY: help build run test cover icons screenshots lint fmt check hooks clean licenses dist shell-scripts
 
 help:            ## list targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
@@ -43,6 +43,9 @@ test:            ## Go tests (race detector), the coverage gate, then the script
 	$(GO) test -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
 	@scripts/coverage-gate.sh coverage.out $(COVERAGE_MIN)
 	@scripts/test-scripts.sh
+
+icons:           ## remake the icon's PNGs from assets/icon.svg (macOS)
+	scripts/icons.sh
 
 screenshots:     ## redraw the app's screenshots in docs/images
 	BRENNAN_SCREENSHOTS=$(CURDIR)/docs/images $(GO) test -count=1 -run TestScreenshots ./internal/ui

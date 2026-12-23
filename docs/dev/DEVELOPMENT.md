@@ -96,6 +96,11 @@ docs/                 user docs (screenshots in docs/images); docs/dev/ contribu
   reading widgets while a task's goroutine may change them: `-race` catches that.
 - `make screenshots` redraws the app's screenshots in `docs/images` (a test that
   runs only when asked). Run it after changing a screen the docs show.
+- The app's icon is drawn in `assets/icon.svg`. After changing it, run `make icons`
+  on a Mac and commit the two PNGs it makes: `assets/icon.png` (for the Mac app's
+  `.icns`, which packaging makes) and `internal/ui/icon.png` (built into the app
+  for its windows). Quick Look draws it on black and on white, and
+  `cmd/iconalpha` works out the transparency from the two.
 - Never commit real music. Generate test audio with ffmpeg (`-f lavfi -i sine`)
   or use tiny files made for the purpose.
 

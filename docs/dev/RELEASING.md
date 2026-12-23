@@ -11,7 +11,7 @@ There are two channels, both built by GitHub Actions with `make dist`
 Each build produces:
 
 - `brennan-macos-universal.zip`: `Brennan Toolkit.app` (Intel and Apple silicon,
-  ad-hoc signed, macOS 13 or later);
+  ad-hoc signed, macOS 13 or later, with its icon);
 - `brennan-windows-x64.zip`: `Brennan Toolkit.exe` (the app) and `brennan.exe`
   (the command line);
 - `brennan-linux-x64.tar.gz` and `brennan-linux-arm64.tar.gz`: `brennan` (built

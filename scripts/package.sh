@@ -7,7 +7,8 @@
 #   Windows: dist/brennan-windows-<arch>.zip    Brennan Toolkit.exe, brennan.exe,
 #            ffmpeg.exe, ffprobe.exe, licences
 #   macOS:   dist/brennan-macos-universal.zip   Brennan Toolkit.app (Intel + Apple
-#            silicon, ad-hoc signed, with ffmpeg and ffprobe inside), licences
+#            silicon, ad-hoc signed, with ffmpeg and ffprobe inside, and its
+#            icon), licences
 # Every download has an ffmpeg-licenses folder too (D30).
 #
 # Environment: LDFLAGS (both programs), APP_LDFLAGS (the Windows app),
@@ -126,6 +127,7 @@ info_plist() {
 	<key>CFBundleDisplayName</key><string>$APP_NAME</string>
 	<key>CFBundleIdentifier</key><string>$APP_ID</string>
 	<key>CFBundleExecutable</key><string>brennan</string>
+	<key>CFBundleIconFile</key><string>icon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>$v</string>
 	<key>CFBundleVersion</key><string>$v</string>
@@ -194,6 +196,8 @@ darwin)
       fi
     done
   fi
+  mkdir -p "$app/Contents/Resources"
+  scripts/icons.sh --icns "$app/Contents/Resources"
   info_plist >"$app/Contents/Info.plist"
   plutil -lint "$app/Contents/Info.plist" >/dev/null
   # Unsigned builds still need an ad-hoc signature over the whole bundle, or

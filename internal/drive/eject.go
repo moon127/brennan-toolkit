@@ -117,7 +117,7 @@ func (e Ejector) waitGone(ctx context.Context, root string) error {
 		gone = func(root string) bool { _, err := os.Stat(root); return err != nil }
 	}
 	if wait == 0 {
-		wait = 15 * time.Second
+		wait = 3 * time.Second // after PowerShell's own 15 s wait
 	}
 	deadline := time.Now().Add(wait)
 	for {

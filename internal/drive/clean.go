@@ -136,8 +136,8 @@ func (d *Drive) Clean() Cleaned {
 	// The Trash, if it has no files in it but junk.
 	p := filepath.Join(d.Root, trashDir)
 	if st, err := os.Lstat(p); err == nil && st.IsDir() {
-		_ = filepath.WalkDir(p, func(_ string, e fs.DirEntry, err error) error {
-			if err == nil && !e.IsDir() && !junkFile(e.Name()) {
+		_ = filepath.WalkDir(p, func(path string, e fs.DirEntry, err error) error {
+			if err == nil && !e.IsDir() && !isJunk(path, e) {
 				c.TrashFiles++
 			}
 			return nil

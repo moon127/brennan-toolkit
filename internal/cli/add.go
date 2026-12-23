@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,6 +41,7 @@ type addFlags struct {
 	bitrate  string
 	idFiles  string
 	eject    bool
+	suffix   string
 	// bitrateSet: --bitrate was given, not left at its default.
 	bitrateSet bool
 }
@@ -182,6 +184,8 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, tagged WAVs rewritten, "+
 		"the rest MP3), mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
 	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
+	fl.StringVar(&f.suffix, "suffix", "", "add `TEXT` in square brackets to the end of each album folder's name, such as "+
+		"\"[DL]\" for downloads (albums whose source folder name already ends in [...] keep theirs)")
 	fl.BoolVar(&f.eject, "eject", false, "eject the drive when the albums are added, so it can be unplugged")
 	fl.StringVar(&f.idFiles, "id-files", "tags", "where each album's id file comes from: `SOURCE` = tags, musicbrainz or none "+
 		"(with tags or musicbrainz, an id file already in the album's folder is used)")
@@ -223,6 +227,10 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		return errors.New("--bitrate is for MP3s: with --as wav, tracks are converted to CD-quality WAV")
 	}
 	p := device.JB7()
+	suffix, err := folderSuffix(p, f.suffix)
+	if err != nil {
+		return err
+	}
 	d, err := addEnv.openDrive(f.to, p)
 	if err != nil {
 		return driveError(f.to, p, err)
@@ -258,7 +266,7 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		albums = append(albums, lib.Albums...)
 	}
 	plan := transfer.Make(albums, p, transfer.Options{Numbered: f.numbered, As: as, Bitrate: bitrate,
-		NoInfo: f.idFiles == "none"})
+		NoInfo: f.idFiles == "none", Suffix: suffix})
 	placeOnDrive(d, plan.Items)
 
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
@@ -355,6 +363,27 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 // maxListed is how many things tidy lists that it couldn't remove: a drive
 // gone read-only after an error would otherwise list every one.
 const maxListed = 5
+
+// folderSuffix is --suffix as it goes on folder names: in square brackets
+// ("DL" becomes "[DL]"), so it's read back as a suffix, not as part of the
+// album's title or a disc number ("CD3"). "" for none.
+func folderSuffix(p device.Profile, text string) (string, error) {
+	inner := strings.TrimSpace(strings.NewReplacer("[", " ", "]", " ").Replace(text))
+	if inner == "" {
+		return "", nil
+	}
+	if p.AlbumDir(device.Album{Artist: "A", Title: "B", Suffix: inner}) == p.AlbumDir(device.Album{Artist: "A", Title: "B"}) {
+		return "", fmt.Errorf("--suffix %q: has nothing the %s can show in a folder name: use plain letters (A to Z) or digits",
+			text, p.Name)
+	}
+	s := strings.TrimSpace(text)
+	if !bracketed.MatchString(s) {
+		s = "[" + inner + "]"
+	}
+	return s, nil
+}
+
+var bracketed = regexp.MustCompile(`^(?:\[[^\[\]]*\]\s*)+$`)
 
 // lockDrive keeps other runs off the drive. A lock that can't be made is a
 // warning, not an error: it's a guard against two runs at once, nothing more.

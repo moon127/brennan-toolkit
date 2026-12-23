@@ -452,3 +452,39 @@ func TestAddDiscardsAConvertedNextAlbum(t *testing.T) {
 		}
 	}
 }
+
+// --suffix goes on each album folder's name, unless the source folder has its own.
+func TestAddSuffix(t *testing.T) {
+	lib, p := addLibrary(t)
+	fakeEnv(t, p)
+	drv := fakeDrive(t, 1<<30)
+	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, suffix: " [DL] "}, "")
+	if names := strings.Join(listAlbum(t, filepath.Join(drv, "hardfi", "music")), "|"); err != nil || names != "Dido   No Angel [DL]" {
+		t.Errorf("%v: %s\n%s", err, names, out)
+	}
+	// Again without --suffix: it's already there.
+	if out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err != nil || !strings.Contains(out, "Nothing to add.") {
+		t.Errorf("again without the suffix: %v\n%s", err, out)
+	}
+	// A VinylStudio folder with its own suffix keeps it.
+	vs := t.TempDir()
+	makeFiles(t, vs, "Garbage   Version 2.0 [CD]/01 Temptation Waits.mp3")
+	drv = fakeDrive(t, 1<<30)
+	out, err = addRun(t, []string{vs}, addFlags{to: drv, yes: true, suffix: "[DL]"}, "")
+	if names := strings.Join(listAlbum(t, filepath.Join(drv, "hardfi", "music")), "|"); err != nil || names != "Garbage   Version 2.0 [CD]" {
+		t.Errorf("%v: %s\n%s", err, names, out)
+	}
+	// Text without brackets gets them, so it's read back as a suffix.
+	for in, want := range map[string]string{"DL": "[DL]", " CD3 ": "[CD3]", "[DL": "[DL]", "[DL] [2024]": "[DL] [2024]",
+		"my_dl": "[my_dl]", "  ": "", "[]": ""} {
+		if got, err := folderSuffix(device.JB7(), in); err != nil || got != want {
+			t.Errorf("folderSuffix(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"?*", "\u00a0/", "[?*]"} {
+		if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, suffix: bad}, ""); err == nil ||
+			!strings.Contains(err.Error(), "has nothing the Brennan JB7 can show in a folder name: use plain letters") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}

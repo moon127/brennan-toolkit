@@ -694,3 +694,42 @@ func TestOpenOneDrive(t *testing.T) {
 		t.Error("a missing folder has a volume")
 	}
 }
+
+// An album is found under its name with or without a "[...]" suffix, and with a
+// " (n)" number; another suffix is another copy.
+func TestFindSuffixes(t *testing.T) {
+	root := jb7Drive(t)
+	p := device.JB7()
+	d := &Drive{Root: root, Music: p.MusicPath(root), Profile: p}
+	info := []byte("Dido / No Angel\r\r\n")
+	for _, dir := range []string{"Dido   No Angel [DL]", "Abba   Gold", "Blur   Live (1999)", "Moby   Play [CD] (2)"} {
+		if err := os.MkdirAll(filepath.Join(d.Music, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d.Music, dir, "id"), []byte(strings.SplitN(dir, "   ", 2)[0]+" / x\r\r\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(d.Music, "Dido   No Angel [DL]", "id"), info, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{
+		"Dido   No Angel":      "Dido   No Angel [DL]", // added with a suffix, now without
+		"Dido   No Angel [dl]": "Dido   No Angel [DL]",
+		"Dido   No Angel [CD]": "",                     // another copy
+		"Abba   Gold [DL]":     "Abba   Gold",          // added without, now with
+		"Blur   Live (1999)":   "Blur   Live (1999)",   // its own "(n)"
+		"Moby   Play [CD]":     "Moby   Play [CD] (2)", // numbered
+		"Moby   Play":          "Moby   Play [CD] (2)",
+		"Dido   No Angel Live": "",
+		"Dido   No":            "",
+	} {
+		a := Album{Dir: dir, Info: []byte(strings.SplitN(dir, "   ", 2)[0] + " / x\r\r\n")}
+		if strings.HasPrefix(dir, "Dido") {
+			a.Info = info
+		}
+		if got := d.Find(a); got != want {
+			t.Errorf("Find(%q) = %q, want %q", dir, got, want)
+		}
+	}
+}

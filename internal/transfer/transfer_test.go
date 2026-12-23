@@ -453,3 +453,24 @@ func TestMakeReadsEachHeaderOnce(t *testing.T) {
 		t.Errorf("uncached: %v", reads)
 	}
 }
+
+// Options.Suffix goes after a disc's " CD<n>", an album's own suffix wins, and
+// two albums of one name still get " (2)".
+func TestMakeSuffix(t *testing.T) {
+	t1, t2 := mp3("1-01 a.mp3", "Porcelain", 1), mp3("2-01 b.mp3", "Honey", 1)
+	t1.Disc, t2.Disc = 1, 2
+	discs := &library.Album{Dir: t.TempDir(), Artist: "Moby", Title: "Play", Tracks: []*library.Track{t1, t2}}
+	own := &library.Album{Dir: t.TempDir(), Artist: "Garbage", Title: "Version 2.0", Suffix: "[CD]",
+		Tracks: []*library.Track{mp3("01 a.mp3", "Temptation Waits", 1)}}
+	same1 := &library.Album{Dir: t.TempDir(), Artist: "Dido", Title: "No Angel", Tracks: []*library.Track{mp3("01 a.mp3", "Here With Me", 1)}}
+	same2 := &library.Album{Dir: t.TempDir(), Artist: "Dido", Title: "No Angel", Tracks: []*library.Track{mp3("01 b.mp3", "Hunter", 1)}}
+	plan := Make([]*library.Album{discs, own, same1, same2}, device.JB7(), Options{Suffix: "[DL]"})
+	var dirs []string
+	for _, it := range plan.Items {
+		dirs = append(dirs, it.Album.Dir)
+	}
+	if got := strings.Join(dirs, "|"); got != "Moby   Play CD1 [DL]|Moby   Play CD2 [DL]|Garbage   Version 2.0 [CD]|"+
+		"Dido   No Angel [DL]|Dido   No Angel [DL] (2)" {
+		t.Errorf("dirs = %s", got)
+	}
+}

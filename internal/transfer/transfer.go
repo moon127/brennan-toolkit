@@ -9,6 +9,7 @@
 package transfer
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,6 +37,9 @@ type Options struct {
 	Bitrate int
 	// NoInfo writes no info file (no JB7 "id" file) with the albums.
 	NoInfo bool
+	// Suffix goes after each album folder's name ("Artist   Album [DL]"), for
+	// albums that don't already have one from their source folder (LY-4).
+	Suffix string
 
 	plain map[string]bool // each WAV's header, read once a plan (Make sets it)
 }
@@ -172,7 +176,7 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 		parts := kept.Parts()
 		for i, part := range parts {
 			dir := dirs.ClaimDir(p.AlbumDir(device.Album{Artist: a.Artist, Title: a.Title,
-				Compilation: a.Compilation, Disc: part.Disc, Suffix: a.Suffix}))
+				Compilation: a.Compilation, Disc: part.Disc, Suffix: cmp.Or(a.Suffix, opt.Suffix)}))
 			fs, conv := files(a, part, p, opt)
 			in, kept := info(a, part, len(parts), p, opt)
 			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir, Info: in, Files: fs}, Convert: conv,

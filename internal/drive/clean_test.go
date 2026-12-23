@@ -229,3 +229,20 @@ func TestEject(t *testing.T) {
 		t.Errorf("%v %s", err, out)
 	}
 }
+
+// A file of the user's named "._x" in the drive's Trash (not AppleDouble) is
+// counted, so the Trash is kept.
+func TestCleanTrashUserFile(t *testing.T) {
+	root := t.TempDir()
+	p := device.JB7()
+	d := &Drive{Root: root, Music: p.MusicPath(root), Profile: p}
+	if err := os.MkdirAll(filepath.Join(root, ".Trashes", "501"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".Trashes", "501", "._notes.txt"), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c := d.Clean(); c.TrashFiles != 1 || there(root, ".Trashes/501/._notes.txt") == nil {
+		t.Errorf("%+v", c)
+	}
+}

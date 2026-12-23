@@ -374,33 +374,45 @@ func tidy(dir string, want map[string]bool) error {
 }
 
 // Find returns the folder on the drive holding the album a would write: a.Dir,
-// or a numbered "a.Dir (n)" given to it when its name was taken (see Holds);
-// "" when it isn't on the drive.
+// or a numbered "a.Dir (n)" given to it when its name was taken (see Holds),
+// or the same name with or without a "[...]" suffix ("Artist   Album [DL]"
+// added once with a suffix and once without); "" when it isn't on the drive.
+// Two different suffixes ("[CD]" and "[DL]") are told apart: they're kept as
+// different copies of an album.
 func (d *Drive) Find(a Album) string {
 	entries, err := os.ReadDir(d.Music)
 	if err != nil {
 		return ""
 	}
+	base, suffix := splitName(a.Dir)
 	for _, e := range entries {
 		name := e.Name()
-		rest, ok := cutPrefixFold(name, a.Dir)
-		if !ok || !e.IsDir() || (rest != "" && !numberMark.MatchString(rest)) {
+		if !e.IsDir() {
 			continue
 		}
-		if d.Holds(name, a) {
-			return name
+		// The name as it is, and without a " (n)" (which may be the album's
+		// own, as in "Live (1999)").
+		for _, n := range []string{name, numberMark.ReplaceAllString(name, "")} {
+			if b, s := splitName(n); strings.EqualFold(b, base) && (s == "" || suffix == "" || strings.EqualFold(s, suffix)) {
+				if d.Holds(name, a) {
+					return name
+				}
+				break
+			}
 		}
 	}
 	return ""
 }
 
-var numberMark = regexp.MustCompile(`^ \([0-9]+\)$`)
+var (
+	numberMark  = regexp.MustCompile(` \([0-9]+\)$`)
+	bracketTail = regexp.MustCompile(`(?:\s*\[[^\[\]]*\])+$`)
+)
 
-func cutPrefixFold(s, prefix string) (string, bool) {
-	if len(s) < len(prefix) || !strings.EqualFold(s[:len(prefix)], prefix) {
-		return "", false
-	}
-	return s[len(prefix):], true
+// splitName splits a folder name into its name and its trailing "[...]" suffix.
+func splitName(name string) (base, suffix string) {
+	suffix = bracketTail.FindString(name)
+	return name[:len(name)-len(suffix)], strings.TrimSpace(suffix)
 }
 
 // Holds reports whether the folder dir on the drive holds the same album as a,

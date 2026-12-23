@@ -24,7 +24,7 @@ Terms used in these docs, in a line each.
 | **Dither** | A tiny amount of noise added when a recording is brought down to 16 bits, so quiet passages fade smoothly instead of breaking up. |
 | **Dry run** | Running a command to see what it would do, without changing anything (`--dry-run`). |
 | **DRM** | Copy protection on some music from Apple: older iTunes Store purchases and Apple Music subscription downloads (`.m4p` files). Protected tracks can't be converted. |
-| **Eject** | Telling your computer you're about to unplug a drive, so it finishes writing first. Unplugging without ejecting can damage what was just copied. |
+| **Eject** | Telling your computer you're about to unplug a drive, so it finishes writing first. Unplugging without ejecting can damage what was just copied. Brennan Toolkit can do it for you: `brennan eject`, or `--eject` when adding albums. |
 | **EP** | A short release, usually four to six tracks. |
 | **exFAT** | A newer file system many large USB drives come with. The JB7 can't read it. |
 | **ffmpeg, ffprobe** | Free programs for reading and converting audio. Brennan Toolkit uses ffprobe to read your files and ffmpeg to convert them. |

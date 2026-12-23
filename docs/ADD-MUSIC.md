@@ -157,9 +157,11 @@ Eject the drive before unplugging it. Then, on the Brennan JB7: USB Functions > 
 Several tracks are converted at once, so they finish in any order; that's fine,
 because they're always copied in play order.
 
-After writing the albums, `add` removes the hidden files your computer leaves on the drive:
-`.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows, and the Mac's
-`.fseventsd` and `.Spotlight-V100` folders at the drive's top. The JB7 doesn't
+The "Tidied up" line is normal. Once it has started writing (even if the run
+then stops with an error), `add` removes the [hidden files](GLOSSARY.md)
+computers leave anywhere in the drive's `hardfi/music` and at its top: `.DS_Store`
+and `._` files from a Mac, `Thumbs.db` from Windows, the Mac's `.fseventsd` and
+`.Spotlight-V100` folders, and the drive's Trash if it's empty. The JB7 doesn't
 need them. Your music and anything else on the drive are left alone.
 
 Converting takes time: a few seconds a track. A whole library can take hours, so
@@ -175,11 +177,20 @@ order. Albums finished before it stay, and if you were replacing an album, the o
 
 ## 4. Load them onto your JB7
 
-1. Eject the drive: run `brennan eject /Volumes/JB7STICK` (on Windows,
-   `brennan eject E:\`), or on a Mac click ⏏ next to it in Finder, or on Windows
-   right-click it in File Explorer and choose **Eject**. Wait until it says you
-   can unplug it. To have `add` eject it for you when it's done, add `--eject`
-   to the command in step 3.
+1. Eject the drive. In the terminal, type `brennan eject` and the drive's
+   location from step 1, for example `brennan eject /Volumes/JB7STICK` (on
+   Windows `brennan eject E:\`, on Linux something like
+   `brennan eject /media/sam/JB7STICK`), and wait for **Ejected: you can unplug
+   the drive.** Or eject it the usual way: on a Mac, click ⏏ next to it in Finder
+   and wait for it to disappear; on Windows, right-click it in File Explorer,
+   choose **Eject**, and wait for the "Safe to remove" message.
+
+   Not sure? Next time, add `--eject` to the end of the command in step 3, and the
+   drive is ejected for you once the albums are added:
+
+   ```
+   brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --eject
+   ```
 2. Plug it into your JB7.
 3. Push the large round knob on the front of the JB7 (or press **Menu** on the
    remote) to open the main menu. Turn the knob to **USB Functions** and push it,
@@ -210,7 +221,9 @@ tracks and a small file called `id` that describes the album.
 - **"not enough space on the drive"**: add fewer albums at a time, or use a bigger
   drive. Albums the JB7 has already restored can be deleted from the drive
   (delete the album's folder, never `hardfi` or `music`). If you're not sure an
-  album has been restored, check it's on your JB7 first.
+  album has been restored, check it's on your JB7 first. On a Mac, deleting puts
+  the folder in the drive's Trash, which frees no space until it's emptied: see
+  "The drive's Trash holds … deleted files" below.
 - **An album is under "Not added"**: the reason says why. An album whose names
   have no plain letters (such as Japanese or Russian) needs a romanised artist, album and
   track names in its tags, because the JB7 only shows plain A to Z.
@@ -249,16 +262,28 @@ tracks and a small file called `id` that describes the album.
   instead.
 - **"another Brennan Toolkit window or command is using this drive"**: something
   else is already adding to it (perhaps another Terminal window still waiting for
-  your answer to its question), or ejecting it. Let it finish (or stop it), then
-  try again.
-- **"couldn't eject"**: a window or program is still using the drive, such as a
-  Finder or File Explorer window open on it, a music player, or a Terminal window
-  you `cd`'d into the drive from. Close it (or `cd` out) and run `brennan eject`
-  again.
-- **"The drive's Trash holds … deleted files"**: files deleted from the drive in
-  Finder on a Mac are still on it, in its hidden Trash, taking up space. With the
-  drive plugged into the Mac, empty the Trash (Finder → **Empty Trash**), then
-  eject it. Brennan Toolkit never empties it for you, in case you want them back.
+  your answer to its question), or ejecting it. Find that window and let it
+  finish, or stop it: answer `n` to its question, or hold **Control** and press
+  **C**. Then try again.
+- **"couldn't eject"**: your albums are safely on the drive, but don't unplug it
+  yet. A window or program is still using the drive: a Finder or File Explorer
+  window showing it, a music player playing from it, or a terminal window whose
+  current folder is on the drive (type `cd` on its own and press Return to leave
+  it). Close it, wait a few seconds, and run `brennan eject` again. Or eject it
+  the usual way, in Finder or File Explorer.
+- **"Not ejected, because of the error below"**: you asked for `--eject`, but
+  something went wrong, so the drive was left for you to look at. Deal with the
+  error, then eject the drive with `brennan eject` or the usual way before
+  unplugging it.
+- **"The drive's Trash holds … deleted files"**: your albums are fine. These are
+  files you deleted from the drive in Finder on a Mac (for example old album
+  folders, to make room). They're still on it, in its hidden Trash, taking up
+  space. Not sure? Ignore it unless the drive is getting full. To free the space,
+  plug the drive into a Mac, open the Trash in the Dock, select the files from
+  this drive and choose **Delete Immediately**. (**Empty Trash** works too, but
+  also empties your Mac's own Trash.) On Windows or Linux, show hidden files and
+  delete the `.Trashes` folder at the drive's top. Brennan Toolkit never deletes
+  these for you, in case you want them back.
 - **The JB7 doesn't find the albums after Restore Music**: check they're inside
   `hardfi/music`, and see the warning above.
 
@@ -276,10 +301,13 @@ chooses otherwise. Not sure? Leave it at `skip`.
 | `stop` | If any album is already on the drive, nothing is written at all. |
 
 An album counts as already on the drive when there's a folder with the name it
-would get (or that name with ` (2)` and so on after it) holding the same album:
+would get (or that name with ` (2)` and so on after it, or with or without a
+square-bracket ending such as `[DL]`) holding the same album:
 its `id` file names the same artist and album or, without one, at least half its
 tracks are there. A different album that happens to have the same folder name is
-left alone, and the new one gets ` (2)` after its name.
+left alone, and the new one gets ` (2)` after its name. Two different endings,
+such as `[CD]` and `[DL]`, count as two copies, so both are kept. A replaced album
+keeps the folder name it already had.
 
 Replacing only touches the drive: the albums on your computer are never changed.
 An album is always written whole, because a single replaced track could end up in
@@ -288,7 +316,9 @@ the wrong place in the play order.
 ### How names are made
 
 - Folders are named `Artist   Album`, with three spaces, and `Various   Album` for
-  compilations. A disc of a multi-disc set gets ` CD1`, ` CD2` and so on.
+  compilations. A disc of a multi-disc set gets ` CD1`, ` CD2` and so on. A
+  VinylStudio folder name that ends in square brackets, such as `[DL]`, keeps
+  them.
 - Tracks are named as the JB7 names its own: `Title.mp3`, or
   `Track Artist   Title.mp3` on a compilation. Play order comes from the order
   they're copied (as far as we know), so they don't need numbers. `--numbered` gives `01 Title.mp3`
@@ -414,6 +444,8 @@ another disk, set `TMPDIR` (Mac and Linux) or `TEMP` (Windows) to a folder on it
 | `--pause 0.5s` | How long to wait between tracks. `0` for no pause. |
 | `--kind KIND` | How to read album names: `auto` (default), `itunes`, `vinylstudio` or `folder`, as for [checking a library](CHECK-YOUR-LIBRARY.md#choose-the-layout-yourself). |
 | `--ffmpeg LOCATION` | Use another copy of ffmpeg and ffprobe. |
+| `--eject` | When the albums are added, tidy up and eject the drive, ready to unplug. |
+| `--suffix TEXT` | Add `TEXT` in square brackets to the end of each album's folder name, such as `--suffix DL` for `Moby   Play CD2 [DL]`, to mark downloads so you can tell them from CD rips on the drive. A VinylStudio folder whose name already ends in square brackets keeps its own. Only the folder name changes, not the album details in its `id` file. An album already on the drive is still found if you leave `--suffix` out next time. |
 
 You can give several folders: `brennan add FOLDER1 FOLDER2 --to DRIVE`. The full
 reference is in the [command-line reference](CLI.md#brennan-add-folder---to-drive).

@@ -277,21 +277,25 @@ chooses where new ones come from.
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
 | `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
 | `--numbered` | off | Starts each track name with its number |
+| `--suffix TEXT` | none | Adds ` [TEXT]` to the end of each album folder's name (`Artist   Album CD2 [DL]`, after any ` CD2`; text already in square brackets, such as `"[DL] [2024]"`, is kept as it is), cleaned as names are and cut to 64 characters, except for albums whose VinylStudio or JB7 source folder already ends in a `[...]` suffix, which keep theirs. The brackets keep it apart from the album's title and disc number when the drive is read again. Refused if nothing of it can be shown. Only the folder name changes, not the `id` file. An album already on the drive is found with or without a suffix (`Artist   Album` and `Artist   Album [DL]` are the same album, if it holds the same album); two different suffixes are two copies. `--existing replace` keeps the folder's existing name |
 | `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
 | `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
-| `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says it didn't eject. Not with `--dry-run` |
+| `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says `Not ejected, because of the error below.` Answering no ejects nothing, and a dry run doesn't eject (it says so). If the eject itself fails, the albums are still complete on the drive, but the exit code is `1` |
 | `--id-files SOURCE` | `tags` | Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
 
 From when it starts until it ends, including while it waits for your yes or a
 MusicBrainz choice (not on a dry run), `add` keeps other Brennan Toolkit commands
 and windows on the same computer, run by you, off the drive: a second `add` or
 `eject` to it stops at once with `DRIVE: another Brennan Toolkit window or
-command is using this drive` (exit code `1`). The lock is a small file in your
-user cache folder, never on the drive, and is freed when the command ends, even
-if it crashes. If the lock itself can't be made (for example, a home folder on a
-network drive that doesn't support locks), `add` warns and goes on without it.
+command is using this drive` (exit code `1`). The lock is a small file in
+`Brennan Toolkit/locks` in your user cache folder (`~/Library/Caches` on macOS,
+`$XDG_CACHE_HOME` or `~/.cache` on Linux, `%LocalAppData%` on Windows), never on
+the drive. The file stays afterwards, but holds nothing once the command ends,
+even if it crashes. If the lock itself can't be made (for example, a home folder
+on a network drive that doesn't support locks), `add` and `eject` warn and go on
+without it.
 
 The free space check counts the albums to be written, including those that replace
 a copy on the drive (both copies are there until the new one is complete). It runs
@@ -439,18 +443,27 @@ couldn't be written, is listed, the others carry on, and the run exits `1`. Runn
 ## `brennan eject DRIVE`
 
 Removes the hidden files computers leave on a JB7 drive, then ejects it so it can
-be unplugged. `add` does the same tidying after it has written albums (and, with
-`--eject`, when there was nothing to add), and with `--eject` the same eject. A
-dry run, or a run that stops before writing, leaves the drive alone.
+be unplugged. `add` does the same tidying once it has started writing, even if
+writing then failed or was stopped with Ctrl-C (and, with `--eject`, when there
+was nothing to add), and with `--eject` the same eject. A dry run, or a run that
+stops before writing, leaves the drive alone.
 
 ```
 brennan eject /Volumes/JB7STICK
 ```
 
+```
+Tidied up: removed 3 hidden items your computer left on the drive (such as .DS_Store and ._ files).
+Ejecting /Volumes/JB7STICK...
+Ejected: you can unplug the drive.
+```
+
+The exit code is `0` once it's ejected.
+
 What's removed, and nothing else:
 
 - in `hardfi/music` and everything in it, and in `hardfi` and the drive's top
-  folder: `.DS_Store`, `.localized`, `Thumbs.db` (any case), and AppleDouble
+  folder: `.DS_Store`, `.localized` and `Thumbs.db` (in any mix of upper and lower case), and AppleDouble
   `._` files (only those that start with the AppleDouble header, so a file of
   yours whose name starts with `._` is kept). Only files: a folder with one of
   these names is left;
@@ -468,12 +481,13 @@ Ejecting uses the system's own way:
 
 | System | How |
 |---|---|
-| macOS | `diskutil eject`, given the drive's mount point (the drive may be a folder on a bigger USB drive: then that whole drive is ejected) |
-| Linux | `findmnt` finds the drive's device; `udisksctl unmount`, then `udisksctl power-off` (if powering off fails, the drive is still unmounted and safe to unplug) |
-| Windows | File Explorer's **Eject**, through PowerShell; then waits up to 15 seconds for the drive to go, since Windows doesn't say whether it worked. If it's still there, that's an error |
+| macOS | `diskutil eject`, given the drive's mount point (the drive may be a folder on a bigger USB drive). Every volume on that USB device is ejected, not just the JB7 one |
+| Linux | `findmnt` finds the drive's device; `udisksctl unmount`, then `udisksctl power-off`. Powering off fails while another partition of the same device is mounted; the drive is then still unmounted and safe to unplug. Needs `findmnt` (util-linux) and `udisksctl` (udisks2), which desktop Linux has; without them, or over SSH where polkit may refuse, the error names the program: unmount the drive yourself (`umount`, or your file manager) |
+| Windows | File Explorer's **Eject**, through PowerShell; then waits up to 15 seconds for the drive to go, since Windows doesn't say whether it worked. If it's still there, that's an error. The drive needs a drive letter (`E:\`): one mounted in a folder can't be ejected this way, so use File Explorer |
 
 If another Brennan Toolkit command is using the drive, `eject` stops at once
-without tidying or ejecting it: run it again when the other one has finished. The drive must be a JB7 drive, as for `add`, with its `hardfi/music` on the same
+without tidying or ejecting it: run it again when the other one has finished.
+The drive must be a JB7 drive, as for `add`, with its `hardfi/music` on the same
 drive as the folder given (not a link to another). If it can't be ejected
 (usually a window, a program, or a terminal whose current folder is on it), the
 reason is printed and the exit code is `1`.

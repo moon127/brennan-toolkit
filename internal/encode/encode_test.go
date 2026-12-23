@@ -74,11 +74,14 @@ func TestArgs(t *testing.T) {
 	stereo := probe.Info{Channels: 2}
 	mono := probe.Info{Channels: 1}
 	wav := strings.Join(Args("in.flac", "out.wav", stereo, Target{Format: CDWAV}, true), " ")
-	for _, want := range []string{"-n -i file:in.flac -map 0:a:0 ", "-map_metadata -1", "+bitexact",
+	for _, want := range []string{"-n -ch_layout stereo -i file:in.flac -map 0:a:0 ", "-map_metadata -1", "+bitexact",
 		"aresample=osr=44100:ochl=stereo:osf=s16:dither_method=triangular -c:a pcm_s16le -f wav file:out.wav"} {
 		if !strings.Contains(wav, want) {
 			t.Errorf("WAV args lack %q:\n%s", want, wav)
 		}
+	}
+	if mp3m := strings.Join(Args("a", "b", mono, Target{Format: MP3}, false), " "); strings.Contains(mp3m, "ch_layout") {
+		t.Errorf("mono isn't relabelled:\n%s", mp3m)
 	}
 	if strings.Contains(wav, "0:v") || strings.Contains(wav, "rmvol") {
 		t.Errorf("WAV args: no art, and stereo isn't lifted:\n%s", wav)
@@ -185,9 +188,43 @@ func wavBytes(data int) []byte {
 	b := make([]byte, 44+data)
 	copy(b, "RIFF")
 	binary.LittleEndian.PutUint32(b[4:], uint32(36+data)) //nolint:gosec // small
+	binary.LittleEndian.PutUint32(b[40:], uint32(data))   //nolint:gosec // small
 	copy(b[8:], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(b[16:], 16) // fmt chunk size
+	binary.LittleEndian.PutUint16(b[20:], 1)  // PCM
 	copy(b[36:], "data")
 	return b
+}
+
+func TestPlainWAV(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name string, b []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	if !PlainWAV(write("plain.wav", wavBytes(8))) {
+		t.Error("plain WAV not plain")
+	}
+	ext := wavBytes(8)
+	binary.LittleEndian.PutUint16(ext[20:], 0xFFFE) // WAVE_FORMAT_EXTENSIBLE
+	list := wavBytes(8)
+	copy(list[36:], "LIST")
+	trailing := append(wavBytes(8), []byte("id3 \x00\x00\x00\x00")...)
+	streamed := wavBytes(8)
+	binary.LittleEndian.PutUint32(streamed[4:], 0xFFFFFFFF)
+	binary.LittleEndian.PutUint32(streamed[40:], 0xFFFFFFFF)
+	for name, b := range map[string][]byte{"ext.wav": ext, "list.wav": list, "short.wav": []byte("RIFF"),
+		"trailing.wav": trailing, "streamed.wav": streamed} {
+		if PlainWAV(write(name, b)) {
+			t.Errorf("%s counted as plain", name)
+		}
+	}
+	if PlainWAV(filepath.Join(dir, "missing.wav")) {
+		t.Error("missing file counted as plain")
+	}
 }
 
 // fakeProbe reports the same details for every file, or an error.
@@ -499,6 +536,59 @@ func TestRealConversions(t *testing.T) {
 		// Dither is per channel, so the two can differ by a step or so.
 		if peakL < 4050 || peakL > 4140 || peakL-peakR > 2 || peakR-peakL > 2 {
 			t.Errorf("peaks %d and %d, want about 4096 in each", peakL, peakR)
+		}
+	})
+
+	t.Run("a CD WAV with a LIST chunk is rewritten bit for bit, with the plain header", func(t *testing.T) {
+		ref := filepath.Join(dir, "plainref.wav")
+		makeTone(t, ff, ref, "-f", "lavfi", "-i", "sine=f=440:d=2", "-ac", "2", "-c:a", "pcm_s16le",
+			"-fflags", "+bitexact", "-flags:a", "+bitexact", "-map_metadata", "-1")
+		tagged := filepath.Join(dir, "tagged.wav")
+		makeTone(t, ff, tagged, "-i", ref, "-c:a", "copy", "-metadata", "title=Unravel", "-metadata", "artist=Bjork")
+		if PlainWAV(tagged) {
+			t.Fatal("ffmpeg wrote no LIST chunk, so this tests nothing")
+		}
+		out, _ := conv(t, tagged, Target{Format: CDWAV})
+		a, _ := os.ReadFile(ref)
+		b, _ := os.ReadFile(out)
+		if string(a) != string(b) || !PlainWAV(out) {
+			t.Errorf("not the plain bit-for-bit copy: %d and %d bytes", len(a), len(b))
+		}
+	})
+
+	t.Run("two channels marked as other than left and right are taken as stereo, bit for bit", func(t *testing.T) {
+		ref := filepath.Join(dir, "sidesref.wav")
+		makeTone(t, ff, ref, "-f", "lavfi", "-i", "sine=f=440:d=1", "-ac", "2", "-c:a", "pcm_s16le",
+			"-fflags", "+bitexact", "-flags:a", "+bitexact", "-map_metadata", "-1")
+		plain, err := os.ReadFile(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The same audio in a WAVE_FORMAT_EXTENSIBLE header marked side-left and
+		// side-right (0x600).
+		fmtExt := make([]byte, 40)
+		binary.LittleEndian.PutUint16(fmtExt[0:], 0xFFFE)
+		copy(fmtExt[2:16], plain[22:36]) // channels, rate, byte rate, block align, bits
+		binary.LittleEndian.PutUint16(fmtExt[16:], 22)
+		binary.LittleEndian.PutUint16(fmtExt[18:], 16)
+		binary.LittleEndian.PutUint32(fmtExt[20:], 0x600)
+		copy(fmtExt[24:], []byte{1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71}) // PCM GUID
+		audio := plain[44:]
+		var b []byte
+		b = append(b, "RIFF\x00\x00\x00\x00WAVEfmt "...)
+		b = binary.LittleEndian.AppendUint32(b, 40)
+		b = append(b, fmtExt...)
+		b = append(b, "data"...)
+		b = binary.LittleEndian.AppendUint32(b, uint32(len(audio))) //nolint:gosec // small
+		b = append(b, audio...)
+		binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8)) //nolint:gosec // small
+		sides := filepath.Join(dir, "sides.wav")
+		if err := os.WriteFile(sides, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := conv(t, sides, Target{Format: CDWAV})
+		if got, _ := os.ReadFile(out); string(got) != string(plain) {
+			t.Errorf("not the plain bit-for-bit copy: %d and %d bytes", len(got), len(plain))
 		}
 	})
 

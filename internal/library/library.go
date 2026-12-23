@@ -24,7 +24,8 @@ import (
 )
 
 // extensions are the audio files a scan looks at (SC-3), lower case.
-var extensions = []string{"mp3", "m4a", "m4p", "mp4", "aac", "flac", "wav", "wave", "aiff", "aif", "wma", "ogg"}
+var extensions = []string{"mp3", "m4a", "m4p", "mp4", "aac", "flac", "wav", "wave", "aiff", "aif", "wma", "ogg",
+	"opus", "ape", "wv"}
 
 // IsAudio reports whether a file name has one of the extensions a scan reads.
 func IsAudio(name string) bool {

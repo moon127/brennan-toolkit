@@ -156,7 +156,7 @@ What you can do about them:
   terminal doesn't know where `brennan` is. Drag the program into the terminal
   instead of typing its name, as in [Check a folder](#check-a-folder).
 - **"can't find ffmpeg and ffprobe"**: Brennan Toolkit uses these free programs
-  to read music files. If yours didn't come with them, install ffmpeg, which
+  to read and convert music files. If yours didn't come with them, install ffmpeg, which
   includes both:
   - Mac, with [Homebrew](https://brew.sh): `brew install ffmpeg`
   - Windows: `winget install --id Gyan.FFmpeg`, then open a new terminal window

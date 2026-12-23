@@ -166,8 +166,8 @@ func newAddCmd() *cobra.Command {
 	fl.BoolVar(&f.numbered, "numbered", false, "start track names with their number (\"01 Title.mp3\")")
 	fl.StringVar(&f.kind, "kind", string(library.KindAuto), "`KIND` of layout: "+kindNames())
 	fl.StringVar(&f.ffmpeg, "ffmpeg", "", "use the ffmpeg and ffprobe at `LOCATION` (their folder, or the ffmpeg program)")
-	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, the rest MP3), "+
-		"mp3 (everything MP3) or wav (MP3s as they are, the rest CD-quality WAV)")
+	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, tagged WAVs rewritten, "+
+		"the rest MP3), mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
 	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
 	return cmd
 }
@@ -276,6 +276,43 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 		}
 	}
 	return write(ctx, say, d, todo, existing, f.pause, conv)
+}
+
+// convertNote says what an item converts: "converted to MP3 320k" when every
+// track is, else "2 tracks converted to MP3 320k, 1 to CD-quality WAV".
+func convertNote(it transfer.Item) string {
+	order, count := byTarget(it)
+	if len(order) == 1 && count[order[0]] == len(it.Album.Files) {
+		return "converted to " + order[0].String()
+	}
+	return convertCounts(it, " converted")
+}
+
+// byTarget counts an item's conversions by target, in first-seen order.
+func byTarget(it transfer.Item) ([]encode.Target, map[encode.Target]int) {
+	var order []encode.Target
+	count := map[encode.Target]int{}
+	for _, c := range it.Convert {
+		if count[c.Target] == 0 {
+			order = append(order, c.Target)
+		}
+		count[c.Target]++
+	}
+	return order, count
+}
+
+// convertCounts: "2 tracks<verb> to MP3 320k, 1 to CD-quality WAV".
+func convertCounts(it transfer.Item, verb string) string {
+	order, count := byTarget(it)
+	parts := make([]string, len(order))
+	for i, t := range order {
+		if i == 0 {
+			parts[i] = fmt.Sprintf("%s%s to %s", plural(count[t], "track"), verb, t)
+		} else {
+			parts[i] = fmt.Sprintf("%d to %s", count[t], t)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // targets are the formats the items convert to.
@@ -417,10 +454,8 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 			if d.Has(it.Album.Dir) {
 				notes = append(notes, "replaces the copy on the drive")
 			}
-			if n := len(it.Convert); n == len(it.Album.Files) {
-				notes = append(notes, "converted to "+it.Convert[0].Target.String())
-			} else if n > 0 {
-				notes = append(notes, fmt.Sprintf("%s converted to %s", plural(n, "track"), it.Convert[0].Target.String()))
+			if len(it.Convert) > 0 {
+				notes = append(notes, convertNote(it))
 			}
 			if it.Source.OrderUnknown() && !it.Source.FolderOrder {
 				notes = append(notes, "track order guessed: some tracks have no numbers")
@@ -590,7 +625,7 @@ func convert(ctx context.Context, say func(string, ...any), conv converter, it t
 		jobs[i] = encode.Job{Source: c.Track.Path, Info: c.Track.Info, Target: c.Target,
 			Out: filepath.Join(stage, fmt.Sprintf("%03d%s", c.File+1, c.Target.Ext()))}
 	}
-	say("  converting %s to %s\n", plural(len(jobs), "track"), it.Convert[0].Target)
+	say("  converting %s\n", convertCounts(it, ""))
 	done := 0
 	sizes, err := conv.All(ctx, jobs, encode.Workers(), func(i int, _ int64) {
 		done++

@@ -790,3 +790,17 @@ func TestKindLabels(t *testing.T) {
 		seen[k.Label()] = true
 	}
 }
+
+// Formats our ffmpeg converts are scanned, so they can be added.
+func TestIsAudioConvertible(t *testing.T) {
+	for _, name := range []string{"a.opus", "b.APE", "c.wv", "d.flac", "e.ogg"} {
+		if !IsAudio(name) {
+			t.Errorf("%s not scanned", name)
+		}
+	}
+	for _, name := range []string{"cover.jpg", "notes.txt", "x.cue"} {
+		if IsAudio(name) {
+			t.Errorf("%s scanned", name)
+		}
+	}
+}

@@ -9,14 +9,20 @@ Adding only reads the music on your computer: it never changes, moves or deletes
 it. Everything it writes goes onto the USB drive.
 
 The JB7 plays only **MP3** and **WAV at CD quality** (16-bit, 44.1 kHz, stereo).
-Tracks in those formats are copied exactly as they are. Everything else is
-converted on the way, to MP3 at 320k: that includes most music from the Music app
-or iTunes (AAC or Apple Lossless, in `.m4a` files), FLAC, and WAVs recorded at a
-higher quality than a CD. The converted copies go onto the USB drive; your own
-files stay as they were. Copy-protected tracks can't be converted, so they're
-left out ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)). To keep
-lossless music lossless on the JB7, you can have it converted to WAV instead
-([Advanced](#choose-what-tracks-become)).
+Brennan Toolkit handles the rest for you:
+
+- MP3s and CD-quality WAVs are copied as they are. (A CD-quality WAV with tags in
+  it is rewritten without them, with the sound unchanged.)
+- Everything else is **converted** to MP3, at the best quality (320k). That
+  includes most music from the Music app or iTunes (`.m4a` files), FLAC, and any
+  WAV that isn't exactly CD quality (such as 24-bit, 96 kHz or mono). Not sure?
+  That's the right choice for most people. To keep lossless music at full CD
+  quality instead, see [Advanced](#choose-what-tracks-become).
+- Copy-protected tracks can't be converted, so they're left out
+  ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)).
+
+Converting makes a new copy for the USB drive. Your own files stay exactly as
+they were.
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
@@ -31,6 +37,10 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **The albums you want to add**, in a folder on your computer. It can be one
   album's folder, an artist's folder, or your whole library. It's worth
   [checking your library](CHECK-YOUR-LIBRARY.md) first.
+- **Some free space on your computer**, if any of your music needs converting.
+  Converted tracks are made in a temporary folder first, one album at a time, and
+  deleted once the album is on the drive: about 100 MB for a typical album, or
+  500 MB for WAV.
 - **A terminal window**, for now: Terminal on a Mac, Command Prompt or PowerShell
   on Windows (use `brennan.exe`), or your terminal on Linux. If typing `brennan`
   doesn't work, see
@@ -94,8 +104,14 @@ Dry run: nothing was written. Run again without --dry-run to add them.
 ```
 
 - **To add** lists each album folder as it will appear on the drive, and says
-  which are converted. The size is "about" when tracks are converted, because a
-  converted file's exact size isn't known until it's made.
+  which are converted: "converted to MP3 320k" when every track is, or "3 tracks
+  converted to MP3 320k" when only some are, or "2 tracks converted to MP3 320k,
+  1 to CD-quality WAV" for a mix. "Converted to CD-quality WAV" on a WAV that's
+  already CD quality means its tags are dropped: the sound is unchanged. If any are converted, the size
+  starts with "about": a converted file's exact size isn't known until it's made.
+  Brennan Toolkit checks there's room on the drive before it writes anything. As a
+  rule of thumb, an 8 GB drive holds about 50 hours of MP3 at 320k, or about 13
+  hours of WAV.
 - **Already on the drive** lists albums the drive already holds. They're left as
   they are, unless you ask for them to be replaced
   ([Advanced](#replace-albums-already-on-the-drive)).
@@ -136,9 +152,13 @@ Done: 3 album folders added (33 tracks, 702.3 MB) in 6 min.
 Eject the drive before unplugging it. Then, on the Brennan JB7: USB Functions > Restore Music.
 ```
 
-Converting takes a few seconds a track, with several tracks converted at once;
-they finish in any order, but they're always copied in play order. There's a
-short pause between copied tracks, so an album of a dozen tracks takes a few
+Several tracks are converted at once, so they finish in any order; that's fine,
+because they're always copied in play order.
+
+Converting takes time: a few seconds a track. A whole library can take hours, so
+try one album first. You can stop at any time and run the same command later:
+albums already on the drive are skipped, and aren't converted again. There's also
+a short pause between copied tracks, so an album of a dozen tracks takes a few
 seconds longer than a plain copy.
 
 To stop, hold **Control** and press **C** (on a Mac too: Control, not Command).
@@ -195,6 +215,9 @@ tracks and a small file called `id` that describes the album.
   replace it (rip or download it again), then run the same command again.
   Albums already on the drive are skipped. If the message says the temporary
   folder hasn't enough space, see [Choose what tracks become](#choose-what-tracks-become).
+- **"can't find ffmpeg and ffprobe"** or **"ffmpeg (…) won't run"**: Brennan
+  Toolkit uses ffmpeg to read and convert music. See
+  [Check your music library](CHECK-YOUR-LIBRARY.md#if-something-goes-wrong).
 - **"this ffmpeg can't convert as Brennan Toolkit needs"**: the copy of ffmpeg
   being used is too old, or can't make MP3s. Keep the `ffmpeg` that came with
   Brennan Toolkit in the same folder as `brennan`, and don't use `--ffmpeg`.
@@ -288,28 +311,58 @@ in plain letters and lists each track being copied; otherwise a new one is made.
 
 ### Choose what tracks become
 
-`--as` says which tracks are converted, and to what. Not sure? Leave it at `auto`.
+`--as` says which tracks are converted, and to what. Not sure? Leave it at `auto`:
+MP3 at 320k sounds the same as the original to most people, and takes a quarter of
+the space of WAV. Choose `wav` only if most of what you're adding is lossless
+(Apple Lossless, FLAC or high-resolution WAV) and you have room on the JB7.
 
 | `--as` | MP3 tracks | CD-quality WAV tracks | Everything else |
 |---|---|---|---|
-| `auto` (default) | copied | copied | converted to MP3 |
+| `auto` (default) | copied | copied (rewritten if tagged) | converted to MP3 |
 | `mp3` | copied | converted to MP3, to save space | converted to MP3 |
-| `wav` | copied | copied | converted to CD-quality WAV |
+| `wav` | copied | copied (rewritten if tagged) | converted to CD-quality WAV |
+
+`wav` converts lossy tracks too, such as AAC from the Music app: as WAV they take
+about five times the space and sound no better. Under `auto`, AAC becomes MP3,
+which loses a little more quality; at 320k you're unlikely to hear it, but if you
+have the CD or a lossless copy, add that instead.
 
 `--bitrate` sets the quality of converted MP3s: `128k`, `160k`, `192k`, `224k`,
-`256k` or `320k` (the default, and the best). It can't be used with `--as wav`. A minute of music takes about 2.4 MB
-at 320k, 1.4 MB at 192k, and 10 MB as WAV. MP3s you already have are copied as
-they are, whatever their bit rate.
+`256k` or `320k` (the default, and the best). It can't be used with `--as wav`. A
+minute of music takes about 2.4 MB at 320k, 1.4 MB at 192k, and 10 MB as WAV. MP3s
+you already have are copied as they are, whatever their bit rate.
+
+Options can go anywhere after `brennan add`. Try them with a dry run first: the
+list shows how each album will be converted, and how much space it needs.
+
+```
+brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK --as wav --dry-run
+brennan add /Users/sam/Music/Music/Media/Music --to /Volumes/JB7STICK --bitrate 192k --dry-run
+```
+
+An album already on the drive is found by its name, not its format, so adding it
+again with another `--as` or `--bitrate` leaves the copy on the drive as it is.
+To change it, use `--existing replace`
+([Replace albums already on the drive](#replace-albums-already-on-the-drive)).
 
 What converted tracks are like:
 
-- **MP3**: at 44.1 kHz, stereo, with the tags and cover art of the original.
-- **WAV**: exactly CD format, with a plain header and no tags, like the WAVs the
-  JB7 makes itself. A track already at CD quality (such as a FLAC ripped from a
-  CD) comes out identical to the CD. A higher-quality recording (24-bit, 96 kHz)
-  is brought down to CD quality, with dither, which keeps quiet passages smooth.
+- **MP3**: at 44.1 kHz, stereo, with the tags of the original, and its cover art
+  copied unchanged.
+- **WAV**: exactly CD format, like the WAVs the JB7 makes itself. WAVs carry no
+  tags, so the JB7 takes the names from the album's `id` file and the file names.
+  A track already at CD quality (such as a FLAC ripped from a CD) comes out as the
+  same audio, bit for bit, as the CD (if the rip was accurate). A higher-quality
+  recording (24-bit, 96 kHz) is brought down to CD quality, with
+  [dither](GLOSSARY.md), which keeps quiet passages smooth.
+- A CD-quality WAV you already have that carries extra information (tags, or a
+  header the JB7 doesn't write) is rewritten in the JB7's own form, with the same
+  audio bit for bit. This shows as "converted to CD-quality WAV" in the list.
 - A mono recording plays at the same level from both speakers. Surround sound is
-  mixed down to stereo.
+  mixed down to stereo. The volume isn't changed or levelled.
+- Gapless albums (live albums, DJ mixes): MP3 adds a few milliseconds of silence
+  at the start and end of each track, which may be heard as a tiny gap between
+  tracks. WAV adds none. How the JB7 plays gapless albums hasn't been tested yet.
 
 Each converted track is checked before it's copied: its format, and that it's as
 long as the original. Tracks are converted into a temporary folder on your

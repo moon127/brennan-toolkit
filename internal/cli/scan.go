@@ -491,7 +491,7 @@ func jb7Folders(a *library.Album) []string {
 var codecNames = map[string]string{
 	"mp3": "MP3", "aac": "AAC", "alac": "Apple Lossless (ALAC)", "flac": "FLAC", "vorbis": "Ogg Vorbis",
 	"opus": "Opus", "wmav1": "WMA", "wmav2": "WMA", "wmapro": "WMA Pro", "wmalossless": "WMA Lossless",
-	"unreadable": "Couldn't be read",
+	"ape": "Monkey's Audio (APE)", "wavpack": "WavPack", "unreadable": "Couldn't be read",
 }
 
 func codecName(c string, lossless bool) string {

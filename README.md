@@ -6,8 +6,7 @@ Brennan's later **B2, B3 and BB1** players is planned. One download for Windows,
 macOS or Linux, with nothing else to install.
 
 Pick your albums, plug in a USB drive, and Brennan Toolkit converts and copies
-them so they play in the right order, with the album details the JB7 shows. It can
-also shrink music you already have, to save space.
+them so they play in the right order, with the album details the JB7 shows.
 
 Before you add anything, it can check your library: which formats you have, which
 albums need a look, and which tracks are copy-protected.

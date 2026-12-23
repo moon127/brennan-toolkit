@@ -31,6 +31,22 @@ type Options struct {
 	As As
 	// Bitrate is the MP3 bit rate, in kbit/s; 0 means encode.DefaultBitrate.
 	Bitrate int
+
+	plain map[string]bool // each WAV's header, read once a plan (Make sets it)
+}
+
+// isPlain reads a WAV's header once a plan: target is asked about each track
+// several times, and a library may be on a slow network drive.
+func (o Options) isPlain(path string) bool {
+	if o.plain == nil {
+		return plainWAV(path)
+	}
+	p, ok := o.plain[path]
+	if !ok {
+		p = plainWAV(path)
+		o.plain[path] = p
+	}
+	return p
 }
 
 // As says which tracks are converted on the way, and to what.
@@ -41,7 +57,8 @@ const (
 	// is isn't added.
 	AsIs As = ""
 	// AsAuto copies the tracks the player plays as they are (MP3, CD-quality
-	// WAV), and converts the rest to MP3.
+	// WAV), and converts the rest to MP3. A CD-quality WAV that isn't plain
+	// (encode.PlainWAV) is rewritten as a CD WAV, under AsWAV too.
 	AsAuto As = "auto"
 	// AsMP3 copies MP3s and converts everything else to MP3, CD-quality WAVs too.
 	AsMP3 As = "mp3"
@@ -58,17 +75,22 @@ func (o Options) target(t *library.Track, p device.Profile) (tg encode.Target, c
 	plays := p.Plays(ext) && map[string]bool{".mp3": t.Info.Codec == "mp3",
 		".wav": cdWAV(t.Info.Codec, t.Info.SampleRate, t.Info.Channels)}[ext]
 	mp3 := encode.Target{Format: encode.MP3, Bitrate: o.Bitrate}
+	cd := encode.Target{Format: encode.CDWAV}
 	switch {
 	case o.As == AsMP3 && ext == ".mp3" && plays:
 		return tg, false, true
 	case o.As == AsMP3:
 		return mp3, true, true
+	case plays && ext == ".wav" && o.As != AsIs && !o.isPlain(t.Path):
+		// CD audio with extra chunks or an extended header: rewritten with the
+		// plain header the JB7 writes; the audio comes out bit for bit.
+		return cd, true, true
 	case plays:
 		return tg, false, true
 	case o.As == AsAuto:
 		return mp3, true, true
 	case o.As == AsWAV:
-		return encode.Target{Format: encode.CDWAV}, true, true
+		return cd, true, true
 	}
 	return tg, false, false
 }
@@ -122,6 +144,7 @@ func (p Plan) Size() int64 {
 // Make plans the albums for the profile's player, in the order given.
 func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 	var plan Plan
+	opt.plain = map[string]bool{}
 	dirs := make(layout.Taken)
 	seen := map[string]bool{}
 	for _, a := range albums {
@@ -229,6 +252,9 @@ func refuse(a *library.Album, p device.Profile, opt Options) string {
 	}
 	return "has " + strings.Join(parts, "; ")
 }
+
+// plainWAV reads a WAV's header (a variable, for tests).
+var plainWAV = encode.PlainWAV
 
 // needsDecoder: the track is to be converted, from a codec we can't decode.
 func needsDecoder(t *library.Track, p device.Profile, opt Options) bool {

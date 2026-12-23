@@ -13,6 +13,7 @@ package encode
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -136,7 +137,14 @@ const sqrt2 = "1.4142135623730951"
 // cover into an MP3. Paths are given as "file:", so a name such as "concat:x"
 // or "-y" can't be taken for a protocol or an option.
 func Args(src, out string, in probe.Info, t Target, art bool) []string {
-	args := []string{"-hide_banner", "-nostdin", "-v", "error", "-n", "-i", "file:" + src, "-map", "0:a:0"}
+	args := []string{"-hide_banner", "-nostdin", "-v", "error", "-n"}
+	if in.Channels == 2 {
+		// Two channels are taken as left and right, whatever the file says: a WAV
+		// marked, say, front-left and centre (some editors write that) would
+		// otherwise be refused by the resampler.
+		args = append(args, "-ch_layout", "stereo")
+	}
+	args = append(args, "-i", "file:"+src, "-map", "0:a:0")
 	if t.Format == CDWAV {
 		args = append(args, "-map_metadata", "-1")
 	} else {
@@ -273,6 +281,12 @@ func (e Encoder) check(ctx context.Context, in probe.Info, out string, t Target)
 	return nil
 }
 
+// PlainWAV: the file is a plain WAV as the JB7 writes it: the 44-byte header
+// (RIFF, a 16-byte PCM fmt chunk, then data) and the audio, with nothing else
+// before or after it, and sizes that add up (a streamed WAV's don't). A file
+// that can't be read isn't plain.
+func PlainWAV(path string) bool { return plainWAV(path) == nil }
+
 // plainWAV: the 44-byte header a CD-format WAV should have, with the data
 // straight after it.
 func plainWAV(path string) error {
@@ -286,8 +300,17 @@ func plainWAV(path string) error {
 		return fmt.Errorf("%w: %w", ErrCheck, err)
 	}
 	if !bytes.Equal(h[0:4], []byte("RIFF")) || !bytes.Equal(h[8:16], []byte("WAVEfmt ")) ||
+		binary.LittleEndian.Uint32(h[16:20]) != 16 || binary.LittleEndian.Uint16(h[20:22]) != 1 ||
 		!bytes.Equal(h[36:40], []byte("data")) {
 		return fmt.Errorf("%w: it hasn't a plain 44-byte WAV header", ErrCheck)
+	}
+	data := int64(binary.LittleEndian.Uint32(h[40:44]))
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if int64(binary.LittleEndian.Uint32(h[4:8])) != 36+data || st.Size() != wavHeader+data+data%2 {
+		return fmt.Errorf("%w: its sizes don't add up, or something follows the audio", ErrCheck)
 	}
 	return nil
 }

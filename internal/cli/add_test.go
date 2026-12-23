@@ -20,6 +20,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/probe"
+	"github.com/moon127/brennan-toolkit/internal/transfer"
 )
 
 // fakeDrive makes a JB7 drive in a temp folder and has add open it as FAT,
@@ -823,5 +824,21 @@ func TestAddConvertSpaceIsAnEstimate(t *testing.T) {
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, ""); err == nil ||
 		!strings.Contains(err.Error(), "the albums need about 2.") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestConvertNote(t *testing.T) {
+	mp3, wav := encode.Target{Format: encode.MP3}, encode.Target{Format: encode.CDWAV}
+	files := make([]drive.File, 3)
+	all := transfer.Item{Album: drive.Album{Files: files}, Convert: []transfer.Convert{{Target: mp3}, {Target: mp3}, {Target: mp3}}}
+	if got := convertNote(all); got != "converted to MP3 320k" {
+		t.Errorf("all: %q", got)
+	}
+	mixed := transfer.Item{Album: drive.Album{Files: files}, Convert: []transfer.Convert{{Target: mp3}, {Target: wav}, {Target: mp3}}}
+	if got := convertNote(mixed); got != "2 tracks converted to MP3 320k, 1 to CD-quality WAV" {
+		t.Errorf("mixed: %q", got)
+	}
+	if got := convertCounts(mixed, ""); got != "2 tracks to MP3 320k, 1 to CD-quality WAV" {
+		t.Errorf("progress: %q", got)
 	}
 }

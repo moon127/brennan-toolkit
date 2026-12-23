@@ -35,7 +35,7 @@ system files, the scan starts in `hardfi/music`. Otherwise it scans the whole
 folder.
 
 The files it reads: `.mp3`, `.m4a`, `.m4p`, `.mp4`, `.aac`, `.flac`, `.wav`,
-`.wave`, `.aiff`, `.aif`, `.wma` and `.ogg`, in any case. Hidden files and folders,
+`.wave`, `.aiff`, `.aif`, `.wma`, `.ogg`, `.opus`, `.ape` and `.wv`, in any case. Hidden files and folders,
 and `$RECYCLE.BIN` and `System Volume Information`, are skipped. Links to folders
 aren't followed.
 
@@ -78,7 +78,7 @@ replaced only once the new one is complete.
 `--json` prints one object, shown here shortened to one entry per list. Its
 `schema` is `1`. Keys may be added in later
 versions; a key renamed or removed raises `schema`. Lists are always lists (`[]` when empty), never `null`. Durations are in
-seconds and bitrates in bits per second; `0` means not known.
+seconds and bit rates in bits per second; `0` means not known.
 
 ```json
 {
@@ -166,9 +166,14 @@ drive's top folder or `hardfi`), is refused. Other folders on the drive are
 allowed.
 
 **What goes.** MP3s and WAVs at CD quality (`pcm_s16le`, 44.1 kHz, 2 channels, as
-ffprobe reports it) are copied byte for byte: MP3s are recognised by their `.mp3`
-extension and keep their bit rate, sample rate and tags, and WAVs keep their
-headers. A file is judged by what it holds, not only its name: an `.mp3` holding
+ffprobe reports it) are copied byte for byte: MP3s keep their bit rate, sample rate
+and tags. A CD-quality WAV is copied only if it's plain: the 44-byte header
+(a 16-byte PCM `fmt ` chunk, then `data`), then the audio and nothing after it,
+with RIFF and data sizes that add up. One with other chunks (`LIST`, `id3 `), an
+extensible header or a streamed header is rewritten as a CD WAV under `auto` and
+`wav` (bit for bit the same audio), or converted to MP3 under `mp3`, and shows as
+converted. A two-channel source is taken as left and right, whatever channel mask
+it carries. A file is judged by what it holds, not only its name: an `.mp3` holding
 AAC is converted. Other tracks are converted, as `--as` says (below); a track in a
 codec our ffmpeg can't decode (such as ADPCM) is left out, noted in the plan. Extensions are
 written in lower case. Copy-protected tracks, and tracks ffprobe couldn't read,
@@ -183,15 +188,18 @@ tracks have no number goes in that order, noted "track order guessed". Each disc
 same album given twice is added once.
 
 **Converting.** Before an album is written, its tracks to convert are converted
-with ffmpeg into a new folder in the system's temporary folder, one per processor
-at a time; the folder is deleted once the album is written. An MP3 is LAME CBR at
+with ffmpeg into a new folder in the system's temporary folder, as many at once as
+the computer has processors; the folder is deleted once the album is written. An MP3 is LAME CBR at
 `--bitrate`, 44.1 kHz stereo, ID3v2.3, with the source's tags (the file's and its
 audio stream's, where Ogg keeps them) and its attached picture copied unchanged
 as cover art (if ffmpeg can't copy it, the track is converted again without it). A WAV is `pcm_s16le`, 44.1 kHz, stereo, with
-triangular dither where the source has more than 16 bits, no tags, and a plain
+triangular dither whenever the audio is resampled or has more than 16 bits
+(24-bit sources, and lossy ones such as AAC, which decode to floating point; a
+16-bit 44.1 kHz source gets none and comes out bit for bit), no tags, and a plain
 44-byte header (bit for bit the same as the CD for a 16-bit 44.1 kHz stereo
 source). Both resample with ffmpeg's `aresample`; mono is copied to both channels
-at its own level, and more than two channels are mixed down. Each result is probed:
+at its own level, and more than two channels are mixed down with ffmpeg's
+standard stereo mix. Each result is probed:
 its codec, 44.1 kHz and 2 channels, its length within 1 second plus 0.5% of the
 original's (not for raw AAC or MP3 streams, whose length ffprobe can only guess),
 and for WAV, its header. If any track fails, nothing of that album is written,
@@ -256,7 +264,7 @@ one line per track being written; otherwise a new one is made.
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
 | `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
 | `--numbered` | off | Starts each track name with its number |
-| `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied, the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
+| `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
 | `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |

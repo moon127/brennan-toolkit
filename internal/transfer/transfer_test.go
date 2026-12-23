@@ -245,7 +245,17 @@ func track(name, title, codec string, n int, info probe.Info) *library.Track {
 	return &library.Track{Path: "/src/" + name, Name: name, Size: 1000, Info: info}
 }
 
+// allPlain has every WAV count as having the plain header, for tests whose
+// files don't exist.
+func allPlain(t *testing.T) {
+	t.Helper()
+	old := plainWAV
+	plainWAV = func(string) bool { return true }
+	t.Cleanup(func() { plainWAV = old })
+}
+
 func TestMakeConverts(t *testing.T) {
+	allPlain(t)
 	minute := probe.Info{Duration: time.Minute}
 	cd := probe.Info{Duration: time.Minute, SampleRate: 44100, Channels: 2}
 	hires := probe.Info{Duration: time.Minute, SampleRate: 96000, Channels: 2, BitsPerSample: 24}
@@ -346,5 +356,55 @@ func TestMakeLeavesOutWhatCantBeDecoded(t *testing.T) {
 	plan = Make([]*library.Album{a}, device.JB7(), Options{As: AsAuto})
 	if len(plan.Refused) != 1 || !strings.Contains(plan.Refused[0].Reason, "has no tracks that can be added: in a format that can't be converted") {
 		t.Errorf("only that track: %+v", plan.Refused)
+	}
+}
+
+func TestMakeRewritesWAVsWithExtraChunks(t *testing.T) {
+	old := plainWAV
+	plainWAV = func(path string) bool { return !strings.Contains(path, "tagged") }
+	t.Cleanup(func() { plainWAV = old })
+	cd := probe.Info{Duration: time.Minute, SampleRate: 44100, Channels: 2}
+	a := &library.Album{Dir: t.TempDir(), Artist: "Bjork", Title: "Homogenic", Tracks: []*library.Track{
+		track("01 Plain.wav", "Plain", "pcm_s16le", 1, cd),
+		track("02 tagged.wav", "Tagged", "pcm_s16le", 2, cd),
+	}}
+	wav := encode.Target{Format: encode.CDWAV}
+	for _, as := range []As{AsAuto, AsWAV} {
+		plan := Make([]*library.Album{a}, device.JB7(), Options{As: as})
+		if len(plan.Items) != 1 || len(plan.Items[0].Convert) != 1 || plan.Items[0].Convert[0].File != 1 ||
+			plan.Items[0].Convert[0].Target != wav {
+			t.Errorf("%s: %+v", as, plan.Items)
+		}
+	}
+	// As it is: copied as it is.
+	if plan := Make([]*library.Album{a}, device.JB7(), Options{}); len(plan.Items) != 1 || len(plan.Items[0].Convert) != 0 {
+		t.Errorf("as it is: %+v", plan)
+	}
+}
+
+// Each WAV's header is read once a plan, however often its target is asked.
+func TestMakeReadsEachHeaderOnce(t *testing.T) {
+	reads := map[string]int{}
+	old := plainWAV
+	plainWAV = func(p string) bool { reads[p]++; return false }
+	t.Cleanup(func() { plainWAV = old })
+	cd := probe.Info{Duration: time.Minute, SampleRate: 44100, Channels: 2}
+	a := &library.Album{Dir: t.TempDir(), Artist: "A", Title: "B", Tracks: []*library.Track{
+		track("01 One.wav", "One", "pcm_s16le", 1, cd), track("02 Two.wav", "Two", "pcm_s16le", 2, cd)}}
+	plan := Make([]*library.Album{a}, device.JB7(), Options{As: AsAuto})
+	if len(plan.Items) != 1 || len(plan.Items[0].Convert) != 2 {
+		t.Fatalf("both rewritten: %+v", plan)
+	}
+	for p, n := range reads {
+		if n != 1 {
+			t.Errorf("%s read %d times", p, n)
+		}
+	}
+	if len(reads) != 2 {
+		t.Errorf("reads: %v", reads)
+	}
+	// Without Make (no cache), it's read each time.
+	if (Options{As: AsAuto}).isPlain("x"); reads["x"] != 1 {
+		t.Errorf("uncached: %v", reads)
 	}
 }

@@ -100,7 +100,8 @@ expect 0 "winres: ...has the icon" res "$tmp/icon.exe" yes
 expect 0 "winres: a program without it has none" res "$tmp/con.exe" no
 expect 1 "winres: needs a folder and an arch" scripts/package.sh --winres "$tmp/iconprog"
 # Run from elsewhere, it still finds the icon.
-expect 0 "winres: from another folder" sh -c 'cd "$1" && "$2"/scripts/package.sh --winres "$1" amd64' _ "$tmp/iconprog" "$PWD"
+elsewhere() { (cd "$tmp/iconprog" && "$OLDPWD"/scripts/package.sh --winres "$tmp/iconprog" amd64); }
+expect 0 "winres: from another folder" elsewhere
 expect 0 "winres: ...a program built with it" ibuild "$tmp/icon2.exe"
 expect 0 "winres: ...has the icon" res "$tmp/icon2.exe" yes
 # The version, as numbers only, for File Explorer's Properties; and it runs

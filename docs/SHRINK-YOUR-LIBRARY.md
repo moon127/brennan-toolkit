@@ -1,8 +1,9 @@
 # Make your music library take less space
 
 This page shows you how to make the music on your computer take less space, with
-the Brennan Toolkit app or the `brennan shrink` command. It's for your own collection, such as a folder of WAVs from
-VinylStudio or a CD ripper, not for a JB7 drive.
+the Brennan Toolkit app (the **Shrink music** button) or the `brennan shrink`
+command. It's for your own collection, such as a folder of WAVs from VinylStudio
+or a CD ripper, not for a JB7 drive. Not sure which to use? Use the app.
 
 **You don't need this to use your JB7.** It's only for freeing up space on your
 computer. The JB7 can't play FLAC, but that's fine: when you
@@ -53,7 +54,7 @@ laptop, put it in another folder
 ([Advanced](#put-the-copies-in-another-folder)). Brennan Toolkit warns you if the
 folder looks like the app's own, but doesn't stop you.
 
-## Shrink with the app
+## Shrink your music with the app
 
 Open Brennan Toolkit and click **Shrink music**. The screen has three parts:
 
@@ -61,33 +62,64 @@ Open Brennan Toolkit and click **Shrink music**. The screen has three parts:
 
 1. **Your music**: click **Choose…** and pick the folder to shrink.
 2. **Copies**: what tracks become, and which tracks are converted. Not sure?
-   Leave them as they are: lossless tracks become FLAC. **Quality** is for AAC
-   and MP3 copies only ([Advanced](#choose-what-tracks-become)).
+   Leave them as they are: WAV, AIFF and Apple Lossless tracks become FLAC.
+   MP3s are never converted again. **Quality** is greyed out unless you choose
+   AAC or MP3 ([Advanced](#choose-what-tracks-become)).
 3. **Where**: leave **Put the copies** as **Beside the originals**, and leave
-   **Delete each original once its copy is checked** unticked the first time.
+   **Delete each original once its copy is checked** unticked the first time. If
+   you choose another folder for the copies, the originals are always kept, so
+   the delete box is greyed out: click **Put them back** to go back to **Beside
+   the originals**. Leave **Advanced** (where ffmpeg is) alone.
 
-Click **Shrink**. Brennan Toolkit reads the folder and lists what it will convert,
-as in step 1 below, then asks below the list before changing anything: read it,
-then click **Yes**. Each track is listed as its copy is made and checked, with a
-bar at the top counting the tracks. (While it reads the folder, the bar counts
-its files.) At the
-top it says **Finished.**, and the list ends with what was converted. Click
-**Done** to go back.
+Click **Shrink**. Brennan Toolkit reads the folder (the bar at the top counts its
+files), then lists each album it will convert, how many tracks, and about how big
+the copies will be. Below the list it asks whether to go ahead. Nothing has
+changed yet: click **No** if you only wanted to look, or **Yes** to make the
+copies. Each track is listed as its copy is made and checked, and the bar counts
+the tracks. For a long run, keep your computer plugged in and stop it going to
+sleep.
+
+When it's done:
+
+- **Finished.** at the top: that's success, even though your music folder is now
+  bigger, not smaller. Each FLAC copy sits beside its original (`01 Here With
+  Me.flac` next to `01 Here With Me.wav`), and the space is freed only when you
+  delete the originals.
+- **Nothing to convert.** in the list: everything is converted already.
+- **Finished, but some tracks couldn't be done**: the end of the list says which,
+  and why. Their originals are as they were.
+- **It didn't finish**: for example not enough space, or ffmpeg missing. Read the
+  last lines of the list, and see [If something goes wrong](#if-something-goes-wrong).
+- **Nothing was changed.** after you clicked **No**.
+
+Click **Done** to go back.
 
 To stop part way, click **Stop**. Copies already made are kept, and any copy
-being made is removed. Shrink the folder again later to go on: tracks already
-converted are skipped.
+being made is removed. If you ticked the delete box, originals already deleted
+stay deleted, and no original goes without its checked copy. Shrink the folder
+again later to go on: tracks already converted are skipped. Closing the window
+while it's working asks you first, and stops the same way.
 
-When you're happy with the FLAC copies, and have a backup, delete the originals
-as in step 3 below: shrink the folder again with **Delete each original once its
-copy is checked** ticked. Each FLAC is checked again before its original goes.
-This works for FLAC copies only: originals of AAC or MP3 copies made earlier are
-left for you to delete yourself. The box unticks itself after each run, so you
-tick it each time.
+### Delete the originals (when you're ready)
 
-The app remembers your other choices and the folder for next time.
+Listen to a few of the copies first: on a Mac, select a `.flac` file in Finder
+and press the **Space bar**; on Windows, double-click it. Make sure you have a
+backup: deleted originals don't go to the Trash (or Recycle Bin). Then shrink the
+same folder again with **Delete each original once its copy is checked** ticked.
+Each FLAC is checked again, sample for sample, before its original goes. This
+works for FLAC copies only: originals of AAC or MP3 copies made earlier are left
+for you to delete yourself. The box unticks itself after each run, so you tick
+it each time.
 
-## Or: use the command line
+> **With AAC or MP3, deleting the originals throws away sound for good.** If you
+> tick the box while making AAC or MP3 copies, each original is deleted as soon
+> as its copy is made, and that sound is gone. Not sure? Keep your lossless
+> originals, and put AAC or MP3 copies in another folder.
+
+The app remembers the folder and your other choices for next time, except the
+delete box.
+
+## Shrink your music from the command line
 
 ### 1. See what would be converted
 
@@ -211,6 +243,13 @@ original is deleted as soon as its copy is made and checked.
 
 ## If something goes wrong
 
+In the app, `--out` is **Put the copies**, `--delete-originals` is **Delete each
+original once its copy is checked**, and "run the same command again" means
+shrink the folder again. If ffmpeg is missing, download Brennan Toolkit again
+and keep everything together (on Windows, extract the whole zip), or click
+**Choose…** under **Advanced** and pick the folder holding `ffmpeg` and
+`ffprobe`.
+
 - **"Nothing to convert"**: your tracks are already MP3, AAC or FLAC (or whatever
   you chose), so there's nothing to shrink.
 - **"couldn't convert …"**: that track's copy couldn't be made, or failed its
@@ -292,15 +331,16 @@ tested yet.
 | `--from` | Tracks converted |
 |---|---|
 | `lossless` (default) | WAV, AIFF, Apple Lossless, WavPack, Monkey's Audio, WMA Lossless, and FLAC (only when making AAC or MP3) |
-| `aac` | AAC, as bought from or ripped by the Music app or iTunes. Only to MP3: a FLAC of an AAC would be bigger and sound no better. Converting AAC to MP3 loses a little more of the sound, as it's lossy twice over |
+| `aac` | AAC, as bought from or ripped by the Music app or iTunes. Only to MP3 (the app won't start with FLAC chosen; AAC copies of AAC tracks would change nothing). Converting AAC to MP3 loses a little more of the sound, as it's lossy twice over |
 | `all` | Both |
 
 Tracks already in the format you've chosen are left as they are.
 
 ### Put the copies in another folder
 
-`--out` (in the app, **Put the copies**: **Choose…**) puts the copies in another folder, in the same artist and album folders
-as the originals, and leaves the original folder exactly as it was:
+`--out` (in the app, click **Choose…** next to **Put the copies**) puts the
+copies in another folder, in the same artist and album folders as the originals,
+and leaves the original folder exactly as it was:
 
 ```
 brennan shrink /Users/sam/Music/Music/Media.localized/Music --from all --as aac --out /Users/sam/Music/Small
@@ -311,8 +351,9 @@ Media → Music**.)
 
 Only the converted tracks go there. MP3s, tracks already in the format you chose
 (such as AAC from the iTunes Store when you choose AAC), cover pictures and other
-files aren't copied. `--out` can't be used with `--delete-originals`, and can't
-be inside the folder you're shrinking, or hold it.
+files aren't copied. `--out` can't be used with `--delete-originals` (in the app,
+the delete box is greyed out), and can't be inside the folder you're shrinking,
+or hold it.
 
 ### How copies are checked
 
@@ -338,4 +379,4 @@ All the options are in the [command-line reference](CLI.md#brennan-shrink-folder
 
 ---
 
-[Back to the documentation index](README.md)
+[Back to the docs index](README.md)

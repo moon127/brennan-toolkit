@@ -80,8 +80,10 @@ it's safe to stop and start again later, and it carries on where it left off.
 
 Plug the drive into your computer. You'll see a `hardfi` folder with `music` and
 `playlists` inside. `music` holds one album folder, probably with only a track or
-two in it: that's the backup you stopped. You can delete that album folder if you
-like, but never delete `hardfi` or `music`.
+two in it: that's the backup you stopped. **Delete that album folder** (only that
+folder, inside `music`): otherwise adding the same album later finds it already
+on the drive and skips it, and Restore Music would load the part-copied album.
+Never delete `hardfi` or `music`.
 
 The drive is now ready. Albums go inside `hardfi/music`:
 [Add albums to your JB7](ADD-MUSIC.md) shows how.

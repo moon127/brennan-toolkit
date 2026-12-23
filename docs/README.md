@@ -14,13 +14,13 @@ New here? Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Using it
 
-**First time?** Follow the first three in order: prepare a drive, check your
-library, then add albums.
+**First time?** Prepare a drive, then add albums: the first and third guides
+below, in that order.
 
 | Guide | What's in it |
 |---|---|
 | [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) | Check the drive is FAT32, and let the JB7 create the folders it needs |
-| [Check your music library](CHECK-YOUR-LIBRARY.md) | See what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
+| [Check your music library](CHECK-YOUR-LIBRARY.md) | Optional, from the command line: see what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
 | [Add albums to your JB7](ADD-MUSIC.md) | Use the app (or the command line) to copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |
 | [Get the right album details on your JB7](ALBUM-DETAILS.md) | Optional: look albums up in MusicBrainz, the free online music database, when their details are missing or wrong (often on vinyl recordings), so the JB7 shows the right names, year and genre |
 | [Make your music library take less space](SHRINK-YOUR-LIBRARY.md) | Optional: convert WAVs and other lossless tracks on your computer to FLAC, with every copy checked, or to AAC or MP3 |

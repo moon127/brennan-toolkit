@@ -903,8 +903,13 @@ Open:
 - **Phase 6 started (D41)**: the app's Add music screen, on the pipeline, with its
   user docs and screenshot. Shrink moved onto the pipeline (D42), and the app's
   Shrink music screen (D43) runs on it; both show a progress bar (D44). The
-  newcomer walkthrough passes (D45): **Phase 6 is done in code**, its docs
-  proposals waiting on the owner's +1. Open: keep the computer awake during long
+  newcomer walkthrough passes (D45) and its docs proposals are applied (owner's
+  +1, 2026-12-23): **Phase 6 is done**, pending live tests with the app.
+  **Open bug (owner, macOS edge build, 2026-12-23):** while Shrink read a large
+  iTunes library, switching away left no way back to the app, and no app on the
+  Mac would take focus (menu bar stuck on Finder) until the app was brought to
+  the front from outside; then it worked. Cause not yet known; to reproduce and
+  fix before the first release. Open: keep the computer awake during long
   runs; a "Get Brennan Toolkit" page before the first release; live tests on a
   real JB7 with the app.
 - Docs review: all 11 proposals got the owner's +1 (2026-12-22) and were applied,

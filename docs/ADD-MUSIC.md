@@ -36,8 +36,10 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   made.
 - **Brennan Toolkit** on your computer.
 - **The albums you want to add**, in a folder on your computer. It can be one
-  album's folder, an artist's folder, or your whole library. It's worth
-  [checking your library](CHECK-YOUR-LIBRARY.md) first.
+  album's folder, an artist's folder, or your whole library. Checking your
+  library first is optional: the app's list of albums already flags
+  copy-protected albums and unknown track order. (On the command line,
+  [Check your music library](CHECK-YOUR-LIBRARY.md) does it in more detail.)
 - **Some free space on your computer**, if any of your music needs converting.
   Converted tracks are made in a temporary folder first, and deleted once the
   album is on the drive. The next album is converted while one is copied, so
@@ -73,7 +75,8 @@ right:
    from the music's tags. Only if the albums come out with the wrong names,
    choose another, and click **Look at the music** to read the folder again.
 2. **Albums**: every album that can be added is ticked. Untick the ones you
-   don't want, or click **Select none** and tick just a few. Notes after an
+   don't want, or click **Select none** and tick just a few. Not sure? The
+   first time, click **Select none** and tick one album. Notes after an
    album's name are worth a look: **copy-protected: can't be added** means none
    of its tracks can go on the JB7, and **copy-protected tracks left out** means
    the rest of the album is added without them
@@ -100,8 +103,15 @@ right:
    prepared it yet.
 
 Leave **Eject the drive when done** ticked, next to the **Add to my JB7**
-button, and click **Add to my JB7**. Brennan Toolkit lists what it will add (what
-the list means is under [See what would be added](#see-what-would-be-added)).
+button, and click **Add to my JB7**. Brennan Toolkit lists what it will add:
+
+- **To add**: each album as it will be named on the drive, how many tracks, and
+  about how much space. "Converted to MP3 320k" means those tracks are converted
+  on the way. It checks there's room before writing anything.
+- **Already on the drive**: albums the drive already holds, left as they are
+  (unless you chose to replace them under **Albums already there**).
+- **Not added**: albums that can't go, and why.
+
 Below the list it asks whether to go ahead. Nothing has been written yet: click
 **Yes** to add the albums, or **No** if you only wanted to look.
 
@@ -112,9 +122,9 @@ music's tags.
 It then shows each album and track as it's converted and copied, with a bar at
 the top counting the tracks as they're copied to the drive (it waits while an
 album is converted). Converting
-takes a few seconds a track, so a whole library can take hours: the first time,
-tick just one album. You can use your computer meanwhile, but don't unplug the
-drive.
+takes a few seconds a track, so a whole library can take hours. You can use your
+computer meanwhile, but don't unplug the drive. For a long run, keep your
+computer plugged in and stop it going to sleep.
 
 When it's done:
 
@@ -344,7 +354,11 @@ the terminal. Where a fix differs, the app's way is given first.
   Albums already on the drive are skipped. If the message says the temporary
   folder hasn't enough space, see [Choose what tracks become](#choose-what-tracks-become).
 - **"can't find ffmpeg and ffprobe"** or **"ffmpeg (…) won't run"**: Brennan
-  Toolkit uses ffmpeg to read and convert music. See
+  Toolkit uses ffmpeg to read and convert music, and it comes with Brennan
+  Toolkit. Download Brennan Toolkit again and keep everything together (on
+  Windows, extract the whole zip, not just the program). To use an ffmpeg you
+  installed yourself, click **Choose…** under **Advanced > ffmpeg** and pick
+  the folder holding `ffmpeg` and `ffprobe`. On the command line, see
   [Check your music library](CHECK-YOUR-LIBRARY.md#if-something-goes-wrong).
 - **"this ffmpeg can't convert as Brennan Toolkit needs"**: the copy of ffmpeg
   being used is too old, or can't make MP3s. Keep the `ffmpeg` that came with

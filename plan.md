@@ -713,6 +713,11 @@ The questions as first asked:
   corrections to make in VinylStudio instead, for those albums? Any other program
   whose folders should be refused (Plex, Roon, foobar2000 keep their own
   databases but reread tags)?
+- (Owner, 2026-12-23: VinylStudio already names exports `Artist   Album/…`; the
+  B2 family uses `Artist/Album/…`. Device layouts come from the profile and the
+  tags, so master folders needn't match any player; suggested master layout
+  `Artist/Album/01 Title.flac`. Renaming per Q-FX8 is a likely later option, to
+  tidy JB7-style master folders once tags are fixed.)
 - **Q-FX8 (renaming).** Once tags are fixed, rename files and folders to match
   them (`Artist/Album/01 Title.flac`), or leave names alone? Proposed: names left
   alone at first; renaming as a later option.

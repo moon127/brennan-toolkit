@@ -390,7 +390,9 @@ What we know so far (Brennan support page, 2026-12-22; still to verify):
   profile numbers every track and needs neither `id` files (so D55's long-name
   problem doesn't arise) nor the JB7's one-at-a-time, in-order write. Formats
   played (owner's understanding): FLAC, MP3 and AAC, so AAC (`.m4a`) could go on
-  as it is, with no conversion; to confirm whether Apple Lossless plays too.
+  as it is, with no conversion. Apple Lossless isn't played (owner's
+  understanding): it becomes FLAC (lossless, so nothing is lost) under Best sound,
+  or MP3 otherwise.
 - **Network (NAS) mode** (owner, 2026-12-23): the BB1, B2 and later have Wi-Fi and
   a NAS mode, so the player itself can be mounted on the computer as the target.
   The share is probably at the `b2Export` level, so albums would be copied in from

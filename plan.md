@@ -397,7 +397,7 @@ accept. It grows two things the app already has: the library check (read-only,
 | FX-5 | Write only tags (and art), never the audio: each file is rewritten to a new copy beside it, and replaces the original only when its decoded audio is checked to be bit-for-bit the same and its new tags read back as wanted (as Shrink checks its copies, D33). A failure leaves the original as it was | safety | 1 |
 | FX-6 | Every change is logged (file, field, old and new value) in the app's own folder, and the app can undo a run from its log, whole or album by album. Before changing anything it offers to back up the files it will change to a folder you choose | safety | 1 |
 | FX-7 | Refuses, or warns hard about, folders another program manages (the Music app's or iTunes's own folder, as Shrink does; others per Q-FX7), where changing files behind its back leaves it showing the old details | safety | 1 |
-| FX-8 | Formats whose tags can be written: MP3 (ID3v2), FLAC (Vorbis comments), M4A (iTunes tags), AIFF (ID3), and WAV (the owner's rips are WAV tracks exported from VinylStudio): in the chunks the ripping programs and players read, found by testing VinylStudio's (and VinylFlow's) exports, `LIST INFO` and/or `id3 ` | owner | 1 |
+| FX-8 | Formats whose tags can be written: FLAC (Vorbis comments, and pictures) first and most tested, as the master format for rips (below); MP3 (ID3v2), M4A (iTunes tags) and AIFF (ID3) too. WAV tags (`LIST INFO`, `id3 `) later, only if still needed: WAV rips go to FLAC with Shrink first | owner | 1 |
 | FX-9 | CLI: `brennan fix FOLDER` with a dry run and the same review in text; GUI: the third home-screen button | NF | 1 |
 
 Safety rules, the same as for deleting originals: nothing changes without an
@@ -675,8 +675,17 @@ and an offer to back up before changes. **Q-FX7:** once WAV tracks are exported
 from VinylStudio, the owner doesn't change them there (only a few LPs done so far,
 an ongoing project), and may move to VinylFlow (vinylflow.app), so the app fixes
 the exported files. **Q-FX4** changes as a result: the rips are WAV, so WAV tags
-are written (FX-8). Still to find out: which WAV tag chunks VinylStudio and
-VinylFlow write and read (a sample export from each, listed with ffprobe).
+are written (FX-8). Then (owner, same day): WAV was chosen only because the JB7 plays it, and isn't
+a master format to keep; rips will be **FLAC masters** from now on. VinylStudio
+exports FLAC (and WAV, MP3, Ogg, AIFF; AAC, CAF and Apple Lossless on a Mac), and
+VinylFlow FLAC, MP3 or AIFF, so FLAC suits either. The rip-to-JB7 path becomes:
+export FLAC tracks → **Fix my music** (tags, art) → **Add** (Best sound puts them
+on as CD-quality WAV). The few LPs already ripped as WAV go to FLAC with Shrink
+(lossless, checked; **Copy the rest as it is** for a whole new folder), and Fix my
+music then tags them from their folder names (`Artist   Album`, as the old
+`vinylstudio-to-jb7` read them) and a lookup. So **Q-FX4** is: WAV tags later, if
+at all. Still to see: a sample FLAC export from VinylStudio (or VinylFlow), listed
+with ffprobe, to learn which tags it fills in.
 The questions as first asked:
 
 - **Q-FX1 (when).** Before 1.0, as part of it, or as the first thing after it?
@@ -1007,8 +1016,9 @@ The questions as first asked:
   originals (AAC to 320k MP3); list copy-protected tracks as a count per album.
 - **Fix my music** is planned as Phase 9 (§2.9, FX-1 to FX-9); the owner answered
   Q-FX1 to Q-FX9 on 2026-12-23 (Discogs with a token, undo in the app, backup
-  offer, WAV tags written since the owner's rips are WAV). Next: a sample
-  VinylStudio export to learn its WAV tags, then build it as the next phase.
+  offer; rips become FLAC masters, so FLAC tags come first and WAV tags later,
+  if at all). Next: a sample FLAC export from VinylStudio or VinylFlow, then
+  build it as the next phase.
 - Add's **Tracks become** has **Best sound** (lossless stays lossless as WAV,
   lossy becomes MP3), with MP3 still the default (D53); compilations follow the
   tags as they are (D54). To do: a loading-time estimate (owner to time a JB7

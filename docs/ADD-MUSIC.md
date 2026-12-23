@@ -4,6 +4,7 @@ This page shows you how to put albums from your computer onto a USB drive, ready
 for your JB7 to load. Brennan Toolkit copies each album into the drive's `hardfi`
 folder in the layout the JB7 expects, one track at a time, so the tracks play in
 the right order. Then the JB7's **Restore Music** copies them onto its own disk.
+You can do it in the Brennan Toolkit app, or with the `brennan add` command.
 
 Adding only reads the music on your computer: it never changes, moves or deletes
 it. Everything it writes goes onto the USB drive.
@@ -42,66 +43,118 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   album is on the drive. The next album is converted while one is copied, so
   allow for two albums: about 200 MB for typical albums, or 1 GB for WAV. With
   room for only one, it still works, just more slowly.
-- **A terminal window**, for now: Terminal on a Mac, Command Prompt or PowerShell
-  on Windows (use `brennan.exe`), or your terminal on Linux. If typing `brennan`
-  doesn't work, see
-  [Check your music library](CHECK-YOUR-LIBRARY.md#check-a-folder) for how to run
-  it from where you unpacked it.
+- **A terminal window**, only if you use the command line instead of the app
+  ([details](#or-use-the-command-line)).
 
 ## 1. Plug the drive into your computer
 
-Note where it appears:
-
-- **Mac**: in Finder's sidebar, under Locations. Its location is `/Volumes/` and
-  the name Finder shows, for example `/Volumes/JB7STICK`.
-- **Windows**: in File Explorer, under This PC, as a drive letter, for example
-  `E:\`.
-- **Linux**: usually `/media/` (on some systems `/run/media/`), followed by your
-  user name and the drive's name.
+It appears by its name, such as **JB7STICK**: on a Mac in Finder's sidebar under
+**Locations**, on Windows in File Explorer under **This PC**, and on Linux in your
+file manager's sidebar. You pick it in the app in the next step.
 
 ## 2. Add them with the app
 
-Open Brennan Toolkit and click **Add music to my JB7**. The screen has four parts:
+Open Brennan Toolkit: double-click it where you unpacked it (on a Mac, in
+Applications). If your computer warns that it was downloaded from the internet
+and won't open it: on a Mac, open **System Settings → Privacy & Security** and
+click **Open Anyway**; on Windows, click **More info**, then **Run anyway**.
+
+Click **Add music to my JB7**. The screen has four parts, with the albums on the
+right:
 
 ![The Add music screen: your music and its albums, the options, and your JB7 drive](images/app-add.png)
 
-1. **Your music**: click **Choose…** and pick the folder your albums are in. It
-   can be one album, an artist, or your whole music folder
+1. **Your music**: click **Choose…**, select the folder your albums are in, and
+   click **Open**. It can be one album, an artist, or your whole music folder
    ([where to find it](CHECK-YOUR-LIBRARY.md#before-you-start)). Brennan Toolkit
    reads it straight away; a big library takes a minute or two. Leave **Its
-   folders are** at **Work it out for me** unless the albums come out with the
-   wrong names.
+   folders are** at **Work it out for me**: it recognises a Music or iTunes
+   folder, a VinylStudio folder or a JB7 backup, and otherwise takes the names
+   from the music's tags. Only if the albums come out with the wrong names,
+   choose another, and click **Look at the music** to read the folder again.
 2. **Albums**: every album that can be added is ticked. Untick the ones you
    don't want, or click **Select none** and tick just a few. Notes after an
    album's name are worth a look: **copy-protected: can't be added** means none
    of its tracks can go on the JB7, and **copy-protected tracks left out** means
    the rest of the album is added without them
    ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)). **Track order
-   unknown** means some tracks have no number, so check how it plays.
+   unknown** means some tracks have no number, so check how it plays
+   ([Play order](#play-order)). A track count, such as **3 tracks**, marks a very
+   small album: check it's all there.
 3. **Options**: the recommended choices suit most people. Not sure? Leave them
-   as they are. They're explained under [Advanced](#advanced).
-4. **Your JB7 drive**: click **Choose…** and pick the drive from step 1. Brennan
-   Toolkit checks it straight away, and says if the JB7 hasn't prepared it yet.
+   as they are:
+   - **Tracks become**: **Only converted if needed** makes everything the JB7
+     can't play into MP3 ([more](#choose-what-tracks-become)).
+   - **MP3 quality**: **320k**, the best.
+   - **Album details**: **From the music's tags**. If your tags are missing or
+     wrong, choose **Look them up on MusicBrainz**
+     ([more](ALBUM-DETAILS.md)).
+   - **Albums already there**: **Leave them as they are**
+     ([more](#replace-albums-already-on-the-drive)).
+   - **Folder name ending**: empty. Type `DL`, say, to mark downloads
+     ([more](#other-options)).
+   - **Advanced**: leave it alone.
+4. **Your JB7 drive**: click **Choose…** and pick the drive itself (such as
+   **JB7STICK**), not a folder on it; on a Mac it's under **Locations** in the
+   sidebar. Brennan Toolkit checks it straight away, and says if the JB7 hasn't
+   prepared it yet.
 
 Leave **Eject the drive when done** ticked, next to the **Add to my JB7**
-button, and click **Add to my JB7**. Brennan Toolkit lists what it will add and
-asks below the list before writing anything: read it, then click **Yes**. It
-then shows each album and track as it's converted and copied. At the top it says
-**Finished.**, and the list ends with **Ejected: you can unplug the drive.**
+button, and click **Add to my JB7**. Brennan Toolkit lists what it will add (what
+the list means is under [See what would be added](#see-what-would-be-added)).
+Below the list it asks whether to go ahead. Nothing has been written yet: click
+**Yes** to add the albums, or **No** if you only wanted to look.
+
+If you chose MusicBrainz for the album details, it may ask **Which is it?** for
+an album with several matches: pick yours, or **None of these** to use the
+music's tags.
+
+It then shows each album and track as it's converted and copied. Converting
+takes a few seconds a track, so a whole library can take hours: the first time,
+tick just one album. You can use your computer meanwhile, but don't unplug the
+drive.
+
+When it's done:
+
+- **Finished.** at the top, and the list ends with **Ejected: you can unplug the
+  drive.** That's success. A **Tidied up** line before it is normal: it removed
+  hidden files your computer left on the drive.
+- **Nothing to add.** in the list: every album you ticked is already on the
+  drive.
+- **Finished, but some albums couldn't be added**: the others were added; the end
+  of the list says which weren't, and why.
+- **It didn't finish**: read the last lines of the list, and see
+  [If something goes wrong](#if-something-goes-wrong). Albums added before the
+  problem stay on the drive.
+
 Click **Done** to go back.
 
-To stop part way, click **Stop**. The album being written when you stop is
-removed from the drive, because a half-copied album could play out of order.
-Albums finished before it stay. A stopped run doesn't eject the drive, so eject
-it yourself (step 3). Next time, albums already on the drive are skipped.
+To stop part way, click **Stop**. The album being converted or copied is removed
+from the drive, because a half-copied album could play out of order (if you were
+replacing it, the old copy stays as it was). Albums finished before it stay.
+**A stopped run doesn't eject the drive**, so eject it yourself (step 3). Next
+time, albums already on the drive are skipped, as long as **Albums already
+there** is **Leave them as they are**.
 
 The app remembers your choices, your music folder and your drive for next time,
-and reads the music folder again when you open it.
+and reads the music folder again when you open it
+([where it keeps them](#what-the-app-remembers)).
 
 ## Or: use the command line
 
 The `brennan add` command does the same as the app, from a terminal. It's handy
-for scripts, or if you prefer typing.
+for scripts, or if you prefer typing. You need a terminal window: Terminal on a
+Mac, Command Prompt or PowerShell on Windows (use `brennan.exe`), or your
+terminal on Linux. If typing `brennan` doesn't work, see
+[Check your music library](CHECK-YOUR-LIBRARY.md#check-a-folder) for how to run
+it from where you unpacked it.
+
+The drive's location, which you type, is:
+
+- **Mac**: `/Volumes/` and the name Finder shows, for example `/Volumes/JB7STICK`.
+- **Windows**: its drive letter, as shown under This PC, for example `E:\`.
+- **Linux**: usually `/media/` (on some systems `/run/media/`), followed by your
+  user name and the drive's name.
 
 ### See what would be added
 
@@ -109,8 +162,8 @@ for scripts, or if you prefer typing.
 2. Drag the folder of albums from Finder or File Explorer into the terminal
    window. It can be one album, an artist, or your whole music folder
    ([where to find it](CHECK-YOUR-LIBRARY.md#before-you-start)).
-3. Type a space, `--to` and another space, then type the drive's location from
-   step 1.
+3. Type a space, `--to` and another space, then type the drive's location (see
+   above).
 4. Type a space and `--dry-run`, then press **Return** (**Enter** on Windows).
 
 What you typed looks something like this on a Mac:
@@ -221,16 +274,18 @@ order. Albums finished before it stay, and if you were replacing an album, the o
 
 ## 3. Load them onto your JB7
 
-1. Eject the drive, if Brennan Toolkit hasn't ejected it for you. In the terminal, type `brennan eject` and the drive's
-   location from step 1, for example `brennan eject /Volumes/JB7STICK` (on
-   Windows `brennan eject E:\`, on Linux something like
-   `brennan eject /media/sam/JB7STICK`), and wait for **Ejected: you can unplug
-   the drive.** Or eject it the usual way: on a Mac, click ⏏ next to it in Finder
-   and wait for it to disappear; on Windows, right-click it in File Explorer,
-   choose **Eject**, and wait for the "Safe to remove" message.
+1. If Brennan Toolkit said **Ejected: you can unplug the drive.**, unplug it.
+   Otherwise eject it the usual way: on a Mac, click ⏏ next to it in Finder and
+   wait for it to disappear; on Windows, right-click it in File Explorer, choose
+   **Eject**, and wait for the "Safe to remove" message.
 
-   Not sure? Next time, add `--eject` to the end of the `brennan add` command, and the
-   drive is ejected for you once the albums are added:
+   On the command line, type `brennan eject` and the drive's location, for
+   example `brennan eject /Volumes/JB7STICK` (on Windows `brennan eject E:\`, on
+   Linux something like `brennan eject /media/sam/JB7STICK`), and wait for
+   **Ejected: you can unplug the drive.** Or add `--eject` to the end of the
+   `brennan add` command (the app's **Eject the drive when done** box does the
+   same, and is ticked to begin with), and the drive is ejected for you once the
+   albums are added:
 
    ```
    brennan add /Users/sam/Music/Music/Media.localized/Music --to /Volumes/JB7STICK --eject
@@ -251,6 +306,9 @@ drive, each album is a folder in `hardfi/music` named `Artist   Album`, holding 
 tracks and a small file called `id` that describes the album.
 
 ## If something goes wrong
+
+The app shows these messages in its list or in a pop-up, and the command line in
+the terminal. Where a fix differs, the app's way is given first.
 
 - **"has no hardfi/music folder made by the Brennan JB7"**: the drive hasn't been
   backed up to by your JB7 yet, or you gave the wrong drive. Follow
@@ -279,7 +337,8 @@ tracks and a small file called `id` that describes the album.
   album's tracks couldn't be converted. The other albums are still added, and the
   ones that couldn't be are listed at the end. The rest of the message says why.
   The track is usually damaged: check it plays on your computer, and if not,
-  replace it (rip or download it again), then run the same command again.
+  replace it (rip or download it again), then click **Add to my JB7** again (or
+  run the same command again).
   Albums already on the drive are skipped. If the message says the temporary
   folder hasn't enough space, see [Choose what tracks become](#choose-what-tracks-become).
 - **"can't find ffmpeg and ffprobe"** or **"ffmpeg (…) won't run"**: Brennan
@@ -287,7 +346,8 @@ tracks and a small file called `id` that describes the album.
   [Check your music library](CHECK-YOUR-LIBRARY.md#if-something-goes-wrong).
 - **"this ffmpeg can't convert as Brennan Toolkit needs"**: the copy of ffmpeg
   being used is too old, or can't make MP3s. Keep the `ffmpeg` that came with
-  Brennan Toolkit in the same folder as `brennan`, and don't use `--ffmpeg`.
+  Brennan Toolkit in the same folder as `brennan`, and leave **Advanced >
+  ffmpeg** empty in the app (on the command line, don't use `--ffmpeg`).
 - **A track left out as "in a format that can't be converted"**: it's in a rare
   format, such as a voice recorder's. Convert it to FLAC or WAV with another
   program, and add it again.
@@ -295,27 +355,30 @@ tracks and a small file called `id` that describes the album.
   was cut off, for example by unplugging the drive. Delete it before Restore
   Music, or the JB7 will load it as an album. The next add removes it too.
 - **"Error: … operation not permitted"** or **"permission denied"** (Mac):
-  Terminal isn't allowed to use the drive or folder. Open **System Settings →
-  Privacy & Security → Full Disk Access**, turn on **Terminal** (if it isn't
-  listed, click **+** and choose Applications → Utilities → Terminal), then quit
-  Terminal, open it again and try again.
-- **"add --yes to write without being asked"**: Brennan Toolkit couldn't ask you,
+  Brennan Toolkit isn't allowed to use the drive or folder. Open **System
+  Settings → Privacy & Security → Full Disk Access**, and turn on **Brennan
+  Toolkit** (or, for the command line, **Terminal**). If it isn't listed, click
+  **+** and choose it (Terminal is in Applications → Utilities). Then quit it,
+  open it again and try again.
+- **"add --yes to write without being asked"** (command line only): Brennan
+  Toolkit couldn't ask you,
   for example because it was run from a script. Add `--yes` if you're sure.
 - **"is on the drive you're adding to"**: the folder you gave is the JB7 drive
   itself, or inside its `hardfi` folder. Add from the copy on your computer
   instead.
 - **"another Brennan Toolkit window or command is using this drive"**: something
-  else is already adding to it (perhaps another Terminal window still waiting for
-  your answer to its question), or ejecting it. Find that window and let it
-  finish, or stop it: answer `n` to its question, or hold **Control** and press
-  **C**. Then try again.
+  else is already adding to it (perhaps another window still waiting for your
+  answer to its question), or ejecting it. Find that window and let it finish, or
+  stop it: click **No** or **Stop** in the app; in a terminal, answer `n` to its
+  question, or hold **Control** and press **C**. Then try again.
 - **"couldn't eject"**: your albums are safely on the drive, but don't unplug it
   yet. A window or program is still using the drive: a Finder or File Explorer
   window showing it, a music player playing from it, or a terminal window whose
   current folder is on the drive (type `cd` on its own and press Return to leave
-  it). Close it, wait a few seconds, and run `brennan eject` again. Or eject it
-  the usual way, in Finder or File Explorer.
-- **"Not ejected, because of the error below"**: you asked for `--eject`, but
+  it). Close it, wait a few seconds, and eject it the usual way, in Finder or
+  File Explorer (or run `brennan eject` again).
+- **"Not ejected, because of the error below"**: you asked for the drive to be
+  ejected (**Eject the drive when done**, or `--eject`), but
   something went wrong, so the drive was left for you to look at. Deal with the
   error, then eject the drive with `brennan eject` or the usual way before
   unplugging it.
@@ -332,6 +395,32 @@ tracks and a small file called `id` that describes the album.
   `hardfi/music`, and see the warning above.
 
 ## Advanced
+
+### The app's choices on the command line
+
+| In the app | On the command line |
+|---|---|
+| Its folders are | `--kind` |
+| Tracks become | `--as` |
+| MP3 quality | `--bitrate` |
+| Album details | `--id-files` |
+| Albums already there | `--existing` (the app has no `stop`) |
+| Folder name ending | `--suffix` |
+| Eject the drive when done | `--eject` |
+| Advanced > Pause between tracks | `--pause` |
+| Advanced > Start track names with their number | `--numbered` |
+| Advanced > ffmpeg | `--ffmpeg` |
+
+Only the command line has `--dry-run`, `--yes`, `--existing stop`, and several
+folders at once. In the app, the list shown before **Yes** is the dry run: click
+**No** and nothing is written.
+
+### What the app remembers
+
+The app keeps your choices, music folder and drive in a file called
+`settings.json`, in `~/Library/Application Support/Brennan Toolkit` on a Mac,
+`%AppData%\Brennan Toolkit` on Windows, and `~/.config/Brennan Toolkit` on
+Linux. Delete it to go back to the defaults. The command line doesn't use it.
 
 ### Replace albums already on the drive
 
@@ -392,8 +481,10 @@ the wrong place in the play order.
 
 Tracks are copied in this order: by disc, then by track number, then by file name.
 Tracks with no number go after the numbered ones. An album where some tracks have
-no number is marked **track order guessed** in the list: it's still added in this
-order, so fix its track numbers first if the order matters.
+no number is marked **track order unknown** in the app's list of albums, and
+**track order guessed** in the command line's list: it's still added in this
+order, so check how it plays, or fix its track numbers first if the order
+matters.
 
 ### The `id` file
 

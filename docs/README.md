@@ -21,7 +21,7 @@ library, then add albums.
 |---|---|
 | [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) | Check the drive is FAT32, and let the JB7 create the folders it needs |
 | [Check your music library](CHECK-YOUR-LIBRARY.md) | See what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
-| [Add albums to your JB7](ADD-MUSIC.md) | Copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |
+| [Add albums to your JB7](ADD-MUSIC.md) | Use the app (or the command line) to copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |
 | [Get the right album details on your JB7](ALBUM-DETAILS.md) | Optional: look albums up in MusicBrainz, the free online music database, when their details are missing or wrong (often on vinyl recordings), so the JB7 shows the right names, year and genre |
 | [Make your music library take less space](SHRINK-YOUR-LIBRARY.md) | Optional: convert WAVs and other lossless tracks on your computer to FLAC, with every copy checked, or to AAC or MP3 |
 | [How the JB7 stores music](HOW-THE-JB7-WORKS.md) | The folders, names and files the JB7 expects on a USB drive, and why you can't just drag and drop |

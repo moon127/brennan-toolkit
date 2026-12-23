@@ -5,7 +5,8 @@ order: from Apple Music/iTunes, VinylStudio or any folder of albums. Support for
 Brennan's later **B2, B3 and BB1** players is planned. One download for Windows,
 macOS or Linux, with nothing else to install.
 
-Pick your albums, plug in a USB drive, and Brennan Toolkit converts and copies
+Pick your albums in the app (or from the command line), plug in a USB drive, and
+Brennan Toolkit converts and copies
 them so they play in the right order, with the album details the JB7 shows. Then
 it clears off the hidden files your computer left (the JB7 doesn't need them),
 and can eject the drive for you. When your album details are missing or wrong, as
@@ -16,6 +17,8 @@ Before you add anything, it can check your library: which formats you have, whic
 albums need a look, and which tracks are copy-protected. And it can free up space on
 your computer, turning WAVs into FLAC with every copy checked to sound exactly the
 same.
+
+![Adding albums in Brennan Toolkit](docs/images/app-add.png)
 
 > **Status: early development.** There's nothing to download yet. Meanwhile, read
 > [how the JB7 stores music](docs/HOW-THE-JB7-WORKS.md) and

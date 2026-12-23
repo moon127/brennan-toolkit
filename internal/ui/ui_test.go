@@ -12,7 +12,7 @@ import (
 
 func TestHomeHasTitleAndButtons(t *testing.T) {
 	a := test.NewTempApp(t)
-	h := NewHome(a)
+	h := NewHome(a, Env{})
 
 	if got := h.Window.Title(); got != "Brennan Toolkit" {
 		t.Errorf("title = %q", got)
@@ -44,12 +44,11 @@ func containsLabel(o fyne.CanvasObject, text string) bool {
 
 func TestButtonsShowComingSoon(t *testing.T) {
 	for name, pick := range map[string]func(*Home) func(){
-		"add":    func(h *Home) func() { return h.AddButton.OnTapped },
 		"shrink": func(h *Home) func() { return h.ShrinkButton.OnTapped },
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := test.NewTempApp(t)
-			h := NewHome(a)
+			h := NewHome(a, Env{})
 			h.Window.Show()
 			if h.Window.Canvas().Overlays().Top() != nil {
 				t.Fatal("dialog open before tapping")

@@ -541,7 +541,7 @@ func TestAddMoreDriveErrors(t *testing.T) {
 	fakeEnv(t, p)
 	fakeDrive(t, 1<<30)
 	for err, want := range map[error]string{
-		fmt.Errorf("x (9p): %w", drive.ErrUnknownFormat):          "Run brennan on the computer the drive is plugged into",
+		fmt.Errorf("x (9p): %w", drive.ErrUnknownFormat):          "Run Brennan Toolkit on the computer the drive is plugged into",
 		fmt.Errorf("x: %w; give the drive", drive.ErrInsideMusic): "inside the drive's music folder",
 		fmt.Errorf("stat: %w", fs.ErrNotExist):                    "is the drive plugged in?",
 	} {
@@ -661,7 +661,7 @@ func TestAddConvertFails(t *testing.T) {
 	conv := &fakeConverter{failOn: "01 Hunter.flac"}
 	pipeline.Env.Converter = func(string, library.Prober) pipeline.Converter { return conv }
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true}, "")
-	if err == nil || err.Error() != "1 album folder couldn't be converted" {
+	if err == nil || err.Error() != "1 album folder couldn't be converted" || !errors.Is(err, pipeline.ErrNotConverted) {
 		t.Errorf("err = %v\n%s", err, out)
 	}
 	// The album that failed isn't written; the next one still is.

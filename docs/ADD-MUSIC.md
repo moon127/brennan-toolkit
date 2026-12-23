@@ -59,7 +59,51 @@ Note where it appears:
 - **Linux**: usually `/media/` (on some systems `/run/media/`), followed by your
   user name and the drive's name.
 
-## 2. See what would be added
+## 2. Add them with the app
+
+Open Brennan Toolkit and click **Add music to my JB7**. The screen has four parts:
+
+![The Add music screen: your music and its albums, the options, and your JB7 drive](images/app-add.png)
+
+1. **Your music**: click **Choose…** and pick the folder your albums are in. It
+   can be one album, an artist, or your whole music folder
+   ([where to find it](CHECK-YOUR-LIBRARY.md#before-you-start)). Brennan Toolkit
+   reads it straight away; a big library takes a minute or two. Leave **Its
+   folders are** at **Work it out for me** unless the albums come out with the
+   wrong names.
+2. **Albums**: every album that can be added is ticked. Untick the ones you
+   don't want, or click **Select none** and tick just a few. Notes after an
+   album's name are worth a look: **copy-protected: can't be added** means none
+   of its tracks can go on the JB7, and **copy-protected tracks left out** means
+   the rest of the album is added without them
+   ([why](CHECK-YOUR-LIBRARY.md#deal-with-copy-protected-tracks)). **Track order
+   unknown** means some tracks have no number, so check how it plays.
+3. **Options**: the recommended choices suit most people. Not sure? Leave them
+   as they are. They're explained under [Advanced](#advanced).
+4. **Your JB7 drive**: click **Choose…** and pick the drive from step 1. Brennan
+   Toolkit checks it straight away, and says if the JB7 hasn't prepared it yet.
+
+Leave **Eject the drive when done** ticked, next to the **Add to my JB7**
+button, and click **Add to my JB7**. Brennan Toolkit lists what it will add and
+asks below the list before writing anything: read it, then click **Yes**. It
+then shows each album and track as it's converted and copied. At the top it says
+**Finished.**, and the list ends with **Ejected: you can unplug the drive.**
+Click **Done** to go back.
+
+To stop part way, click **Stop**. The album being written when you stop is
+removed from the drive, because a half-copied album could play out of order.
+Albums finished before it stay. A stopped run doesn't eject the drive, so eject
+it yourself (step 3). Next time, albums already on the drive are skipped.
+
+The app remembers your choices, your music folder and your drive for next time,
+and reads the music folder again when you open it.
+
+## Or: use the command line
+
+The `brennan add` command does the same as the app, from a terminal. It's handy
+for scripts, or if you prefer typing.
+
+### See what would be added
 
 1. In the terminal, type `brennan add` and a space. Don't press Return yet.
 2. Drag the folder of albums from Finder or File Explorer into the terminal
@@ -121,7 +165,7 @@ Dry run: nothing was written. Run again without --dry-run to add them.
 
 If every album is already on the drive or can't go, you see **Nothing to add.**
 
-## 3. Add them
+### Add them
 
 Run the same command without `--dry-run` (press the up arrow key to get it back,
 then delete `--dry-run`):
@@ -175,9 +219,9 @@ The album being converted or copied when you stop is removed from the USB drive
 (your computer's copy is untouched), because a half-copied album could play out of
 order. Albums finished before it stay, and if you were replacing an album, the old copy stays as it was.
 
-## 4. Load them onto your JB7
+## 3. Load them onto your JB7
 
-1. Eject the drive. In the terminal, type `brennan eject` and the drive's
+1. Eject the drive, if Brennan Toolkit hasn't ejected it for you. In the terminal, type `brennan eject` and the drive's
    location from step 1, for example `brennan eject /Volumes/JB7STICK` (on
    Windows `brennan eject E:\`, on Linux something like
    `brennan eject /media/sam/JB7STICK`), and wait for **Ejected: you can unplug
@@ -185,7 +229,7 @@ order. Albums finished before it stay, and if you were replacing an album, the o
    and wait for it to disappear; on Windows, right-click it in File Explorer,
    choose **Eject**, and wait for the "Safe to remove" message.
 
-   Not sure? Next time, add `--eject` to the end of the command in step 3, and the
+   Not sure? Next time, add `--eject` to the end of the `brennan add` command, and the
    drive is ejected for you once the albums are added:
 
    ```

@@ -71,15 +71,18 @@ default in `internal/version` with the commit. Override it with
 
 ```
 cmd/brennan/          entry point (wiring only)
-internal/cli/     the command line (cobra)
-internal/ui/      the Fyne GUI
-internal/version/ version string, set at link time
-scripts/          coverage gate, git hooks
-docs/             user docs; docs/dev/ contributor docs
+internal/cli/         the command line (cobra): flags and text, over the engine
+internal/ui/          the Fyne GUI, over the same engine
+internal/pipeline/    a task from start to end (add, eject), for both front ends
+internal/settings/    the app's remembered choices
+internal/…            the engine: layout, device, probe, library, drive, encode,
+                      transfer, shrink, idfile, musicbrainz, ffmpeg
+internal/version/     version string, set at link time
+scripts/              coverage gate, git hooks
+docs/                 user docs (screenshots in docs/images); docs/dev/ contributor docs
 ```
 
-Engine packages (`layout`, `library`, `sync`, `encode`, …) arrive in later phases.
-`plan.md` §4 describes them.
+`plan.md` §4 describes the packages, and §12 why they are as they are.
 
 ## Testing conventions
 
@@ -87,6 +90,12 @@ Engine packages (`layout`, `library`, `sync`, `encode`, …) arrive in later pha
 - External effects (running ffmpeg, the clock, HTTP) sit behind interfaces and are
   faked in tests. Filesystem tests use real temporary folders (`t.TempDir()`).
 - GUI tests use Fyne's headless driver (`fyne.io/fyne/v2/test`): no display needed.
+  That driver runs `fyne.Do` at once on the calling goroutine, so work the app
+  hands to its main goroutine goes through `onMain`, which the tests replace with
+  a loop they run themselves (`fakeMain`, `until`). Wait with `until`, never by
+  reading widgets while a task's goroutine may change them: `-race` catches that.
+- `make screenshots` redraws the app's screenshots in `docs/images` (a test that
+  runs only when asked). Run it after changing a screen the docs show.
 - Never commit real music. Generate test audio with ffmpeg (`-f lavfi -i sine`)
   or use tiny files made for the purpose.
 

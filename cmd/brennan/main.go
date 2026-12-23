@@ -13,7 +13,7 @@ import (
 
 func main() {
 	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr, func() error {
-		ui.NewHome(app.NewWithID(ui.AppID)).Window.ShowAndRun()
+		ui.NewHome(app.NewWithID(ui.AppID), ui.DefaultEnv()).Window.ShowAndRun()
 		return nil
 	}))
 }

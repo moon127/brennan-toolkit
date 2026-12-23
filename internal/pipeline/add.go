@@ -177,7 +177,7 @@ func driveError(path string, p device.Profile, err error) error {
 		return fmt.Errorf("%w.\nThe %s needs a drive formatted as FAT32 (on a Mac, \"MS-DOS (FAT)\")", err, p.Name)
 	case errors.Is(err, drive.ErrUnknownFormat):
 		return fmt.Errorf("%w.\nThis happens when the drive is shared into a virtual machine, WSL or a Chromebook's Linux.\n"+
-			"Run brennan on the computer the drive is plugged into", err)
+			"Run Brennan Toolkit on the computer the drive is plugged into", err)
 	case errors.Is(err, drive.ErrInsideMusic):
 		return err
 	case errors.Is(err, fs.ErrNotExist):
@@ -395,6 +395,9 @@ type notConverted int
 func (n notConverted) Error() string {
 	return Plural(int(n), "album folder") + " couldn't be converted"
 }
+
+// Is makes a notConverted ErrNotConverted.
+func (n notConverted) Is(target error) bool { return target == ErrNotConverted }
 
 // convertError is an album whose tracks couldn't be converted: nothing of it
 // was written, and the next album can still go.

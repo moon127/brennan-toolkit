@@ -26,17 +26,25 @@ type Home struct {
 	Window       fyne.Window
 	AddButton    *widget.Button
 	ShrinkButton *widget.Button
+	Add          *Add // the Add screen, once opened
+	content      fyne.CanvasObject
 }
 
-// NewHome builds the main window on a.
-func NewHome(a fyne.App) *Home {
+// NewHome builds the main window on a, using env for what's outside the app.
+func NewHome(a fyne.App, env Env) *Home {
 	w := a.NewWindow("Brennan Toolkit")
 	h := &Home{Window: w}
+	home := func() {
+		w.SetContent(h.content)
+		w.Resize(fyne.NewSize(460, 320))
+	}
 
 	intro := widget.NewLabelWithStyle("What would you like to do?", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 
 	h.AddButton = widget.NewButtonWithIcon("Add music to my JB7", theme.ContentAddIcon(), func() {
-		comingSoon(w)
+		h.Add = newAdd(w, env, home)
+		w.SetContent(h.Add.Content)
+		w.Resize(fyne.NewSize(1100, 720))
 	})
 	h.AddButton.Importance = widget.HighImportance
 	h.ShrinkButton = widget.NewButtonWithIcon("Shrink music", theme.DownloadIcon(), func() {
@@ -45,12 +53,13 @@ func NewHome(a fyne.App) *Home {
 
 	footer := widget.NewLabelWithStyle("Version "+version.String()+"\n"+version.Disclaimer, fyne.TextAlignCenter, fyne.TextStyle{Italic: true})
 
-	w.SetContent(container.NewPadded(container.NewVBox(
+	h.content = container.NewPadded(container.NewVBox(
 		intro,
 		h.AddButton, description(AddDescription),
 		h.ShrinkButton, description(ShrinkDescription),
 		footer,
-	)))
+	))
+	w.SetContent(h.content)
 	w.Resize(fyne.NewSize(460, 320))
 	w.CenterOnScreen()
 	return h

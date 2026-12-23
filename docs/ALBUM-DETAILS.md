@@ -183,7 +183,7 @@ their tags when you add them.
 On the computer, each album says `id file written, from MusicBrainz (…)` (with
 `with the year from its tags` when MusicBrainz had none), and the
 last line is `Done:`, with the number of files written. Once you've added the
-albums and done [Restore Music](ADD-MUSIC.md#4-load-them-onto-your-jb7) on the
+albums and done [Restore Music](ADD-MUSIC.md#3-load-them-onto-your-jb7) on the
 JB7, it shows the artist, album, year and genre from the `id` file, and each
 track's name in order. An `id` file made with `brennan idfile` stays in the
 album's folder on your computer, so the next time you add the album, the same

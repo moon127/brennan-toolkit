@@ -15,7 +15,7 @@ this once per drive. Words you don't know are in the [glossary](GLOSSARY.md).
 Whenever you unplug the drive from your computer, **eject it first** (on a Mac,
 click ⏏ next to it in Finder; on Windows, right-click it in File Explorer and
 choose **Eject**). Once the JB7 has made its folders on the drive, Brennan Toolkit
-can eject it for you too ([how](ADD-MUSIC.md#4-load-them-onto-your-jb7)), and
+can eject it for you too ([how](ADD-MUSIC.md#3-load-them-onto-your-jb7)), and
 clears off the hidden files your computer left on it first.
 
 ## 1. Check the drive is FAT32

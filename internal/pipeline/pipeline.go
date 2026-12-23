@@ -170,6 +170,10 @@ type AddOptions struct {
 	MusicBrainz idfile.Finder  // for IDFromMusicBrainz; nil is musicbrainz.New()
 }
 
+// ErrNotConverted: some albums couldn't be converted, so they weren't added;
+// the rest were, and the drive is complete (it's ejected if asked).
+var ErrNotConverted = errors.New("some albums couldn't be converted")
+
 // ErrNotEnoughSpace: the albums don't fit on the drive.
 var ErrNotEnoughSpace = errors.New("not enough space on the drive")
 

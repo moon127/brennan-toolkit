@@ -100,7 +100,7 @@ func TestShrinkFlow(t *testing.T) {
 	test.Tap(s.Go)
 	run := s.Run
 	m.until(t, "the question", run.Yes.Visible)
-	if run.Question.Text != "Convert 4 tracks, and delete each original once its copy is checked?" {
+	if !strings.HasPrefix(run.Question.Text, "Convert 4 tracks, and delete each original once its copy is checked? Deleted originals don't go to the Trash") {
 		t.Errorf("question: %q", run.Question.Text)
 	}
 	test.Tap(run.Yes)

@@ -58,6 +58,7 @@ type Shrink struct {
 	Run          *Run // the last run started
 	Content      fyne.CanvasObject
 	FFmpeg       *widget.Entry // under Advanced: shared with the Add screen
+	ChooseFFmpeg *widget.Button
 	format       encode.Format // the format Quality was last set for
 	w            fyne.Window
 	env          Env
@@ -70,6 +71,7 @@ func newShrink(w fyne.Window, env Env, back func()) *Shrink {
 	s.FFmpeg = widget.NewEntry()
 	s.FFmpeg.SetPlaceHolder("the one that comes with Brennan Toolkit")
 	s.FFmpeg.SetText(saved.FFmpeg)
+	s.ChooseFFmpeg = chooseFFmpeg(env, w, s.FFmpeg)
 
 	s.Folder = widget.NewLabel(cmpOr(saved.Shrink.Folder, "No folder chosen"))
 	s.Folder.Wrapping = fyne.TextWrapBreak
@@ -107,7 +109,8 @@ func newShrink(w fyne.Window, env Env, back func()) *Shrink {
 	where := widget.NewCard("3. Where", "Not sure? Keep the copies beside the originals, and keep the originals",
 		container.NewVBox(widget.NewForm(widget.NewFormItem("Put the copies",
 			container.NewBorder(nil, nil, nil, container.NewHBox(s.ChooseOut, s.Beside), s.Out))), s.Delete,
-			widget.NewAccordion(widget.NewAccordionItem("Advanced", widget.NewForm(widget.NewFormItem("ffmpeg", s.FFmpeg))))))
+			widget.NewAccordion(widget.NewAccordionItem("Advanced", widget.NewForm(widget.NewFormItem("ffmpeg",
+				container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)))))))
 	s.Content = container.NewBorder(nil, container.NewBorder(nil, nil, widget.NewButton("Back", back), s.Go), nil, nil,
 		container.NewVScroll(container.NewVBox(music, copiesCard, where)))
 	return s
@@ -189,7 +192,7 @@ func (s *Shrink) save(o shrink.Options) {
 		Bitrate: bitrate, Out: o.Out}
 	saved.FFmpeg = strings.TrimSpace(s.FFmpeg.Text)
 	if err := s.env.Settings.Save(saved); err != nil {
-		dialog.ShowError(err, s.w)
+		showError(err, s.w)
 	}
 }
 
@@ -206,7 +209,7 @@ func (s *Shrink) start() {
 	}
 	o, err := s.options()
 	if err != nil {
-		dialog.ShowError(err, s.w)
+		showError(err, s.w)
 		return
 	}
 	s.save(o)

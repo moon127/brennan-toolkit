@@ -118,11 +118,11 @@ drive.
 
 When it's done:
 
-- **Finished.** at the top, and the list ends with **Ejected: you can unplug the
-  drive.** That's success. A **Tidied up** line before it is normal: it removed
+- **Finished.** at the top, and near the end of the list **Ejected: you can
+  unplug the drive.**, then the step to take on the JB7. That's success. A **Tidied up** line before it is normal: it removed
   hidden files your computer left on the drive.
 - **Nothing to add.** in the list: every album you ticked is already on the
-  drive.
+  drive, or listed under **Not added** with the reason.
 - **Finished, but some albums couldn't be added**: the others were added; the end
   of the list says which weren't, and why.
 - **It didn't finish**: read the last lines of the list, and see

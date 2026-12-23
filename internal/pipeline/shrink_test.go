@@ -183,14 +183,14 @@ func TestShrinkQuestion(t *testing.T) {
 	p := shrink.Plan{Jobs: []shrink.Job{{}, {Verify: true}}}
 	for o, want := range map[shrink.Options]string{
 		{}: "Convert 1 track? The originals are kept.",
-		{Delete: true, Target: encode.Target{Format: encode.FLAC}}: "Convert 1 track, check 1 copy already made, and delete each original once its copy is checked?",
+		{Delete: true, Target: encode.Target{Format: encode.FLAC}}: "Convert 1 track, check 1 copy already made, and delete each original once its copy is checked? " + backup,
 	} {
 		if got := shrinkQuestion(p, o); got != want {
 			t.Errorf("%q", got)
 		}
 	}
 	flac := encode.Target{Format: encode.FLAC}
-	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true, Target: flac}); got != "Convert 1 track, and delete each original once its copy is checked?" {
+	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true, Target: flac}); got != "Convert 1 track, and delete each original once its copy is checked? "+backup {
 		t.Errorf("%q", got)
 	}
 	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true, Target: encode.Target{Format: encode.MP3}}); !strings.Contains(got, "can't be got back") {
@@ -277,3 +277,18 @@ func TestShrinkBitrate(t *testing.T) {
 }
 
 func noProgress(int, int) {}
+
+const backup = "Deleted originals don't go to the Trash (or Recycle Bin): make sure you have a backup."
+
+// Only checks to do, or the Music app's folder: the question says so plainly.
+func TestShrinkQuestionChecksAndMusicApp(t *testing.T) {
+	flac := shrink.Options{Delete: true, Target: encode.Target{Format: encode.FLAC}}
+	if got := shrinkQuestion(shrink.Plan{Jobs: []shrink.Job{{Verify: true}, {Verify: true}}}, flac); got !=
+		"Check 2 copies already made, and delete each original once its copy is checked? "+backup {
+		t.Errorf("%q", got)
+	}
+	app := shrink.Plan{Jobs: []shrink.Job{{Album: &library.Album{Dir: filepath.FromSlash("/Users/sam/Music/Music/Media/Music/Dido")}}}}
+	if got := shrinkQuestion(app, flac); !strings.Contains(got, "Music app's (or iTunes's) own folder") {
+		t.Errorf("%q", got)
+	}
+}

@@ -179,7 +179,7 @@ brennan shrink /Users/sam/Music/VinylStudio --delete-originals
 ```
 
 ```
-Convert 0 tracks, check 31 copies already made, and delete each original once its copy is checked? [y/N]
+Check 31 copies already made, and delete each original once its copy is checked? Deleted originals don't go to the Trash (or Recycle Bin): make sure you have a backup. [y/N]
 ```
 
 Each FLAC is checked again, sound sample for sample against its original, and

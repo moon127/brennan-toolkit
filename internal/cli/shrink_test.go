@@ -224,7 +224,8 @@ func TestShrinkAsks(t *testing.T) {
 		converted    bool
 	}{
 		{nil, "n\n", "Convert 3 tracks? The originals are kept. [y/N] Nothing was changed.", false},
-		{[]string{"--delete-originals"}, "\n", "Convert 3 tracks, and delete each original once its copy is checked? [y/N]", false},
+		{[]string{"--delete-originals"}, "\n", "Convert 3 tracks, and delete each original once its copy is checked? Deleted originals don't go to the Trash " +
+			"(or Recycle Bin): make sure you have a backup. [y/N]", false},
 		{nil, "y\n", "Done: 3 tracks converted", true},
 	} {
 		var o, e strings.Builder
@@ -247,7 +248,7 @@ func TestShrinkAsks(t *testing.T) {
 	cmd.SetIn(strings.NewReader("no\n"))
 	cmd.SetOut(&o)
 	cmd.SetErr(io.Discard)
-	if err := cmd.Execute(); err != nil || !strings.Contains(o.String(), "Convert 0 tracks, check 3 copies already made") {
+	if err := cmd.Execute(); err != nil || !strings.Contains(o.String(), "Check 3 copies already made, and delete") {
 		t.Errorf("%v:\n%s", err, o.String())
 	}
 }

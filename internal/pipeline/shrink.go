@@ -425,18 +425,27 @@ func Shrink(ctx context.Context, albums []*library.Album, o shrink.Options, r Sh
 
 func shrinkQuestion(plan shrink.Plan, o shrink.Options) string {
 	n := converting(plan)
-	switch checks := len(plan.Jobs) - n; {
-	case !o.Delete:
+	if !o.Delete {
 		return fmt.Sprintf("Convert %s? The originals are kept.", Plural(n, "track"))
+	}
+	var q string
+	switch checks := len(plan.Jobs) - n; {
 	case o.Target.Format != encode.FLAC:
-		return fmt.Sprintf("Convert %s to %s, and delete each original once its copy is checked? %s loses a little of the sound, "+
+		q = fmt.Sprintf("Convert %s to %s, and delete each original once its copy is checked? %s loses a little of the sound, "+
 			"and once the originals are deleted it can't be got back.", Plural(n, "track"), o.Target.Format, o.Target.Format)
+	case checks > 0 && n == 0:
+		q = fmt.Sprintf("Check %s already made, and delete each original once its copy is checked?", copies(checks))
 	case checks > 0:
-		return fmt.Sprintf("Convert %s, check %s already made, and delete each original once its copy is checked?",
+		q = fmt.Sprintf("Convert %s, check %s already made, and delete each original once its copy is checked?",
 			Plural(n, "track"), copies(checks))
 	default:
-		return fmt.Sprintf("Convert %s, and delete each original once its copy is checked?", Plural(n, "track"))
+		q = fmt.Sprintf("Convert %s, and delete each original once its copy is checked?", Plural(n, "track"))
 	}
+	// Said again here: the plan above may have scrolled out of sight.
+	if slices.ContainsFunc(plan.Jobs, func(j shrink.Job) bool { return j.Album != nil && musicAppFolder(j.Album.Dir) }) {
+		q += " This looks like the Music app's (or iTunes's) own folder: tracks whose originals are deleted will show as missing there."
+	}
+	return q + " Deleted originals don't go to the Trash (or Recycle Bin): make sure you have a backup."
 }
 
 // shrinkProblems is what went wrong in a run that otherwise finished: it is

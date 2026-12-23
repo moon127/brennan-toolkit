@@ -296,9 +296,16 @@ func TestAddChecksFirst(t *testing.T) {
 		return text(o)
 	}
 	test.Tap(s.Go)
-	if got := top(); !strings.Contains(got, "Choose your music folder and look at it first.") {
+	if got := top(); !strings.Contains(got, "Choose your music folder first.") {
 		t.Errorf("no music: %q", got)
 	}
+	// A folder chosen, but not read (its scan failed): say to read it.
+	s.Source.SetText(filepath.Join(f.music, "x"))
+	test.Tap(s.Go)
+	if got := top(); !strings.Contains(got, `Click "Look at the music" first`) {
+		t.Errorf("not read: %q", got)
+	}
+	s.Source.SetText("No folder chosen")
 	test.Tap(s.Look)
 	if got := top(); !strings.Contains(got, "Choose the folder your albums are in first.") {
 		t.Errorf("look: %q", got)
@@ -530,4 +537,95 @@ func TestAddCloseWhileRunning(t *testing.T) {
 			return false
 		}
 	})
+}
+
+// ffmpeg's folder can be chosen; a remembered drive is checked on opening;
+// albums that don't fit get advice; a terminal's line breaks are joined.
+func TestAddWalkthroughFixes(t *testing.T) {
+	f := newFakes(t)
+	opt := f.env.PickFolder
+	f.env.PickFolder = func(title, start string) (string, error) {
+		if strings.Contains(title, "ffmpeg") {
+			return "/opt/ff", nil
+		}
+		return opt(title, start)
+	}
+	h, m := openAdd(t, f)
+	s := h.Add
+	test.Tap(s.ChooseFFmpeg)
+	m.until(t, "ffmpeg's folder", func() bool { return s.FFmpeg.Text == "/opt/ff" })
+	// Cancelled: left as it was.
+	f.env.PickFolder = func(string, string) (string, error) { return "", nil }
+	s.env = f.env
+	h.Add.ChooseFFmpeg = chooseFFmpeg(f.env, h.Window, s.FFmpeg)
+	test.Tap(h.Add.ChooseFFmpeg)
+	m.until(t, "the picker", func() bool { return len(m.c) == 0 })
+	time.Sleep(10 * time.Millisecond)
+	m.until(t, "the picker", func() bool { return len(m.c) == 0 })
+	if s.FFmpeg.Text != "/opt/ff" {
+		t.Errorf("cancelled: %q", s.FFmpeg.Text)
+	}
+	f.env.PickFolder = opt
+	s.env = f.env
+
+	// Remembered: the drive is checked as the screen opens.
+	test.Tap(s.ChooseSource)
+	m.until(t, "the scan", func() bool { return s.albumCount() == 2 })
+	test.Tap(s.ChooseDrive)
+	m.until(t, "the drive check", func() bool { return s.DriveInfo.Text == "1.1 GB free" })
+	h.Window.Canvas().Overlays().Remove(h.Window.Canvas().Overlays().Top())
+	s.save(pipeline.AddOptions{})
+	test.Tap(button(s.Content, "Back"))
+	test.Tap(h.AddButton)
+	m.until(t, "the remembered drive's check", func() bool {
+		return h.Add.DriveInfo.Text == "1.1 GB free, with a warning: choose it again to see it."
+	})
+	if h.Window.Canvas().Overlays().Top() != nil {
+		t.Error("a dialogue on opening")
+	}
+	s = h.Add
+	m.until(t, "the scan", func() bool { return s.albumCount() == 2 })
+
+	// Too big for the drive: what to do.
+	pipeline.Env.DriveFree = func(*drive.Drive) (uint64, error) { return 1, nil }
+	test.Tap(s.Go)
+	m.until(t, "the end", func() bool { return s.Run != nil && s.Run.Close.Visible() })
+	if !strings.Contains(s.Run.Text(), "Untick some albums") {
+		t.Error(s.Run.Text())
+	}
+
+	showError(errors.New("one\nDido   No Angel"), h.Window)
+	if got := text(h.Window.Canvas().Overlays().Top()); !strings.Contains(got, "One Dido   No Angel") {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestShrinkChooseFFmpeg(t *testing.T) {
+	f := shrinkFakes(t)
+	f.env.PickFolder = func(string, string) (string, error) { return "/opt/ff", nil }
+	h, m := openShrink(t, f)
+	test.Tap(h.Shrink.ChooseFFmpeg)
+	m.until(t, "ffmpeg's folder", func() bool { return h.Shrink.FFmpeg.Text == "/opt/ff" })
+}
+
+// A remembered drive that's gone, or isn't a JB7's now, is said beside it,
+// without a dialogue.
+func TestAddRememberedDriveQuiet(t *testing.T) {
+	f := newFakes(t)
+	other := t.TempDir()
+	for path, want := range map[string]string{
+		filepath.Join(f.drive, "gone"): "Not plugged in: plug it in, or choose the drive again.",
+		other:                          "Can't use this drive now: choose it again to see why.",
+	} {
+		saved, _ := f.store.Load()
+		saved.Add.Drive = path
+		if err := f.store.Save(saved); err != nil {
+			t.Fatal(err)
+		}
+		h, m := openAdd(t, f)
+		m.until(t, "the check", func() bool { return h.Add.DriveInfo.Text == want })
+		if h.Window.Canvas().Overlays().Top() != nil {
+			t.Errorf("%s: a dialogue on opening", path)
+		}
+	}
 }

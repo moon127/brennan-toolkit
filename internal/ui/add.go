@@ -2,8 +2,10 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -101,6 +103,7 @@ type Add struct {
 	Numbered, Eject *widget.Check
 	Pause           *widget.Entry // seconds
 	FFmpeg          *widget.Entry
+	ChooseFFmpeg    *widget.Button
 	Go              *widget.Button
 	Progress        *widget.ProgressBar
 	Run             *Run // the last run started
@@ -164,11 +167,14 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.FFmpeg = widget.NewEntry()
 	s.FFmpeg.SetPlaceHolder("the one that comes with Brennan Toolkit")
 	s.FFmpeg.SetText(saved.FFmpeg)
+	s.ChooseFFmpeg = chooseFFmpeg(env, w, s.FFmpeg)
 
 	s.Drive = widget.NewLabel(cmpOr(saved.Add.Drive, "No drive chosen"))
 	s.Drive.Wrapping = fyne.TextWrapBreak
 	s.DriveInfo = widget.NewLabel("")
-	s.ChooseDrive = widget.NewButton("Choose…", func() { s.choose("Choose your JB7's USB drive", s.Drive, s.checkDrive) })
+	s.ChooseDrive = widget.NewButton("Choose…", func() {
+		s.choose("Choose your JB7's USB drive", s.Drive, func() { s.checkDrive(false) })
+	})
 	s.Go = widget.NewButton("Add to my JB7", s.start)
 	s.Go.Importance = widget.HighImportance
 
@@ -179,7 +185,7 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	advanced := widget.NewAccordion(widget.NewAccordionItem("Advanced", widget.NewForm(
 		widget.NewFormItem("Pause between tracks (seconds)", s.Pause),
 		widget.NewFormItem("", s.Numbered),
-		widget.NewFormItem("ffmpeg", s.FFmpeg),
+		widget.NewFormItem("ffmpeg", container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)),
 	)))
 	options := widget.NewCard("3. Options", "", container.NewVBox(widget.NewForm(
 		widget.NewFormItem("Tracks become", s.As),
@@ -202,6 +208,11 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.Content = container.NewBorder(nil, container.NewBorder(nil, nil, backButton, container.NewHBox(s.Eject, s.Go)),
 		nil, nil, split)
 	s.showCount()
+	// A remembered drive is checked again, quietly: its free space, and that
+	// it's still a JB7's (another stick may have its name now).
+	if filepath.IsAbs(s.Drive.Text) {
+		s.checkDrive(true)
+	}
 	// A remembered folder is read again at once, as if just chosen.
 	if dir := s.Source.Text; strings.ContainsAny(dir, `/\`) {
 		if st, err := os.Stat(dir); err == nil && st.IsDir() {
@@ -241,7 +252,7 @@ func loadSettings(env Env, w fyne.Window) settings.Settings {
 	}
 	saved, err := env.Settings.Load()
 	if err != nil {
-		onMain(func() { dialog.ShowError(err, w) })
+		onMain(func() { showError(err, w) })
 	}
 	return saved
 }
@@ -261,7 +272,7 @@ func choose(env Env, w fyne.Window, title string, label *widget.Label, then func
 		onMain(func() {
 			switch {
 			case err != nil:
-				dialog.ShowError(err, w)
+				showError(err, w)
 			case path != "":
 				label.SetText(path)
 				then()
@@ -431,7 +442,7 @@ func (s *Add) scan() {
 			s.Progress.Hide()
 			defer s.showCount()
 			if err != nil {
-				dialog.ShowError(err, s.w)
+				showError(err, s.w)
 				return
 			}
 			s.library, s.prober, s.tools, s.scannedFF = lib, prober, tools.FFmpeg, ff
@@ -466,23 +477,45 @@ const maxListed = 5
 
 // checkDrive opens the chosen drive to say now, not after a long wait, if
 // it can't be used.
-func (s *Add) checkDrive() {
+//
+// quiet, for a remembered drive checked as the screen opens, puts what's
+// wrong beside the drive rather than in a dialogue the user didn't ask for.
+func (s *Add) checkDrive(quiet bool) {
 	path := s.Drive.Text
 	s.DriveInfo.SetText("Checking the drive…")
 	go func() { // a drive can be slow to answer: not on the app's goroutine
-		sess, err := pipeline.Open(path, device.JB7(), false, nil)
+		var statErr error
+		if quiet {
+			_, statErr = os.Stat(path) // not plugged in: nothing to say why
+		}
+		var sess *pipeline.Session
+		err := statErr
+		if err == nil {
+			sess, err = pipeline.Open(path, device.JB7(), false, nil)
+		}
 		onMain(func() {
-			if s.Drive.Text != path {
-				return // another drive was chosen meanwhile
+			if sess != nil {
+				defer sess.Close()
 			}
-			if err != nil {
+			if s.Drive.Text != path || s.w.Content() != s.Content {
+				return // another drive was chosen meanwhile, or the screen left
+			}
+			switch {
+			case quiet && statErr != nil:
+				s.DriveInfo.SetText("Not plugged in: plug it in, or choose the drive again.")
+				return
+			case quiet && err != nil:
+				s.DriveInfo.SetText("Can't use this drive now: choose it again to see why.")
+				return
+			case err != nil:
 				s.DriveInfo.SetText("")
-				dialog.ShowError(err, s.w)
+				showError(err, s.w)
 				return
 			}
-			defer sess.Close()
 			s.DriveInfo.SetText(pipeline.Size(int64(sess.Drive.Free)) + " free") //nolint:gosec // free space fits
-			if w := sess.Drive.Warnings; len(w) > 0 {
+			if w := sess.Drive.Warnings; len(w) > 0 && quiet {
+				s.DriveInfo.SetText(s.DriveInfo.Text + ", with a warning: choose it again to see it.")
+			} else if len(w) > 0 {
 				dialog.ShowInformation("About this drive", "Warning: "+strings.Join(w, ".\nWarning: ")+
 					".\nIf the JB7 doesn't find the albums, see \"If something goes wrong\" in the guide \"Add albums to your JB7\".", s.w)
 			}
@@ -537,7 +570,7 @@ func (s *Add) save(o pipeline.AddOptions) {
 	}
 	saved.FFmpeg = strings.TrimSpace(s.FFmpeg.Text)
 	if err := s.env.Settings.Save(saved); err != nil {
-		dialog.ShowError(err, s.w)
+		showError(err, s.w)
 	}
 }
 
@@ -545,8 +578,11 @@ func (s *Add) save(o pipeline.AddOptions) {
 func (s *Add) start() {
 	albums := s.Chosen()
 	switch {
+	case s.library == nil && strings.ContainsAny(s.Source.Text, `/\`):
+		dialog.ShowInformation("Look at the music", "Click \"Look at the music\" first, so its albums are listed.", s.w)
+		return
 	case s.library == nil:
-		dialog.ShowInformation("Choose your music", "Choose your music folder and look at it first.", s.w)
+		dialog.ShowInformation("Choose your music", "Choose your music folder first.", s.w)
 		return
 	case len(albums) == 0:
 		dialog.ShowInformation("Choose albums", "Tick the albums to add.", s.w)
@@ -557,7 +593,7 @@ func (s *Add) start() {
 	}
 	o, _, err := s.options()
 	if err != nil {
-		dialog.ShowError(err, s.w)
+		showError(err, s.w)
 		return
 	}
 	s.save(o)
@@ -583,7 +619,13 @@ func (s *Add) start() {
 		if sess.Holds(root) {
 			return fmt.Errorf("%s is on the drive you're adding to, or holds its albums: add from your music library instead", root)
 		}
-		return sess.Add(ctx, albums, o, ui)
+		err = sess.Add(ctx, albums, o, ui)
+		if errors.Is(err, pipeline.ErrNotEnoughSpace) {
+			return fmt.Errorf("%w. Untick some albums so the rest fit, and add the others another time, or use a bigger "+
+				"drive. Any albums already added stay, and are skipped next time while \"Albums already there\" is "+
+				"\"Leave them as they are\"", err)
+		}
+		return err
 	})
 }
 
@@ -596,4 +638,31 @@ func protected(a *library.Album) int {
 		}
 	}
 	return n
+}
+
+// chooseFFmpeg is a button that puts a folder holding ffmpeg and ffprobe into
+// entry.
+func chooseFFmpeg(env Env, w fyne.Window, entry *widget.Entry) *widget.Button {
+	return widget.NewButton("Choose…", func() {
+		start := strings.TrimSpace(entry.Text) // read here, on the app's goroutine
+		if !strings.ContainsAny(start, `/\`) {
+			start = ""
+		}
+		go func() {
+			path, err := env.PickFolder("Choose the folder ffmpeg and ffprobe are in", start)
+			onMain(func() {
+				switch {
+				case err != nil:
+					showError(err, w)
+				case path != "":
+					entry.SetText(path)
+				}
+			})
+		}()
+	})
+}
+
+// showError shows err in a dialogue, its lines (broken for a terminal) joined.
+func showError(err error, w fyne.Window) {
+	dialog.ShowError(errors.New(strings.ReplaceAll(err.Error(), "\n", " ")), w)
 }

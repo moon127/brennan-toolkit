@@ -51,6 +51,7 @@ commands, run `brennan` from the edge download (macOS:
 | # | Steps | Expect |
 |---|---|---|
 | L-18 | On Linux (a desktop, with udisks) and on Windows: put a `.DS_Store` and a `._x` file in a JB7 stick's `hardfi/music`, run `brennan eject DRIVE`. Then again with a file-manager window open inside the drive. Then `brennan add ALBUM --to DRIVE --eject` | The junk files go and the music stays; the drive ejects and can be unplugged (Linux: powered off, or at least unmounted). With the window open: Linux and macOS say why and exit `1`; record what Windows does (it may close the window and eject, or fail after 15 seconds). On Windows, also try a non-English Windows if one is to hand (the Eject verb's name may be translated), and record whether the eject finishes before PowerShell exits |
+| L-19 | Later, once L-2, L-3 and L-6 pass. Belt and braces today: tracks are copied in play order **and** the `id` file lists them in order (owner, 2026-12-23: the slow ordered copy came first, the `id` file was worked out later; keep both for now). Write an album **out of order** (e.g. copy its tracks in reverse by hand into a fresh folder, with `add`'s `id` file first), Restore Music, and play it. *(travel)* | If it plays in the `id` file's order, the `id` file alone sets the order, and the ordered copy (and any pause) could go. If it plays in copy order, the ordered copy is what matters, and stays |
 
 ## Already verified
 

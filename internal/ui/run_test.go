@@ -187,3 +187,15 @@ func TestRunSomeNotConverted(t *testing.T) {
 		t.Error(r.Status.Text)
 	}
 }
+
+// The folder dialog gets its title, folders only, this system's options and,
+// when given, where to start.
+func TestFolderOptions(t *testing.T) {
+	base := 2 + len(pickerOptions())
+	if got := len(folderOptions("t", "")); got != base {
+		t.Errorf("no start: %d options, want %d", got, base)
+	}
+	if got := len(folderOptions("t", "/music")); got != base+1 {
+		t.Errorf("start: %d options, want %d", got, base+1)
+	}
+}

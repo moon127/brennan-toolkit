@@ -48,15 +48,21 @@ func DefaultEnv() Env {
 
 // pickFolder shows the system's own folder dialog (D28).
 func pickFolder(title, start string) (string, error) {
-	opts := []zenity.Option{zenity.Title(title), zenity.Directory()}
-	if start != "" {
-		opts = append(opts, zenity.Filename(start))
-	}
-	path, err := zenity.SelectFile(opts...)
+	path, err := zenity.SelectFile(folderOptions(title, start)...)
 	if errors.Is(err, zenity.ErrCanceled) {
 		return "", nil
 	}
 	return path, err
+}
+
+// folderOptions are the folder dialog's options: its title, where it starts,
+// and what this system needs (pickerOptions).
+func folderOptions(title, start string) []zenity.Option {
+	opts := append([]zenity.Option{zenity.Title(title), zenity.Directory()}, pickerOptions()...)
+	if start != "" {
+		opts = append(opts, zenity.Filename(start))
+	}
+	return opts
 }
 
 // findTools finds ffmpeg and ffprobe and checks ffprobe runs.

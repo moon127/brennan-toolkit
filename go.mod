@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	fyne.io/fyne/v2 v2.8.5
+	github.com/ncruces/zenity v0.10.15
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
@@ -35,7 +36,6 @@ require (
 	github.com/josephspurrier/goversioninfo v1.7.0 // indirect
 	github.com/jsummers/gobmp v0.0.0-20230614200233-a9de23ed2e25 // indirect
 	github.com/mattn/go-runewidth v0.0.24 // indirect
-	github.com/ncruces/zenity v0.10.15 // indirect
 	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nicksnyder/go-i18n/v2 v2.5.1 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect

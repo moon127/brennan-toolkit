@@ -7,8 +7,18 @@ cd "$(dirname "$0")/.." || exit 1
 # GIT_INDEX_FILE that would make the test repos below use this repo's index.
 unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# Under bash 3.2 (macOS), an expansion error after an EXIT trap exits 0, which
+# would end the suite early and green: fail unless the end was reached.
+trap 'rm -rf "$tmp"; [[ -n ${finished:-} ]] || exit 1' EXIT
 fails=0
+
+# On a Mac, run the scripts with macOS's own bash 3.2, as GitHub's Mac machines
+# do: Homebrew's newer bash is often first on PATH, and hides 3.2-only bugs
+# (see CLAUDE.md, Gotchas).
+if [[ $(uname) == Darwin && -x /bin/bash ]]; then
+  mkdir -p "$tmp/oldbash" && ln -s /bin/bash "$tmp/oldbash/bash"
+  export PATH="$tmp/oldbash:$PATH"
+fi
 
 expect() { # expect <wanted-exit> <description> <command...>
   local want=$1 desc=$2
@@ -402,6 +412,18 @@ expect 1 "ffmpeg linkage: a library outside glibc fails" link linux-extra linux-
 expect 2 "ffmpeg linkage: unknown target" link linux-ok plan9
 expect 2 "ffmpeg linkage: missing folder" ffmpeg/check-linkage.sh linux-x64 "$tmp/nowhere"
 
+# The trap above relies on this: a script ending early must fail.
+cat >"$tmp/early.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+t=$(mktemp -d)
+trap 'rm -rf "$t"; [[ -n ${finished:-} ]] || exit 1' EXIT
+echo "$undefined_variable"
+finished=1
+SH
+expect 1 "an expansion error after the EXIT trap still fails" bash "$tmp/early.sh"
+
+finished=1
 if [[ $fails -gt 0 ]]; then
   echo "$fails script test(s) failed"
   exit 1

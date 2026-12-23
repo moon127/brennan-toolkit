@@ -18,7 +18,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 if [[ ${1:-} == --icns ]]; then
-  out=${2:?usage: scripts/icons.sh --icns DIR}
+  # Not ${2:?}: under set -e, macOS's bash 3.2 exits 0 for that failure once
+  # the EXIT trap is set.
+  [[ ${2:-} ]] || { echo "usage: scripts/icons.sh --icns DIR" >&2; exit 1; }
+  out=$2
   [[ $out == /* ]] || out=$here/$out
   set=$tmp/icon.iconset
   mkdir -p "$set"

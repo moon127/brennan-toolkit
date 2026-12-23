@@ -61,7 +61,9 @@ wiring. The exclusion lives in `scripts/coverage-gate.sh`. Adding another needs 
 decision in `plan.md`.
 
 `scripts/test-scripts.sh` tests the gate, the commit-msg hook and the `.gitignore`
-rules. `make test` runs it.
+rules. `make test` runs it. The scripts must work with macOS's own bash 3.2,
+which GitHub's Mac machines use: on a Mac, the script tests run them with it
+(see the bash gotcha in `CLAUDE.md`).
 
 The version comes from the latest `vX.Y.Z` git tag. Untagged builds report the
 default in `internal/version` with the commit. Override it with

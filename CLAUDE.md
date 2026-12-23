@@ -91,6 +91,23 @@ that prepares music for **Brennan** players (the JB7 now; B2, B3 and BB1 in Phas
 
 (Add entries as they're found.)
 
+- **macOS's `/bin/bash` is 3.2**, and GitHub's Mac machines run our
+  `#!/usr/bin/env bash` scripts with it (Homebrew's bash comes first on the
+  owner's PATH). Under 3.2, in a script with an EXIT trap, **any expansion
+  error** exits **0**: `${VAR:?}`, an unbound variable or `$1` under `set -u`, an
+  empty `"${arr[@]}"` under `set -u`, `${arr[-1]}`, `${x,,}`, or a non-number in
+  `[[ $x -gt 0 ]]`. `$?` is 0 inside the trap, so it can't keep the status.
+  Ordinary command failures keep theirs. Check arguments with
+  `[[ ... ]] || { echo ... >&2; exit 1; }` before the trap, and for a long script
+  use a sentinel: `trap '...; [[ -n ${finished:-} ]] || exit 1' EXIT` with
+  `finished=1` at the end (as `scripts/test-scripts.sh` does). On a Mac, `make test` runs the script tests with 3.2 (a `bash` link to
+  `/bin/bash` first on PATH), so these show up locally.
+- **A green edge build means `build-macos` succeeded too**, not cancelled:
+  GitHub often cancels it for lack of Mac machines, and the run's other builds
+  still publish. Check `gh run view <id> --json jobs` (and re-run it) before
+  tagging. 0.1.0's first tag skipped this, and only the release's macOS tests
+  caught a bug.
+
 ## Owner preferences
 
 - Plain, concise reports: what changed, what was verified (and how), what's left.

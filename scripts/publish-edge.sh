@@ -23,7 +23,8 @@ files=("$dir"/*)
 # The ffmpeg source offer comes with every run: on its own it isn't a build,
 # and mustn't move the tag to a commit none of whose downloads arrived.
 builds=0
-for f in "${files[@]}"; do [[ $f == *-source.tar ]] || builds=$((builds + 1)); done
+# (An empty "${files[@]}" is an unbound variable to bash 3.2 under set -u.)
+for f in ${files[@]+"${files[@]}"}; do [[ $f == *-source.tar ]] || builds=$((builds + 1)); done
 if [[ $builds -eq 0 ]]; then
   echo "::error::No builds to publish in $dir"
   exit 1

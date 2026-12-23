@@ -50,7 +50,10 @@ until someone pushes a tag, and even then the result is a draft only the owner
 publishes.
 
 1. Agree the release with the owner. Run `make check` on the commit, which must
-   be on `main` and already have a green edge build.
+   be on `main` and already have a green edge build, **including `build-macos`**:
+   GitHub often cancels that job for lack of Mac machines, and the run's other
+   builds still publish. Check with `gh run view <id> --json jobs`; if it was
+   cancelled, re-run it (`gh run rerun <id> --failed`) and wait for it.
 2. Tag and push: `git tag -a vX.Y.Z -m "Brennan Toolkit X.Y.Z"`, then
    `git push origin vX.Y.Z`. For a release candidate use `vX.Y.Z-rc.N`: it's
    marked as a pre-release.

@@ -53,7 +53,9 @@ winres() { # winres <dir> <arch> [version] [description]: write <dir>/rsrc_windo
   [[ -s $syso ]] || { echo "package: go-winres made no $syso" >&2; exit 1; }
 }
 if [[ ${1:-} == --winres ]]; then # for scripts/test-scripts.sh
-  winres "${2:?usage: package.sh --winres DIR ARCH [VERSION]}" "${3:?usage: package.sh --winres DIR ARCH [VERSION]}" "${4:-}"
+  # Not ${2:?}: bash 3.2 would exit 0 if an EXIT trap were ever set first.
+  [[ ${2:-} && ${3:-} ]] || { echo "usage: package.sh --winres DIR ARCH [VERSION]" >&2; exit 1; }
+  winres "$2" "$3" "${4:-}"
   exit 0
 fi
 if [[ ${1:-} == --gowinres ]]; then # for scripts/test-scripts.sh: go-winres itself

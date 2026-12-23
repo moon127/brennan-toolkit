@@ -1,0 +1,37 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/spf13/cobra"
+
+	"github.com/moon127/brennan-toolkit/internal/device"
+)
+
+func newEjectCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "eject DRIVE",
+		Short: "Tidy up a JB7 drive and eject it, ready to unplug",
+		Long: "Eject removes the hidden files computers leave on a JB7 drive (such as .DS_Store and ._ files),\n" +
+			"then ejects it, so it can be unplugged safely. It never removes music, or anything outside the\n" +
+			"hidden files and folders a computer makes.",
+		Example: "  brennan eject /Volumes/JB7STICK\n      (Windows: brennan eject E:\\)",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runEject(cmd.Context(), args[0], cmd.OutOrStdout())
+		},
+	}
+}
+
+func runEject(ctx context.Context, path string, stdout io.Writer) error {
+	p := device.JB7()
+	d, err := addEnv.openDrive(path, p)
+	if err != nil {
+		return driveError(path, p, err)
+	}
+	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
+	tidy(say, d, true)
+	return ejectDrive(ctx, say, d)
+}

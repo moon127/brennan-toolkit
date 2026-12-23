@@ -46,10 +46,17 @@ commands, run `brennan` from the edge download (macOS:
 |---|---|---|
 | L-5 | On Windows: double-click `Brennan Toolkit.exe`; drag a folder onto it; double-click `brennan.exe`. In Command Prompt and PowerShell, run `brennan version`, then `brennan bogus` followed by `echo %ERRORLEVEL%` (PowerShell: `$LASTEXITCODE`) | The app opens with no console window both times. `brennan.exe` shows a console saying to open `Brennan Toolkit.exe`, and closes on Return. `brennan version` prints the version before the prompt returns; `brennan bogus` prints an error and the exit code is 1 |
 
+## Ejecting
+
+| # | Steps | Expect |
+|---|---|---|
+| L-18 | On Linux (a desktop, with udisks) and on Windows: put a `.DS_Store` and a `._x` file in a JB7 stick's `hardfi/music`, run `brennan eject DRIVE`. Then again with a file-manager window open inside the drive. Then `brennan add ALBUM --to DRIVE --eject` | The junk files go and the music stays; the drive ejects and can be unplugged (Linux: powered off, or at least unmounted). With the window open: Linux and macOS say why and exit `1`; record what Windows does (it may close the window and eject, or fail after 15 seconds). On Windows, also try a non-English Windows if one is to hand (the Eject verb's name may be translated), and record whether the eject finishes before PowerShell exits |
+
 ## Already verified
 
 | Date | What | Result |
 |---|---|---|
+| 2026-12-23 | `brennan eject` on a FAT32 disk image on macOS, with `.DS_Store` files in `hardfi/music` | Removed; macOS's own `._` partners went with them; ejected; read back, only the music was left |
 | 2026-12-22 | Read a JB7-made backup stick (read-only) | Layout `hardfi/music/`, `id` format, CD-format WAVs, raw directory entries. Recorded in `plan.md` §2.0 and §2.0.1 |
 | 2026-12-22 | `brennan add` onto a FAT32 disk image on macOS, then read the raw directory entries | `id` first, then the tracks in play order with no `._` entries between them (each is deleted before the next track, and its slot reused); every track has a long-name entry; `intro` became `03 intro.mp3`; the `id` file has no long-name entry (L-3). Recorded in D31 |
 

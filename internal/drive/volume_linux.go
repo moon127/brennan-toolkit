@@ -1,6 +1,10 @@
 package drive
 
-import "golang.org/x/sys/unix"
+import (
+	"fmt"
+
+	"golang.org/x/sys/unix"
+)
 
 // Linux file system magic numbers (statfs(2)).
 var linuxFS = map[uint32]string{
@@ -32,4 +36,13 @@ func linuxName(magic uint32) string {
 		return fs
 	}
 	return "other"
+}
+
+// volumeID names the volume holding path: its device number.
+func volumeID(path string) (string, error) {
+	var st unix.Stat_t
+	if err := unix.Stat(path, &st); err != nil {
+		return "", err
+	}
+	return fmt.Sprint(st.Dev), nil
 }

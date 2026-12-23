@@ -39,6 +39,7 @@ type addFlags struct {
 	as       string
 	bitrate  string
 	idFiles  string
+	eject    bool
 	// bitrateSet: --bitrate was given, not left at its default.
 	bitrateSet bool
 }
@@ -54,8 +55,11 @@ var addEnv = struct {
 	staging func() (string, error)
 	// freeSpace is the space free on the disk holding path.
 	freeSpace func(path string) (uint64, error)
+	// eject ejects a drive (add --eject, brennan eject).
+	eject func(ctx context.Context, d *drive.Drive) error
 }{
 	openDrive: drive.Open,
+	eject:     drive.Ejector{}.Eject,
 	converter: func(ff string, p library.Prober) converter { return encode.Encoder{FFmpeg: ff, Probe: p} },
 	staging:   newStaging,
 	freeSpace: drive.FreeSpace,
@@ -172,6 +176,7 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, tagged WAVs rewritten, "+
 		"the rest MP3), mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
 	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
+	fl.BoolVar(&f.eject, "eject", false, "eject the drive when the albums are added, so it can be unplugged")
 	fl.StringVar(&f.idFiles, "id-files", "tags", "where each album's id file comes from: `SOURCE` = tags, musicbrainz or none "+
 		"(with tags or musicbrainz, an id file already in the album's folder is used)")
 	return cmd
@@ -247,6 +252,10 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	}
 	if len(todo) == 0 {
 		say("\nNothing to add.\n")
+		if f.eject && !f.dryRun {
+			tidy(say, d, true)
+			return ejectDrive(ctx, say, d)
+		}
 		return nil
 	}
 	if uint64(need) > d.Free { //nolint:gosec // sizes are positive
@@ -266,6 +275,9 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	if f.dryRun {
 		if f.idFiles == "musicbrainz" {
 			say("\nThe albums' id files are looked up on MusicBrainz when they're added.")
+		}
+		if f.eject {
+			say("\nA dry run doesn't eject the drive.")
 		}
 		say("\nDry run: nothing was written. Run again without --dry-run to add them.\n")
 		return nil
@@ -295,7 +307,74 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 			return err
 		}
 	}
-	return write(ctx, say, d, todo, existing, f.pause, conv)
+	n, err := write(ctx, say, d, todo, existing, f.pause, conv)
+	var skipped notConverted
+	eject := f.eject && (err == nil || errors.As(err, &skipped)) // the drive is complete
+	tidy(say, d, eject)
+	restore := func() {
+		if n > 0 {
+			say("Then, on the %s: USB Functions > Restore Music.\n", d.Profile.Name)
+		}
+	}
+	switch {
+	case eject:
+		if err := ejectDrive(ctx, say, d); err != nil {
+			restore()
+			return err
+		}
+		restore()
+	case f.eject:
+		say("Not ejected, because of the error below.\n")
+		if n > 0 {
+			say("Eject the drive before unplugging it. ")
+			restore()
+		}
+	case n > 0:
+		say("Eject the drive before unplugging it. ")
+		restore()
+	}
+	return err
+}
+
+// maxListed is how many things tidy lists that it couldn't remove: a drive
+// gone read-only after an error would otherwise list every one.
+const maxListed = 5
+
+// tidy removes the files computers leave on a drive (SY-7), and says so.
+// ejecting: the drive is about to be ejected, so the Trash advice says to plug
+// it in again.
+func tidy(say func(string, ...any), d *drive.Drive, ejecting bool) {
+	c := d.Clean()
+	if n := len(c.Removed); n > 0 {
+		say("Tidied up: removed %s your computer left on the drive (such as .DS_Store and ._ files).\n",
+			plural(n, "hidden item"))
+	}
+	for i, f := range c.Failed {
+		if i == maxListed {
+			say("  and %d more\n", len(c.Failed)-maxListed)
+			break
+		}
+		say("  couldn't remove %s (harmless: the %s ignores it)\n", f, d.Profile.Name)
+	}
+	switch {
+	case c.TrashFiles > 0 && ejecting:
+		say("The drive's Trash holds %s, taking up space on it. To free it, plug the drive in again, "+
+			"empty the Trash, and eject it.\n", plural(c.TrashFiles, "deleted file"))
+	case c.TrashFiles > 0:
+		say("The drive's Trash holds %s, taking up space on it: empty the Trash before ejecting to free it.\n",
+			plural(c.TrashFiles, "deleted file"))
+	}
+}
+
+// ejectDrive ejects the drive, saying so.
+func ejectDrive(ctx context.Context, say func(string, ...any), d *drive.Drive) error {
+	say("Ejecting %s...\n", d.Root)
+	if err := addEnv.eject(ctx, d); err != nil {
+		return fmt.Errorf("couldn't eject %s: %w. Close any window or program using it and try again, "+
+			"or eject it the usual way", d.Root, err)
+	}
+	say("Ejected: you can unplug the drive.\n")
+	return nil
 }
 
 // convertNote says what an item converts: "converted to MP3 320k" when every
@@ -530,12 +609,13 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 	return todo, need, len(there)
 }
 
-// write adds the albums one after another, reporting each track. An album
+// write adds the albums one after another, reporting each track, and returns
+// how many it added or replaced. An album
 // whose tracks can't be converted is passed over (nothing of it is written),
 // and the rest go on; the error at the end lists how many. A problem writing
 // to the drive stops the run.
 func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo []transfer.Item,
-	existing drive.Existing, pause time.Duration, conv converter) error {
+	existing drive.Existing, pause time.Duration, conv converter) (int, error) {
 	start := env.now()
 	var added, replaced, skipped, tracks int
 	var written int64
@@ -543,7 +623,7 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 	for i, it := range todo {
 		if ctx.Err() != nil {
 			say("Stopped. Albums added before this are complete.\n")
-			return ctx.Err()
+			return added + replaced, ctx.Err()
 		}
 		say("\n[%d/%d] %s\n", i+1, len(todo), it.Album.Dir)
 		res, album, err := addOne(ctx, say, d, it, existing, pause, conv, int64(d.Free)-written) //nolint:gosec // free space fits
@@ -557,17 +637,17 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 				say("Stopped: the album being written was removed, and any copy of it already on the drive is as it was.\n" +
 					"Albums added before it are complete.\n")
 			}
-			return ctx.Err()
+			return added + replaced, ctx.Err()
 		case errors.As(err, &convErr):
 			say("  couldn't convert this album, so nothing of it was written: %v\n", convErr.err)
 			failed = append(failed, it.Album.Dir)
 			continue
 		case errors.Is(err, drive.ErrExists):
-			return fmt.Errorf("%s is already on the drive (--existing stop)", it.Album.Dir)
+			return added + replaced, fmt.Errorf("%s is already on the drive (--existing stop)", it.Album.Dir)
 		case errors.Is(err, drive.ErrSwap):
-			return fmt.Errorf("couldn't finish adding %s: %w", it.Album.Dir, err)
+			return added + replaced, fmt.Errorf("couldn't finish adding %s: %w", it.Album.Dir, err)
 		default:
-			return fmt.Errorf("couldn't add %s (the drive is as it was before this album): %w", it.Album.Dir, err)
+			return added + replaced, fmt.Errorf("couldn't add %s (the drive is as it was before this album): %w", it.Album.Dir, err)
 		}
 		switch res {
 		case drive.Skipped:
@@ -596,13 +676,18 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 			say("  %s\n", dir)
 		}
 	}
-	if added+replaced > 0 {
-		say("Eject the drive before unplugging it. Then, on the %s: USB Functions > Restore Music.\n", d.Profile.Name)
-	}
 	if len(failed) > 0 {
-		return fmt.Errorf("%s couldn't be converted", plural(len(failed), "album folder"))
+		return added + replaced, notConverted(len(failed))
 	}
-	return nil
+	return added + replaced, nil
+}
+
+// notConverted is write's error when the only problem was albums that couldn't
+// be converted: the drive is complete without them, so it can still be ejected.
+type notConverted int
+
+func (n notConverted) Error() string {
+	return plural(int(n), "album folder") + " couldn't be converted"
 }
 
 // convertError is an album whose tracks couldn't be converted: nothing of it

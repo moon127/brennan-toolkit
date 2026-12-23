@@ -3,6 +3,7 @@ package drive
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows"
 )
@@ -33,4 +34,13 @@ func volumeInfo(path string) (fs string, free uint64, err error) {
 		return "", 0, err
 	}
 	return windows.UTF16ToString(name), free, nil
+}
+
+// volumeID names the volume holding path: its drive letter or share.
+func volumeID(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return strings.ToUpper(filepath.VolumeName(abs)), nil
 }

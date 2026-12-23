@@ -6,7 +6,9 @@ Brennan's later **B2, B3 and BB1** players is planned. One download for Windows,
 macOS or Linux, with nothing else to install.
 
 Pick your albums, plug in a USB drive, and Brennan Toolkit converts and copies
-them so they play in the right order, with the album details the JB7 shows. When
+them so they play in the right order, with the album details the JB7 shows. Then
+it clears off the hidden files your computer left, and can eject the drive for
+you. When
 your album details are missing or wrong, as on many vinyl recordings, it can look
 them up in MusicBrainz, the free online music database.
 

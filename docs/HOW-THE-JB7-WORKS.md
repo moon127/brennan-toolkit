@@ -84,8 +84,12 @@ A Mac adds a hidden file whose name starts with `._` beside every file and folde
 it creates on the drive. It also adds hidden folders such as `.Spotlight-V100` and
 `.fseventsd` at the top of any drive it touches. The `._` files sit between your
 tracks in the album folder and can upset the play order, so Brennan Toolkit deletes
-each one as soon as the Mac makes it, before copying the next track. It only ever
-removes these hidden Mac files, never your music.
+each one as soon as the Mac makes it, before copying the next track.
+
+After adding albums, and when you run `brennan eject`, it also clears off the
+other hidden files computers leave: `.DS_Store` from a Mac, `Thumbs.db` from
+Windows, and the Mac's hidden folders at the drive's top. The JB7 doesn't need
+any of them. It only ever removes these hidden files, never your music.
 
 ## Names
 

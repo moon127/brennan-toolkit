@@ -149,11 +149,17 @@ each track is listed as it's copied:
   2/10  Joga.mp3
   …
 Done: 3 album folders added (33 tracks, 702.3 MB) in 6 min.
+Tidied up: removed 4 hidden items your computer left on the drive (such as .DS_Store and ._ files).
 Eject the drive before unplugging it. Then, on the Brennan JB7: USB Functions > Restore Music.
 ```
 
 Several tracks are converted at once, so they finish in any order; that's fine,
 because they're always copied in play order.
+
+After writing the albums, `add` removes the hidden files your computer leaves on the drive:
+`.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows, and the Mac's
+`.fseventsd` and `.Spotlight-V100` folders at the drive's top. The JB7 doesn't
+need them. Your music and anything else on the drive are left alone.
 
 Converting takes time: a few seconds a track. A whole library can take hours, so
 try one album first. You can stop at any time and run the same command later:
@@ -168,8 +174,11 @@ order. Albums finished before it stay, and if you were replacing an album, the o
 
 ## 4. Load them onto your JB7
 
-1. Eject the drive (on a Mac, click ⏏ next to it in Finder; on Windows,
-   right-click it in File Explorer and choose **Eject**).
+1. Eject the drive: run `brennan eject /Volumes/JB7STICK` (on Windows,
+   `brennan eject E:\`), or on a Mac click ⏏ next to it in Finder, or on Windows
+   right-click it in File Explorer and choose **Eject**. Wait until it says you
+   can unplug it. To have `add` eject it for you when it's done, add `--eject`
+   to the command in step 3.
 2. Plug it into your JB7.
 3. Push the large round knob on the front of the JB7 (or press **Menu** on the
    remote) to open the main menu. Turn the knob to **USB Functions** and push it,
@@ -237,6 +246,14 @@ tracks and a small file called `id` that describes the album.
 - **"is on the drive you're adding to"**: the folder you gave is the JB7 drive
   itself, or inside its `hardfi` folder. Add from the copy on your computer
   instead.
+- **"couldn't eject"**: a window or program is still using the drive, such as a
+  Finder or File Explorer window open on it, a music player, or a Terminal window
+  you `cd`'d into the drive from. Close it (or `cd` out) and run `brennan eject`
+  again.
+- **"The drive's Trash holds … deleted files"**: files deleted from the drive in
+  Finder on a Mac are still on it, in its hidden Trash, taking up space. With the
+  drive plugged into the Mac, empty the Trash (Finder → **Empty Trash**), then
+  eject it. Brennan Toolkit never empties it for you, in case you want them back.
 - **The JB7 doesn't find the albums after Restore Music**: check they're inside
   `hardfi/music`, and see the warning above.
 

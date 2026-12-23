@@ -45,8 +45,11 @@ var (
 	ErrExists = errors.New("album already on the drive")
 )
 
-// volume is volumeInfo, replaceable in tests.
-var volume = volumeInfo
+// volume and volumeOf are volumeInfo and volumeID, replaceable in tests.
+var (
+	volume   = volumeInfo
+	volumeOf = volumeID
+)
 
 // FreeSpace is the space free on the disk holding path.
 func FreeSpace(path string) (uint64, error) {
@@ -105,6 +108,13 @@ func Open(path string, p device.Profile) (*Drive, error) {
 		return nil, fmt.Errorf("%s (%s): %w", root, format, ErrUnknownFormat)
 	default:
 		return nil, fmt.Errorf("%s is %s: %w", root, format, ErrNotFAT)
+	}
+	// The top folder must be on the same drive: tidying and ejecting act on it.
+	// (A music folder that's a link to another drive isn't the player's.)
+	if a, err := volumeOf(root); err != nil {
+		return nil, fmt.Errorf("%s: can't read the drive: %w", root, err)
+	} else if b, err := volumeOf(music); err != nil || a != b {
+		return nil, fmt.Errorf("%s: %w (%s is on another drive)", root, ErrNoMusicDir, filepath.Join(p.MusicDir...))
 	}
 	d := &Drive{Root: root, Music: music, Format: format, Free: free, Profile: p}
 	d.Warnings = madeByComputer(root, p.MusicDir)

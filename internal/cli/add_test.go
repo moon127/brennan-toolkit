@@ -45,6 +45,7 @@ func fakeDrive(t *testing.T, free uint64, warnings ...string) string {
 	stage := t.TempDir()
 	addEnv.staging = func() (string, error) { return os.MkdirTemp(stage, "c") }
 	addEnv.freeSpace = func(string) (uint64, error) { return 1 << 40, nil }
+	addEnv.eject = func(context.Context, *drive.Drive) error { return errors.New("not expected to eject") }
 	return root
 }
 

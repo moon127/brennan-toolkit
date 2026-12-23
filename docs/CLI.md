@@ -22,6 +22,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz |
+| `brennan eject DRIVE` | Tidies up a JB7 drive and ejects it, ready to unplug |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
 ## `brennan scan FOLDER`
@@ -273,6 +274,7 @@ chooses where new ones come from.
 | `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
+| `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says it didn't eject. Not with `--dry-run` |
 | `--id-files SOURCE` | `tags` | Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
 
 The free space check counts the albums to be written, including those that replace
@@ -418,12 +420,53 @@ An album that couldn't be looked up for another reason, or whose `id` file
 couldn't be written, is listed, the others carry on, and the run exits `1`. Running out of answers
 (standard input closed) stops with exit code `1`.
 
+## `brennan eject DRIVE`
+
+Removes the hidden files computers leave on a JB7 drive, then ejects it so it can
+be unplugged. `add` does the same tidying after it has written albums (and, with
+`--eject`, when there was nothing to add), and with `--eject` the same eject. A
+dry run, or a run that stops before writing, leaves the drive alone.
+
+```
+brennan eject /Volumes/JB7STICK
+```
+
+What's removed, and nothing else:
+
+- in `hardfi/music` and everything in it, and in `hardfi` and the drive's top
+  folder: `.DS_Store`, `.localized`, `Thumbs.db` (any case), and AppleDouble
+  `._` files (only those that start with the AppleDouble header, so a file of
+  yours whose name starts with `._` is kept). Only files: a folder with one of
+  these names is left;
+- at the drive's top: the `.fseventsd` and `.Spotlight-V100` folders;
+- at the drive's top: the Mac's `.Trashes`, only when it holds nothing but the
+  hidden files above. Otherwise its other files are counted and you're told, but
+  it's kept. Linux's `.Trash-1000` (and so on) isn't touched.
+
+Links aren't followed, and other folders on the drive (outside `hardfi`) aren't
+looked in, apart from its top. A file that can't be removed is listed and
+harmless. macOS may make `.fseventsd` again as it ejects the drive; the JB7
+ignores it.
+
+Ejecting uses the system's own way:
+
+| System | How |
+|---|---|
+| macOS | `diskutil eject`, given the drive's mount point (the drive may be a folder on a bigger USB drive: then that whole drive is ejected) |
+| Linux | `findmnt` finds the drive's device; `udisksctl unmount`, then `udisksctl power-off` (if powering off fails, the drive is still unmounted and safe to unplug) |
+| Windows | File Explorer's **Eject**, through PowerShell; then waits up to 15 seconds for the drive to go, since Windows doesn't say whether it worked. If it's still there, that's an error |
+
+The drive must be a JB7 drive, as for `add`, with its `hardfi/music` on the same
+drive as the folder given (not a link to another). If it can't be ejected
+(usually a window, a program, or a terminal whose current folder is on it), the
+reason is printed and the exit code is `1`.
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | `0` | Done. A scan that found albums needing a look is still `0`, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, or an album `idfile` couldn't look up or write. The reason is printed on standard error, after `Error:` |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, an album `idfile` couldn't look up or write, or a drive that couldn't be ejected. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

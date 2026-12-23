@@ -665,3 +665,32 @@ func TestFindAndHolds(t *testing.T) {
 		t.Error("Find on a missing music folder")
 	}
 }
+
+// A music folder on another drive than the top folder (a link) is refused, as
+// is a top folder that can't be read.
+func TestOpenOneDrive(t *testing.T) {
+	root := jb7Drive(t)
+	fakeFAT(t, "msdos", nil)
+	old := volumeOf
+	t.Cleanup(func() { volumeOf = old })
+	volumeOf = func(p string) (string, error) {
+		if strings.HasSuffix(filepath.ToSlash(p), "hardfi/music") {
+			return "stick", nil
+		}
+		return "computer", nil
+	}
+	if _, err := Open(root, device.JB7()); !errors.Is(err, ErrNoMusicDir) || !strings.Contains(err.Error(), "on another drive") {
+		t.Errorf("%v", err)
+	}
+	volumeOf = func(string) (string, error) { return "", errors.New("gone") }
+	if _, err := Open(root, device.JB7()); err == nil || !strings.Contains(err.Error(), "can't read the drive: gone") {
+		t.Errorf("%v", err)
+	}
+	volumeOf = old
+	if a, err := volumeOf(root); err != nil || a == "" {
+		t.Errorf("%q %v", a, err)
+	}
+	if _, err := volumeOf(filepath.Join(root, "missing")); err == nil {
+		t.Error("a missing folder has a volume")
+	}
+}

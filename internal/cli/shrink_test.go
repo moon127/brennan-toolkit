@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,7 +14,6 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/probe"
-	"github.com/moon127/brennan-toolkit/internal/shrink"
 )
 
 // fakeShrinker "converts" by writing "converted", or fails for one source.
@@ -60,12 +58,12 @@ func shrinkLibrary(t *testing.T, conv *fakeShrinker) string {
 	fakeEnv(t, fakeProber{infos: map[string]probe.Info{
 		"01 Hunter.wav": cdWAV, "02 Joga.wav": cdWAV, "01 Here With Me.m4a": alacInfo,
 	}})
-	origAdd, origShrink, origPipe := addEnv, shrinkEnv, pipeline.Env
-	t.Cleanup(func() { addEnv, shrinkEnv, pipeline.Env = origAdd, origShrink, origPipe })
+	origAdd, origPipe := addEnv, pipeline.Env
+	t.Cleanup(func() { addEnv, pipeline.Env = origAdd, origPipe })
 	addEnv.interactive = func(io.Reader) bool { return false }
 	pipeline.Env.FreeSpace = func(string) (uint64, error) { return 1 << 40, nil }
-	shrinkEnv.converter = func(string, library.Prober) shrinkConverter { return conv }
-	shrinkEnv.workers = func() int { return 1 }
+	pipeline.Env.ShrinkConverter = func(string, library.Prober) pipeline.ShrinkConverter { return conv }
+	pipeline.Env.Workers = func() int { return 1 }
 	return root
 }
 
@@ -186,7 +184,7 @@ func TestShrinkRefuses(t *testing.T) {
 		{[]string{"--from", "aac"}, "a FLAC of an AAC would be bigger"},
 		{[]string{"--as", "mp3", "--bitrate", "100k"}, "100k"},
 		{[]string{"--out", filepath.Join(root, "small")}, "use a folder outside"},
-		{[]string{"--out", t.TempDir(), "--delete-originals"}, "not with --out"},
+		{[]string{"--out", t.TempDir(), "--delete-originals"}, "--delete-originals works only with copies beside their originals, not with --out"},
 		{[]string{"--out", filepath.Join(jb7, "hardfi", "music")}, "is on a JB7 drive"},
 		{nil, "use --yes to convert without being asked"},
 	} {
@@ -267,54 +265,6 @@ func TestShrinkCtrlC(t *testing.T) {
 	}
 }
 
-func TestShrinkUndeleted(t *testing.T) {
-	root := shrinkLibrary(t, &fakeShrinker{})
-	var o strings.Builder
-	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: filepath.Join(root, "x.wav"), Size: 5}, Out: filepath.Join(root, "x.flac")}}}
-	opt := shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}, Delete: true}
-	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) }, &fakeShrinker{}, p, opt)
-	// x.wav doesn't exist, so its delete fails once the copy is made.
-	if err == nil || !strings.Contains(err.Error(), "1 original couldn't be deleted") || !strings.Contains(o.String(), "couldn't be deleted") {
-		t.Errorf("%v:\n%s", err, o.String())
-	}
-}
-
-func TestMusicAppFolder(t *testing.T) {
-	for p, want := range map[string]bool{
-		"/Users/sam/Music/Music/Media.localized/Music": true, //nolint:misspell // macOS names the folder so
-		"/Users/sam/Music/Music/Media/Music/Dido":      true,
-		"/Users/sam/Music/iTunes/iTunes Media/Music":   true,
-		"/Users/sam/Music/VinylStudio":                 false,
-		"/Volumes/Media/Music":                         false,
-		`C:\Users\sam\Music\iTunes\iTunes Media\Music`: true,
-		`C:\Users\sam\Music\Apple Music\Media\Music`:   true,
-	} {
-		if got := musicAppFolder(filepath.FromSlash(strings.ReplaceAll(p, `\`, "/"))); got != want {
-			t.Errorf("%s: %v", p, got)
-		}
-	}
-	root := shrinkLibrary(t, &fakeShrinker{})
-	media := filepath.Join(root, "Music", "Media")
-	if err := os.MkdirAll(media, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(filepath.Join(root, "Bjork"), filepath.Join(media, "Bjork")); err != nil {
-		t.Fatal(err)
-	}
-	if _, out, _ := run(t, []string{"shrink", media, "--dry-run"}, nil); !strings.Contains(out, "Music app's (or iTunes's) own folder") {
-		t.Errorf("no warning:\n%s", out)
-	}
-}
-
-func TestExistingParent(t *testing.T) {
-	dir := t.TempDir()
-	if got := existingParent(filepath.Join(dir, "a", "b")); got != dir {
-		t.Errorf("%s", got)
-	}
-}
-
-func fmtS(f string, a ...any) string { return fmt.Sprintf(f, a...) }
-
 func TestShrinkPlanNotes(t *testing.T) {
 	root := shrinkLibrary(t, &fakeShrinker{})
 	makeFiles(t, root, "Bjork/Homogenic/01 Hunter.flac", "Bjork/Homogenic/03 Float.wav")
@@ -328,24 +278,6 @@ func TestShrinkPlanNotes(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
-	}
-}
-
-func TestShrinkNames(t *testing.T) {
-	for name, want := range map[string]string{"a.aiff": "AIFF", "a.AIF": "AIFF", "a.wav": "WAV", "a.caf": "PCM, as in WAV and AIFF (pcm_s16le)"} {
-		if got := formatName(&library.Track{Name: name, Info: probe.Info{Codec: "pcm_s16le"}}); got != want {
-			t.Errorf("%s: %s", name, got)
-		}
-	}
-	root := filepath.Join(string(filepath.Separator), "music", "Dido")
-	if got := albumName(&library.Album{Dir: root}, root); got != "Dido" {
-		t.Errorf("album at the root: %s", got)
-	}
-	if got := rel(root, filepath.Join(string(filepath.Separator), "elsewhere")); got != filepath.Join(string(filepath.Separator), "elsewhere") {
-		t.Errorf("outside: %s", got)
-	}
-	if got := existingParent(string(filepath.Separator) + "no-such-folder-here"); got != string(filepath.Separator) {
-		t.Errorf("existingParent: %s", got)
 	}
 }
 
@@ -385,22 +317,17 @@ func TestShrinkCheckFails(t *testing.T) {
 	}
 }
 
-func TestShrinkNothingDone(t *testing.T) {
+// The Music app's own folder gets a warning before it's shrunk.
+func TestShrinkMusicAppWarning(t *testing.T) {
 	root := shrinkLibrary(t, &fakeShrinker{})
-	var o strings.Builder
-	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: filepath.Join(root, "Bjork", "Homogenic", "01 Hunter.wav")},
-		Album: &library.Album{Dir: root}, Out: filepath.Join(root, "x.flac")}}}
-	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) },
-		&fakeShrinker{failOn: "01 Hunter.wav"}, p, shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}})
-	if err == nil || !strings.Contains(o.String(), "Done: nothing converted") || strings.Contains(o.String(), "originals are kept") {
-		t.Errorf("%v:\n%s", err, o.String())
+	media := filepath.Join(root, "Music", "Media")
+	if err := os.MkdirAll(media, 0o755); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestAlbumNameShortened(t *testing.T) {
-	root := filepath.Join(string(filepath.Separator), "m")
-	long := strings.Repeat("x", 60)
-	if got := albumName(&library.Album{Dir: filepath.Join(root, long)}, root); len([]rune(got)) != 48 || !strings.HasPrefix(got, "…") {
-		t.Errorf("%q", got)
+	if err := os.Rename(filepath.Join(root, "Bjork"), filepath.Join(media, "Bjork")); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, _ := run(t, []string{"shrink", media, "--dry-run"}, nil); !strings.Contains(out, "Music app's (or iTunes's) own folder") {
+		t.Errorf("no warning:\n%s", out)
 	}
 }

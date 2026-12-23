@@ -44,7 +44,15 @@ var Env = struct {
 	Check func(ctx context.Context, path string) error
 	// Now is the time, for how long a run took.
 	Now func() time.Time
+	// ShrinkConverter makes and checks shrink's copies.
+	ShrinkConverter func(ffmpegPath string, p library.Prober) ShrinkConverter
+	// Workers is how many tracks shrink converts at once.
+	Workers func() int
 }{
+	ShrinkConverter: func(ff string, p library.Prober) ShrinkConverter {
+		return encode.Encoder{FFmpeg: ff, Probe: p, Strict: true}
+	},
+	Workers:   encode.Workers,
 	OpenDrive: drive.Open,
 	Lock:      (*drive.Drive).Lock,
 	DriveFree: func(d *drive.Drive) (uint64, error) { return drive.FreeSpace(d.Music) },
@@ -79,10 +87,24 @@ type UI struct {
 type Terms struct {
 	Existing string // the choice of what happens to albums already there: "--existing"
 	FFmpeg   string // where to choose ffmpeg: "with --ffmpeg"
+	Out      string // shrink's folder for copies: "--out"
+	Again    string // doing it again: "run the same command again"
+	Delete   string // doing it again, deleting originals: "run the same command with --delete-originals"
+	ReAdd    string // changing albums on a drive: "add them again with brennan add …"
+	Deleting string // the choice to delete originals: "--delete-originals"
 }
 
 func (t Terms) existing() string { return cmp.Or(t.Existing, "--existing") }
 func (t Terms) ffmpeg() string   { return cmp.Or(t.FFmpeg, "with --ffmpeg") }
+func (t Terms) out() string      { return cmp.Or(t.Out, "--out") }
+func (t Terms) deleting() string { return cmp.Or(t.Deleting, "--delete-originals") }
+func (t Terms) again() string    { return cmp.Or(t.Again, "run the same command again") }
+func (t Terms) delete() string {
+	return cmp.Or(t.Delete, "run the same command with\n--delete-originals")
+}
+func (t Terms) reAdd() string {
+	return cmp.Or(t.ReAdd, "add them again with brennan add --as mp3 --existing replace")
+}
 
 // say is ui.Say, or nothing.
 func (ui UI) say() func(string, ...any) {
@@ -173,6 +195,10 @@ type AddOptions struct {
 // ErrNotConverted: some albums couldn't be converted, so they weren't added;
 // the rest were, and the drive is complete (it's ejected if asked).
 var ErrNotConverted = errors.New("some albums couldn't be converted")
+
+// ErrNotShrunk: some tracks couldn't be converted or checked, or some
+// originals couldn't be deleted; the rest were done.
+var ErrNotShrunk = errors.New("some tracks couldn't be shrunk")
 
 // ErrNotEnoughSpace: the albums don't fit on the drive.
 var ErrNotEnoughSpace = errors.New("not enough space on the drive")

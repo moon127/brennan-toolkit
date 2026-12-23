@@ -3,8 +3,10 @@ package pipeline
 import (
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
+	"text/tabwriter"
 	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
@@ -113,3 +115,57 @@ func FolderSuffix(p device.Profile, text string) (string, error) {
 }
 
 var bracketed = regexp.MustCompile(`^(?:\[[^\[\]]*\]\s*)+$`)
+
+// Table lines up columns, indented under a heading. It writes to a
+// strings.Builder, which can't fail.
+type Table struct{ tw *tabwriter.Writer }
+
+// NewTable starts a table in b, with an optional heading row.
+func NewTable(b *strings.Builder, header ...string) *Table {
+	t := &Table{tabwriter.NewWriter(b, 0, 0, 2, ' ', 0)}
+	if len(header) > 0 {
+		t.Row(header...)
+	}
+	return t
+}
+
+// Row adds a row.
+func (t *Table) Row(cells ...string) {
+	_, _ = io.WriteString(t.tw, "  "+strings.Join(cells, "\t")+"\t\n")
+}
+
+// Flush writes the rows out.
+func (t *Table) Flush() { _ = t.tw.Flush() }
+
+// WriteTrimmed writes text without the spaces tabwriter leaves at line ends.
+func WriteTrimmed(w io.Writer, text string) error {
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " ")
+	}
+	_, err := io.WriteString(w, strings.Join(lines, "\n"))
+	return err
+}
+
+var codecNames = map[string]string{
+	"mp3": "MP3", "aac": "AAC", "alac": "Apple Lossless (ALAC)", "flac": "FLAC", "vorbis": "Ogg Vorbis",
+	"opus": "Opus", "wmav1": "WMA", "wmav2": "WMA", "wmapro": "WMA Pro", "wmalossless": "WMA Lossless",
+	"ape": "Monkey's Audio (APE)", "wavpack": "WavPack", "unreadable": "Couldn't be read",
+}
+
+// CodecName is a codec as people know it; lossless adds ", lossless" if the
+// name doesn't say so.
+func CodecName(c string, lossless bool) string {
+	name, ok := codecNames[c]
+	switch {
+	case ok:
+	case strings.HasPrefix(c, "pcm_"):
+		name = "PCM, as in WAV and AIFF (" + c + ")"
+	default:
+		name = c
+	}
+	if lossless && !strings.Contains(strings.ToLower(name), "lossless") {
+		name += ", lossless"
+	}
+	return name
+}

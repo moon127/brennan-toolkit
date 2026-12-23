@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -318,20 +317,20 @@ func writeReport(w io.Writer, lib *library.Library, f scanFlags) error {
 	say("Scanned %s\n", lib.Root)
 	if s.Tracks == 0 {
 		say("No music files found.\n")
-		return writeTrimmed(w, b.String())
+		return pipeline.WriteTrimmed(w, b.String())
 	}
 	say("%s in %s by %s · %s · %s\n",
 		plural(s.Tracks, "track"), plural(s.Albums, "album"), plural(s.Artists, "artist"), size(s.Size), duration(s.Duration))
 
 	say("\nFormats\n")
-	t := newTable(b, "Format", "Tracks", "Bitrate")
+	t := pipeline.NewTable(b, "Format", "Tracks", "Bitrate")
 	for _, c := range s.Codecs {
-		t.row(codecName(c.Codec, c.Compressible), count(c.Tracks), bitrates(c.MinBitRate, c.MaxBitRate))
+		t.Row(pipeline.CodecName(c.Codec, c.Compressible), count(c.Tracks), bitrates(c.MinBitRate, c.MaxBitRate))
 	}
-	t.flush()
+	t.Flush()
 
 	say("\nFile types\n")
-	t = newTable(b, "Type", "Tracks", "JB7 plays it", "Notes")
+	t = pipeline.NewTable(b, "Type", "Tracks", "JB7 plays it", "Notes")
 	jb7 := device.JB7()
 	for _, ty := range s.Types {
 		note := ""
@@ -345,18 +344,18 @@ func writeReport(w io.Writer, lib *library.Library, f scanFlags) error {
 		if ty.Protected == ty.Tracks {
 			plays = "no: can't be converted"
 		}
-		t.row("."+ty.Ext, count(ty.Tracks), plays, note)
+		t.Row("."+ty.Ext, count(ty.Tracks), plays, note)
 	}
-	t.flush()
+	t.Flush()
 
 	if f.albums {
 		say("\nAlbums\n")
-		t = newTable(b, "Artist", "Album", "Tracks", "On a JB7", "Needs a look")
+		t = pipeline.NewTable(b, "Artist", "Album", "Tracks", "On a JB7", "Needs a look")
 		for _, a := range lib.Albums {
-			t.row(a.Artist, a.Title, count(len(a.Tracks)), strings.Join(jb7Folders(a), ", "),
+			t.Row(a.Artist, a.Title, count(len(a.Tracks)), strings.Join(jb7Folders(a), ", "),
 				strings.Join(albumFlags(a, lib.MinTracks), "; "))
 		}
-		t.flush()
+		t.Flush()
 	} else {
 		var flagged []*library.Album
 		for _, a := range lib.Albums {
@@ -366,11 +365,11 @@ func writeReport(w io.Writer, lib *library.Library, f scanFlags) error {
 		}
 		if len(flagged) > 0 {
 			say("\nNeeds a look: %s\n", plural(len(flagged), "album"))
-			t = newTable(b)
+			t = pipeline.NewTable(b)
 			for _, a := range flagged {
-				t.row(a.Artist, a.Title, strings.Join(albumFlags(a, lib.MinTracks), "; "))
+				t.Row(a.Artist, a.Title, strings.Join(albumFlags(a, lib.MinTracks), "; "))
 			}
-			t.flush()
+			t.Flush()
 		}
 	}
 
@@ -399,35 +398,7 @@ func writeReport(w io.Writer, lib *library.Library, f scanFlags) error {
 			say("To get a list of them, add --drm-list FILE.\n")
 		}
 	}
-	return writeTrimmed(w, b.String())
-}
-
-// table lines up columns, indented under a heading. It writes to a
-// strings.Builder, which can't fail.
-type table struct{ tw *tabwriter.Writer }
-
-func newTable(b *strings.Builder, header ...string) *table {
-	t := &table{tabwriter.NewWriter(b, 0, 0, 2, ' ', 0)}
-	if len(header) > 0 {
-		t.row(header...)
-	}
-	return t
-}
-
-func (t *table) row(cells ...string) {
-	_, _ = io.WriteString(t.tw, "  "+strings.Join(cells, "\t")+"\t\n")
-}
-
-func (t *table) flush() { _ = t.tw.Flush() }
-
-// writeTrimmed writes text without the spaces tabwriter leaves at line ends.
-func writeTrimmed(w io.Writer, text string) error {
-	lines := strings.Split(text, "\n")
-	for i, l := range lines {
-		lines[i] = strings.TrimRight(l, " ")
-	}
-	_, err := io.WriteString(w, strings.Join(lines, "\n"))
-	return err
+	return pipeline.WriteTrimmed(w, b.String())
 }
 
 // albumFlags are the things worth a look, in words (SC-6).
@@ -471,27 +442,6 @@ func jb7Folders(a *library.Album) []string {
 			Disc: part.Disc, Suffix: a.Suffix}))
 	}
 	return out
-}
-
-var codecNames = map[string]string{
-	"mp3": "MP3", "aac": "AAC", "alac": "Apple Lossless (ALAC)", "flac": "FLAC", "vorbis": "Ogg Vorbis",
-	"opus": "Opus", "wmav1": "WMA", "wmav2": "WMA", "wmapro": "WMA Pro", "wmalossless": "WMA Lossless",
-	"ape": "Monkey's Audio (APE)", "wavpack": "WavPack", "unreadable": "Couldn't be read",
-}
-
-func codecName(c string, lossless bool) string {
-	name, ok := codecNames[c]
-	switch {
-	case ok:
-	case strings.HasPrefix(c, "pcm_"):
-		name = "PCM, as in WAV and AIFF (" + c + ")"
-	default:
-		name = c
-	}
-	if lossless && !strings.Contains(strings.ToLower(name), "lossless") {
-		name += ", lossless"
-	}
-	return name
 }
 
 func bitrates(lo, hi int64) string {

@@ -216,18 +216,7 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	in := newLines(stdin)
 	ui := pipeline.UI{Say: say}
 	if !f.yes {
-		ui.Confirm = func(ctx context.Context, question string) (bool, error) {
-			if !addEnv.interactive(stdin) {
-				return false, errors.New("add --yes to write without being asked (no one is at the keyboard to say yes)")
-			}
-			say("\n%s [y/N] ", question)
-			answer, err := in.ask(ctx)
-			if err != nil && !errors.Is(err, io.EOF) {
-				return false, err
-			}
-			a := strings.ToLower(strings.TrimSpace(answer))
-			return a == "y" || a == "yes", nil
-		}
+		ui.Confirm = confirmer(stdin, say, in, "add --yes to write without being asked")
 	}
 	o := pipeline.AddOptions{
 		Plan:     transfer.Options{Numbered: f.numbered, As: as, Bitrate: bitrate, Suffix: suffix},
@@ -287,5 +276,22 @@ func (l *lines) ask(ctx context.Context) (string, error) {
 			return "", io.EOF
 		}
 		return s, nil
+	}
+}
+
+// confirmer asks a question at the keyboard, wanting y or yes; with no one
+// at the keyboard, it fails with noOne.
+func confirmer(stdin io.Reader, say func(string, ...any), in *lines, noOne string) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, question string) (bool, error) {
+		if !addEnv.interactive(stdin) {
+			return false, errors.New(noOne + " (no one is at the keyboard to say yes)")
+		}
+		say("\n%s [y/N] ", question)
+		answer, err := in.ask(ctx)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return false, err
+		}
+		a := strings.ToLower(strings.TrimSpace(answer))
+		return a == "y" || a == "yes", nil
 	}
 }

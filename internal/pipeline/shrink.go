@@ -1,0 +1,447 @@
+package pipeline
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/moon127/brennan-toolkit/internal/encode"
+	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/shrink"
+)
+
+// ShrinkConverter makes and checks copies (encode.Encoder is the real one).
+type ShrinkConverter interface {
+	shrink.Converter
+	Check(ctx context.Context, targets []encode.Target) error
+}
+
+// OnJB7: the path is inside a JB7 drive's hardfi folder, or is a drive holding
+// one (as a scan would find it).
+func OnJB7(p string) bool {
+	if p == "" {
+		return false
+	}
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		p = real // a link to a drive's folder is judged by where it leads
+	}
+	return throughHardfi(p) || filepath.Clean(library.Root(p)) != filepath.Clean(p)
+}
+
+// throughHardfi: the path goes through a folder named hardfi (a JB7 drive's).
+func throughHardfi(p string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(p), "/") {
+		if strings.EqualFold(part, "hardfi") {
+			return true
+		}
+	}
+	return false
+}
+
+// JB7Albums refuses a scan that found albums in a JB7 drive's hardfi folder:
+// a drive whose top folder holds other things too is scanned as it is.
+func JB7Albums(albums []*library.Album, advice string) error {
+	for _, a := range albums {
+		dir := a.Dir
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			dir = real
+		}
+		if throughHardfi(dir) {
+			return fmt.Errorf("%s is on a JB7 drive. %s", a.Dir, advice)
+		}
+	}
+	return nil
+}
+
+// converting counts the jobs that make a copy (not those checking one).
+func converting(p shrink.Plan) int {
+	n := 0
+	for _, j := range p.Jobs {
+		if !j.Verify {
+			n++
+		}
+	}
+	return n
+}
+
+// ExistingParent is path, or its nearest folder that exists (--out may not yet).
+func ExistingParent(path string) string {
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+		up := filepath.Dir(path)
+		if up == path {
+			return path
+		}
+		path = up
+	}
+}
+
+// showShrinkPlan lists what a run will do, album by album, and returns the
+// space the copies need at once: all of them, or with --delete-originals, as
+// many as are made at a time.
+func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, terms Terms) int64 {
+	where := "beside the originals"
+	if o.Out != "" {
+		where = "in " + o.Out
+	}
+	keep := "the originals are kept"
+	if o.Delete {
+		keep = "each original is deleted once its copy is checked"
+	}
+	say("Shrinking %s: %s tracks to %s, %s; %s.\n", o.Root, map[shrink.From]string{
+		shrink.FromLossless: "lossless", shrink.FromAAC: "AAC", shrink.FromAll: "lossless and AAC"}[o.From], o.Target, where, keep)
+	if o.Out == "" && slices.ContainsFunc(p.Jobs, func(j shrink.Job) bool { return musicAppFolder(j.Album.Dir) }) {
+		say("\nThis looks like the Music app's (or iTunes's) own folder. The Music app won't see the copies (and\n" +
+			"can't play FLAC), and tracks whose originals are deleted will show as missing there.\nNot sure? Use " +
+			terms.out() + " to make a separate, smaller copy, and leave this folder as it is.\n")
+	}
+	type row struct {
+		name          string
+		tracks, check int
+		from          []string
+		was, will     int64
+	}
+	var rows []*row
+	byAlbum := map[*library.Album]*row{}
+	var was, will int64
+	var sizes []int64
+	for _, j := range p.Jobs {
+		r := byAlbum[j.Album]
+		if r == nil {
+			r = &row{name: AlbumName(j.Album, o.Root)}
+			byAlbum[j.Album] = r
+			rows = append(rows, r)
+		}
+		if j.Verify {
+			r.check++
+			continue
+		}
+		r.tracks++
+		if c := formatName(j.Track); !slices.Contains(r.from, c) {
+			r.from = append(r.from, c)
+		}
+		r.was += j.Track.Size
+		r.will += j.Estimate
+		was += j.Track.Size
+		will += j.Estimate
+		sizes = append(sizes, j.Estimate)
+	}
+	if len(rows) > 0 {
+		say("\nTo convert:\n")
+		var b strings.Builder
+		tb := NewTable(&b, "Album", "Tracks", "From", "Now", "As "+o.Target.String())
+		for _, r := range rows {
+			tracks, from, now, as := Count(r.tracks), strings.Join(r.from, ", "), Size(r.was), "about "+Size(r.will)
+			if r.tracks == 0 {
+				tracks, from, now, as = "-", "", "", ""
+			}
+			if r.check > 0 {
+				as = strings.TrimPrefix(as+"; ", "; ") + copies(r.check) + " already made, to check"
+			}
+			tb.Row(r.name, tracks, from, now, as)
+		}
+		tb.Flush()
+		_ = WriteTrimmed(sayWriter(say), b.String())
+		if n := converting(p); n > 0 {
+			say("Total: %s, %s now, about %s as %s.\n", Plural(n, "track"), Size(was), Size(will), o.Target)
+		}
+	}
+	if len(p.Done) > 0 {
+		say("\nAlready converted: %s (the copy is there; left as %s).\n", Plural(len(p.Done), "track"),
+			map[bool]string{true: "they are, originals and all", false: "they are"}[o.Delete])
+	}
+	if len(p.Left) > 0 {
+		say("\nLeft out:\n")
+		for _, l := range p.Left {
+			reason := l.Reason
+			if reason == shrink.SameName {
+				reason += fmt.Sprintf(": use %s, or %s to replace it", terms.out(), terms.deleting())
+			}
+			say("  %s: %s\n", rel(o.Root, l.Path), reason)
+		}
+	}
+	if !o.Delete {
+		return will
+	}
+	slices.Sort(sizes)
+	slices.Reverse(sizes)
+	var need int64
+	for _, s := range sizes[:min(len(sizes), Env.Workers())] {
+		need += s
+	}
+	return need
+}
+
+// musicAppFolder: the path is in the Music app's or iTunes's own media folder
+// (…/Music/Media…/ or …/iTunes Media/), whose tracks the app keeps a list of.
+func musicAppFolder(p string) bool {
+	parts := strings.Split(filepath.ToSlash(p), "/")
+	for i, part := range parts {
+		media := strings.EqualFold(part, "Media") || strings.EqualFold(part, "Media.localized") //nolint:misspell // macOS names the folder so
+		if strings.EqualFold(part, "iTunes Media") ||
+			media && i > 0 && (strings.EqualFold(parts[i-1], "Music") || strings.EqualFold(parts[i-1], "Apple Music")) {
+			return true
+		}
+	}
+	return false
+}
+
+// copies is "1 copy", "2 copies".
+func copies(n int) string {
+	if n == 1 {
+		return "1 copy"
+	}
+	return fmt.Sprintf("%d copies", n)
+}
+
+// formatName is a track's format, briefly: "WAV", "AIFF", "Apple Lossless (ALAC)".
+func formatName(t *library.Track) string {
+	if strings.HasPrefix(t.Info.Codec, "pcm_") {
+		switch strings.ToLower(filepath.Ext(t.Name)) {
+		case ".aif", ".aiff":
+			return "AIFF"
+		case ".wav", ".wave":
+			return "WAV"
+		}
+	}
+	return CodecName(t.Info.Codec, false)
+}
+
+// sayWriter lets WriteTrimmed write through say.
+type sayWriter func(string, ...any)
+
+func (s sayWriter) Write(b []byte) (int, error) { s("%s", b); return len(b), nil }
+
+// AlbumName is an album as the user knows it: its folder under the root,
+// shortened from the left to fit a table.
+func AlbumName(a *library.Album, root string) string {
+	name := rel(root, a.Dir)
+	if name == "." {
+		name = filepath.Base(a.Dir)
+	}
+	if r := []rune(name); len(r) > 48 {
+		name = "…" + string(r[len(r)-47:])
+	}
+	return name
+}
+
+func rel(root, path string) string {
+	if r, err := filepath.Rel(root, path); err == nil && !strings.HasPrefix(r, "..") {
+		return r
+	}
+	return path
+}
+
+// runShrinkJobs converts, reporting each track as it's done, and sums up.
+func runShrinkJobs(ctx context.Context, say func(string, ...any), conv ShrinkConverter, p shrink.Plan, o shrink.Options, terms Terms) error {
+	start := time.Now()
+	say("\n")
+	n := len(p.Jobs)
+	var made, checked, failed, deleted, undeleted, finished int
+	var was, now int64
+	shrink.Run(ctx, conv, p.Jobs, o, Env.Workers(), func(i int, r shrink.Result) {
+		j := p.Jobs[i]
+		name := rel(o.Root, j.Track.Path)
+		finished++
+		switch {
+		case errors.Is(r.Err, context.Canceled) && ctx.Err() != nil:
+			return // said once, below
+		case errors.Is(r.Err, shrink.ErrNotDeleted):
+			// The copy is made and checked; only the delete failed.
+			undeleted++
+			if !j.Verify {
+				made++
+				was += j.Track.Size
+				now += r.Size
+			}
+			say("  %s: %v\n", name, r.Err)
+			return
+		case r.Err != nil && j.Verify:
+			failed++
+			say("  couldn't check %s: %v\n    Its original is kept. To make a new copy, move or delete %s and run again.\n",
+				name, r.Err, filepath.Base(j.Out))
+			return
+		case r.Err != nil:
+			failed++
+			say("  couldn't convert %s: %v\n", name, r.Err)
+			return
+		case j.Verify:
+			checked++
+			say("  checked %d/%d  %s (its copy was there; original deleted)\n", finished, n, name)
+		default:
+			made++
+			was += j.Track.Size
+			now += r.Size
+			say("  converted %d/%d  %s\n", finished, n, name)
+		}
+		if r.Deleted {
+			deleted++
+		}
+	})
+	took := time.Since(start).Round(time.Second)
+	if ctx.Err() != nil {
+		say("\nStopped: %s converted before you stopped. To go on, %s: tracks already\n"+
+			"converted are skipped.\n", Plural(made, "track"), terms.again())
+		if o.Delete {
+			say("%s deleted before you stopped.\n", Plural(deleted, "original"))
+		}
+		return ctx.Err()
+	}
+	var done []string
+	if made > 0 || checked == 0 && failed == 0 {
+		done = append(done, fmt.Sprintf("%s converted (%s → %s)", Plural(made, "track"), Size(was), Size(now)))
+	}
+	if checked > 0 {
+		done = append(done, copies(checked)+" checked")
+	}
+	if len(done) == 0 {
+		done = append(done, "nothing converted")
+	}
+	say("\nDone: %s in %s.\n", strings.Join(done, ", "), Duration(took))
+	switch {
+	case o.Delete:
+		say("%s deleted.\n", Plural(deleted, "original"))
+	case made == 0:
+	case o.Target.Format == encode.FLAC:
+		say("The originals are kept. Once you're happy with the copies, " + terms.delete() +
+			" to delete each original whose FLAC is there (each is checked first).\n")
+	default:
+		say("The originals are kept: delete them yourself once you're happy with the copies.\n")
+	}
+	var problems []string
+	if failed > 0 {
+		problems = append(problems, Plural(failed, "track")+" couldn't be converted or checked; "+
+			map[bool]string{true: "its original is", false: "their originals are"}[failed == 1]+" as before")
+	}
+	if undeleted > 0 {
+		problems = append(problems, Plural(undeleted, "original")+" couldn't be deleted, though their copies are made and checked")
+	}
+	if len(problems) > 0 {
+		return shrinkProblems(strings.Join(problems, "; ") + " (see above)")
+	}
+	return nil
+}
+
+// ShrinkRun is how a shrink runs, besides what it makes (shrink.Options).
+type ShrinkRun struct {
+	DryRun bool   // shows the plan and changes nothing; its message is the CLI's (--dry-run)
+	FFmpeg string // ffmpeg's path
+	Prober library.Prober
+}
+
+// CheckShrink refuses copies put inside the folder being shrunk (or in a
+// folder holding it), and a folder, or copies, on a JB7 drive.
+func CheckShrink(o shrink.Options, terms Terms) error {
+	if !filepath.IsAbs(o.Root) || o.Out != "" && !filepath.IsAbs(o.Out) {
+		return fmt.Errorf("the folders to shrink and for copies must be full paths: %q, %q", o.Root, o.Out)
+	}
+	if o.Target.Format == encode.FLAC && o.From == shrink.FromAAC {
+		return errors.New("a FLAC copy of an AAC track would be bigger, and sound no better: make AAC or MP3 copies, or convert lossless tracks")
+	}
+	if o.Out != "" {
+		if o.Delete {
+			return fmt.Errorf("%s works only with copies beside their originals, not with %s", terms.deleting(), terms.out())
+		}
+		// The folder for copies may not exist yet: judged by its nearest folder that does.
+		if Within(ExistingParent(o.Out), o.Root) || Within(o.Root, o.Out) {
+			return fmt.Errorf("%s %s: use a folder outside %s, and not holding it", terms.out(), o.Out, o.Root)
+		}
+	}
+	for _, p := range []string{o.Root, ExistingParent(o.Out)} {
+		if o.Out == "" && p != o.Root {
+			continue // no folder for copies: not judged by the working folder
+		}
+		if OnJB7(p) {
+			return fmt.Errorf("%s is on a JB7 drive. %s", p, shrinkAdvice(terms))
+		}
+	}
+	return nil
+}
+
+func shrinkAdvice(terms Terms) string {
+	return "Shrink is for the music on your computer: to change albums on a drive,\n" + terms.reAdd()
+}
+
+// Shrink converts the albums' tracks as o says: shows the plan, checks there's
+// room and that ffmpeg works, asks (ui.Confirm), then converts, reporting each
+// track. ErrNotShrunk (errors.Is) says some tracks weren't done. A nil
+// ui.Confirm goes ahead without asking, deleting originals if o says so.
+func Shrink(ctx context.Context, albums []*library.Album, o shrink.Options, r ShrinkRun, ui UI) error {
+	say := ui.say()
+	if err := CheckShrink(o, ui.Terms); err != nil {
+		return err
+	}
+	if err := JB7Albums(albums, shrinkAdvice(ui.Terms)); err != nil {
+		return err
+	}
+	plan := shrink.Make(albums, o)
+	need := showShrinkPlan(say, plan, o, ui.Terms)
+	if len(plan.Jobs) == 0 {
+		say("\nNothing to convert.\n")
+		return nil
+	}
+	where := cmp.Or(o.Out, o.Root)
+	if free, err := Env.FreeSpace(ExistingParent(where)); err == nil && uint64(need) > free { //nolint:gosec // sizes are positive
+		return fmt.Errorf("not enough space: the copies need about %s at once, and %s is free on the disk holding %s",
+			Size(need), Size(int64(free)), where) //nolint:gosec // free space fits
+	}
+	if err := CheckTool(ctx, r.FFmpeg); err != nil {
+		return err
+	}
+	conv := Env.ShrinkConverter(r.FFmpeg, r.Prober)
+	if err := CheckConverter(ctx, conv.Check, []encode.Target{o.Target}, r.FFmpeg, ui.Terms.ffmpeg()); err != nil {
+		return err
+	}
+	if r.DryRun {
+		say("\nDry run: nothing was changed. Run again without --dry-run to convert them.\n")
+		return nil
+	}
+	if ui.Confirm != nil {
+		ok, err := ui.Confirm(ctx, shrinkQuestion(plan, o))
+		if err != nil {
+			return err
+		}
+		if !ok {
+			say("Nothing was changed.\n")
+			return nil
+		}
+	}
+	return runShrinkJobs(ctx, say, conv, plan, o, ui.Terms)
+}
+
+func shrinkQuestion(plan shrink.Plan, o shrink.Options) string {
+	n := converting(plan)
+	switch checks := len(plan.Jobs) - n; {
+	case !o.Delete:
+		return fmt.Sprintf("Convert %s? The originals are kept.", Plural(n, "track"))
+	case checks > 0:
+		return fmt.Sprintf("Convert %s, check %s already made, and delete each original once its copy is checked?",
+			Plural(n, "track"), copies(checks))
+	default:
+		return fmt.Sprintf("Convert %s, and delete each original once its copy is checked?", Plural(n, "track"))
+	}
+}
+
+// shrinkProblems is what went wrong in a run that otherwise finished: it is
+// ErrNotShrunk.
+type shrinkProblems string
+
+func (p shrinkProblems) Error() string        { return string(p) }
+func (p shrinkProblems) Is(target error) bool { return target == ErrNotShrunk }
+
+// ShrinkBitrate is the usual bit rate of AAC or MP3 copies: 256k AAC is as
+// good as 320k MP3.
+func ShrinkBitrate(f encode.Format) int {
+	if f == encode.AAC {
+		return 256
+	}
+	return 320
+}

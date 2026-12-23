@@ -127,7 +127,7 @@ func Make(albums []*library.Album, o Options) Plan {
 			j := Job{Track: t, Album: a, Out: out, Estimate: encode.Estimate(t.Info, t.Size, o.Target)}
 			if strings.EqualFold(out, t.Path) {
 				if !o.Delete {
-					p.Left = append(p.Left, LeftOut{t.Path, "its copy would take its name: use --out, or --delete-originals to replace it"})
+					p.Left = append(p.Left, LeftOut{t.Path, SameName})
 					continue
 				}
 				j.Replace = true
@@ -145,6 +145,11 @@ func Make(albums []*library.Album, o Options) Plan {
 	}
 	return p
 }
+
+// SameName is the reason a track is left out when its copy would have its
+// own name (as an Apple Lossless .m4a made AAC), with copies beside it and
+// originals kept.
+const SameName = "its copy would take its name"
 
 // leaveOut says why a wanted track can't be converted, or "".
 func leaveOut(t *library.Track, o Options) string {

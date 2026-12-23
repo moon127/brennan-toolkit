@@ -325,8 +325,8 @@ func TestFormatting(t *testing.T) {
 		duration(20 * time.Second): "under 1 min", duration(42 * time.Minute): "42 min",
 		duration(9*time.Hour + 31*time.Minute): "9 h 31 min", duration(74 * time.Hour): "3 d 2 h",
 		bitrates(0, 0): "-", bitrates(320000, 320000): "320k", bitrates(128000, 320000): "128k–320k",
-		codecName("alac", true): "Apple Lossless (ALAC)", codecName("pcm_s16le", true): "PCM, as in WAV and AIFF (pcm_s16le), lossless",
-		codecName("wavpack", true): "WavPack, lossless", codecName("ape", true): "Monkey's Audio (APE), lossless", codecName("mp2", false): "mp2",
+		pipeline.CodecName("alac", true): "Apple Lossless (ALAC)", pipeline.CodecName("pcm_s16le", true): "PCM, as in WAV and AIFF (pcm_s16le), lossless",
+		pipeline.CodecName("wavpack", true): "WavPack, lossless", pipeline.CodecName("ape", true): "Monkey's Audio (APE), lossless", pipeline.CodecName("mp2", false): "mp2",
 		joinNote("", "b"): "b", joinNote("a", "b"): "a; b",
 	} {
 		if got != want {

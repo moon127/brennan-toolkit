@@ -81,7 +81,7 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 		if abs, err := filepath.Abs(dir); err == nil {
 			dirs[i] = abs
 		}
-		if onJB7(dirs[i]) {
+		if pipeline.OnJB7(dirs[i]) {
 			return fmt.Errorf("%s is on a JB7 drive: make id files in your music library on the computer, and add the albums from there", dir)
 		}
 	}
@@ -100,7 +100,7 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 		if err != nil {
 			return err
 		}
-		if err := jb7Albums(lib.Albums, "Make id files in your music library on the computer, and add the albums from there"); err != nil {
+		if err := pipeline.JB7Albums(lib.Albums, "Make id files in your music library on the computer, and add the albums from there"); err != nil {
 			return err
 		}
 		for _, a := range lib.Albums {
@@ -122,7 +122,7 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 	}
 	var written, failed int
 	for _, x := range albums {
-		a, name := x.a, albumName(x.a, x.root)
+		a, name := x.a, pipeline.AlbumName(x.a, x.root)
 		parts := a.Parts()
 		switch {
 		case idfile.Exists(a.Dir, p) && len(parts) > 1:

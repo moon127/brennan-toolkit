@@ -1,0 +1,259 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/moon127/brennan-toolkit/internal/encode"
+	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/probe"
+	"github.com/moon127/brennan-toolkit/internal/shrink"
+)
+
+func fmtS(f string, a ...any) string { return fmt.Sprintf(f, a...) }
+
+// shrinkRoot is a folder to shrink, with one worker converting.
+func shrinkRoot(t *testing.T) string {
+	t.Helper()
+	orig := Env
+	t.Cleanup(func() { Env = orig })
+	Env.Workers = func() int { return 1 }
+	return t.TempDir()
+}
+
+// fakeShrinker "converts" by writing "converted", or fails for one source.
+type fakeShrinker struct {
+	checkErr  error
+	failOn    string
+	verifyErr error
+	before    func() // runs as each job begins
+}
+
+func (f *fakeShrinker) Check(context.Context, []encode.Target) error { return f.checkErr }
+
+func (f *fakeShrinker) Encode(ctx context.Context, src string, _ probe.Info, out string, _ encode.Target) (int64, error) {
+	if f.before != nil {
+		f.before()
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if filepath.Base(src) == f.failOn {
+		return 0, errors.New("ffmpeg: broken")
+	}
+	return 9, os.WriteFile(out, []byte("converted"), 0o644)
+}
+
+func (f *fakeShrinker) Verify(context.Context, string, probe.Info, string, encode.Target) error {
+	return f.verifyErr
+}
+
+func TestShrinkUndeleted(t *testing.T) {
+	root := shrinkRoot(t)
+	var o strings.Builder
+	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: filepath.Join(root, "x.wav"), Size: 5}, Out: filepath.Join(root, "x.flac")}}}
+	opt := shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}, Delete: true}
+	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) }, &fakeShrinker{}, p, opt, Terms{})
+	// x.wav doesn't exist, so its delete fails once the copy is made.
+	if err == nil || !strings.Contains(err.Error(), "1 original couldn't be deleted") || !strings.Contains(o.String(), "couldn't be deleted") {
+		t.Errorf("%v:\n%s", err, o.String())
+	}
+}
+
+func TestMusicAppFolder(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/Users/sam/Music/Music/Media.localized/Music": true, //nolint:misspell // macOS names the folder so
+		"/Users/sam/Music/Music/Media/Music/Dido":      true,
+		"/Users/sam/Music/iTunes/iTunes Media/Music":   true,
+		"/Users/sam/Music/VinylStudio":                 false,
+		"/Volumes/Media/Music":                         false,
+		`C:\Users\sam\Music\iTunes\iTunes Media\Music`: true,
+		`C:\Users\sam\Music\Apple Music\Media\Music`:   true,
+	} {
+		if got := musicAppFolder(filepath.FromSlash(strings.ReplaceAll(p, `\`, "/"))); got != want {
+			t.Errorf("%s: %v", p, got)
+		}
+	}
+}
+
+func TestExistingParent(t *testing.T) {
+	dir := t.TempDir()
+	if got := ExistingParent(filepath.Join(dir, "a", "b")); got != dir {
+		t.Errorf("%s", got)
+	}
+}
+
+func TestShrinkNames(t *testing.T) {
+	for name, want := range map[string]string{"a.aiff": "AIFF", "a.AIF": "AIFF", "a.wav": "WAV", "a.caf": "PCM, as in WAV and AIFF (pcm_s16le)"} {
+		if got := formatName(&library.Track{Name: name, Info: probe.Info{Codec: "pcm_s16le"}}); got != want {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	root := filepath.Join(string(filepath.Separator), "music", "Dido")
+	if got := AlbumName(&library.Album{Dir: root}, root); got != "Dido" {
+		t.Errorf("album at the root: %s", got)
+	}
+	if got := rel(root, filepath.Join(string(filepath.Separator), "elsewhere")); got != filepath.Join(string(filepath.Separator), "elsewhere") {
+		t.Errorf("outside: %s", got)
+	}
+	if got := ExistingParent(string(filepath.Separator) + "no-such-folder-here"); got != string(filepath.Separator) {
+		t.Errorf("existingParent: %s", got)
+	}
+}
+
+func TestShrinkNothingDone(t *testing.T) {
+	root := shrinkRoot(t)
+	var o strings.Builder
+	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: filepath.Join(root, "Bjork", "Homogenic", "01 Hunter.wav")},
+		Album: &library.Album{Dir: root}, Out: filepath.Join(root, "x.flac")}}}
+	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) },
+		&fakeShrinker{failOn: "01 Hunter.wav"}, p, shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}}, Terms{})
+	if err == nil || !strings.Contains(o.String(), "Done: nothing converted") || strings.Contains(o.String(), "originals are kept") {
+		t.Errorf("%v:\n%s", err, o.String())
+	}
+}
+
+func TestAlbumNameShortened(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "m")
+	long := strings.Repeat("x", 60)
+	if got := AlbumName(&library.Album{Dir: filepath.Join(root, long)}, root); len([]rune(got)) != 48 || !strings.HasPrefix(got, "…") {
+		t.Errorf("%q", got)
+	}
+}
+
+// The app's terms name its own choices in shrink's messages.
+func TestShrinkTerms(t *testing.T) {
+	root := shrinkRoot(t)
+	terms := Terms{Out: `"Put the copies in"`, Deleting: `"Delete each original"`, Again: "shrink the folder again", Delete: `shrink again with "Delete the originals" ticked`,
+		ReAdd: "add them again with Add music"}
+	var o strings.Builder
+	say := func(f string, a ...any) { o.WriteString(fmtS(f, a...)) }
+	wav := filepath.Join(root, "x.wav")
+	if err := os.WriteFile(wav, []byte("RIFF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	album := &library.Album{Dir: filepath.Join(root, "Music", "Media", "A")}
+	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: wav, Name: "x.wav", Info: probe.Info{Codec: "pcm_s16le"}},
+		Album: album, Out: filepath.Join(root, "x.flac")}}}
+	opt := shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}}
+	p.Left = []shrink.LeftOut{{Path: filepath.Join(root, "y.m4a"), Reason: shrink.SameName}}
+	showShrinkPlan(say, p, opt, terms)
+	p.Left = nil
+	if err := runShrinkJobs(context.Background(), say, &fakeShrinker{}, p, opt, terms); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	opt.Delete = true
+	_ = runShrinkJobs(ctx, say, &fakeShrinker{}, p, opt, terms)
+	opt.Delete = false
+	if strings.Contains(o.String(), "--") || strings.Contains(o.String(), "brennan ") {
+		t.Errorf("the command line's words, with the app's terms:\n%s", o.String())
+	}
+	for _, want := range []string{`Use "Put the copies in" to make`, `happy with the copies, shrink again with "Delete the originals" ticked to delete`,
+		"To go on, shrink the folder again:", `its copy would take its name: use "Put the copies in", or "Delete each original" to replace it`,
+		"0 originals deleted before you stopped."} {
+		if !strings.Contains(o.String(), want) {
+			t.Errorf("no %q in:\n%s", want, o.String())
+		}
+	}
+	for _, c := range []struct {
+		o    shrink.Options
+		want string
+	}{
+		{shrink.Options{Root: root, Out: filepath.Join(t.TempDir(), "o"), Delete: true}, `"Delete each original" works only with copies beside their originals, not with "Put the copies in"`},
+		{shrink.Options{Root: root, Out: filepath.Join(root, "o")}, `"Put the copies in" ` + filepath.Join(root, "o") + ": use a folder outside"},
+		{shrink.Options{Root: filepath.Join(root, "hardfi", "music")}, "add them again with Add music"},
+		{shrink.Options{Root: "music"}, "must be full paths"},
+		{shrink.Options{Root: root, Out: "copies"}, "must be full paths"},
+		{shrink.Options{Root: root, From: shrink.FromAAC, Target: encode.Target{Format: encode.FLAC}}, "a FLAC copy of an AAC track"},
+	} {
+		if err := CheckShrink(c.o, terms); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%+v: %v", c.o, err)
+		}
+	}
+}
+
+func TestShrinkQuestion(t *testing.T) {
+	p := shrink.Plan{Jobs: []shrink.Job{{}, {Verify: true}}}
+	for o, want := range map[shrink.Options]string{
+		{}:             "Convert 1 track? The originals are kept.",
+		{Delete: true}: "Convert 1 track, check 1 copy already made, and delete each original once its copy is checked?",
+	} {
+		if got := shrinkQuestion(p, o); got != want {
+			t.Errorf("%q", got)
+		}
+	}
+	if got := shrinkQuestion(shrink.Plan{Jobs: p.Jobs[:1]}, shrink.Options{Delete: true}); got != "Convert 1 track, and delete each original once its copy is checked?" {
+		t.Errorf("%q", got)
+	}
+}
+
+// Shrink, as the app calls it: a question said no to, or not answered,
+// changes nothing; a JB7 drive's albums are refused in the app's words; a
+// track that can't be converted is ErrNotShrunk.
+func TestShrinkAsTheAppCallsIt(t *testing.T) {
+	root := shrinkRoot(t)
+	Env.FreeSpace = func(string) (uint64, error) { return 1 << 40, nil }
+	Env.Check = func(context.Context, string) error { return nil }
+	conv := &fakeShrinker{}
+	Env.ShrinkConverter = func(string, library.Prober) ShrinkConverter { return conv }
+	wav := filepath.Join(root, "A", "01 x.wav")
+	if err := os.MkdirAll(filepath.Dir(wav), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wav, []byte("RIFF"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	albums := []*library.Album{{Dir: filepath.Dir(wav), Tracks: []*library.Track{{Path: wav, Name: "01 x.wav", Size: 4,
+		Info: probe.Info{Codec: "pcm_s16le", SampleRate: 44100, Channels: 2, BitsPerSample: 16}}}}}
+	o := shrink.Options{Root: root, From: shrink.FromLossless, Target: encode.Target{Format: encode.FLAC}, Delete: true}
+	var out strings.Builder
+	ui := UI{Say: func(f string, a ...any) { out.WriteString(fmtS(f, a...)) }, Terms: Terms{ReAdd: "add them again in the app"}}
+	ui.Confirm = func(context.Context, string) (bool, error) { return false, nil }
+	if err := Shrink(context.Background(), albums, o, ShrinkRun{FFmpeg: "ffmpeg"}, ui); err != nil || !strings.Contains(out.String(), "Nothing was changed.") {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+	stop := errors.New("stopped")
+	ui.Confirm = func(context.Context, string) (bool, error) { return false, stop }
+	if err := Shrink(context.Background(), albums, o, ShrinkRun{FFmpeg: "ffmpeg"}, ui); !errors.Is(err, stop) {
+		t.Error(err)
+	}
+	if _, err := os.Stat(wav); err != nil {
+		t.Error("the original went:", err)
+	}
+	conv.failOn = "01 x.wav"
+	ui.Confirm = nil
+	if err := Shrink(context.Background(), albums, o, ShrinkRun{FFmpeg: "ffmpeg"}, ui); !errors.Is(err, ErrNotShrunk) {
+		t.Error(err)
+	}
+	onDrive := []*library.Album{{Dir: filepath.Join(root, "hardfi", "music", "A   B")}}
+	if err := Shrink(context.Background(), onDrive, shrink.Options{Root: root, From: shrink.FromLossless}, ShrinkRun{}, ui); err == nil ||
+		!strings.Contains(err.Error(), "add them again in the app") {
+		t.Error(err)
+	}
+}
+
+// Copies beside the originals aren't judged by the working folder, even one
+// on a JB7 drive.
+func TestCheckShrinkNoOut(t *testing.T) {
+	drv := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(drv, "hardfi", "music"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(drv, "hardfi"))
+	if err := CheckShrink(shrink.Options{Root: t.TempDir()}, Terms{}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestShrinkBitrate(t *testing.T) {
+	if ShrinkBitrate(encode.AAC) != 256 || ShrinkBitrate(encode.MP3) != 320 {
+		t.Error("bit rates")
+	}
+}

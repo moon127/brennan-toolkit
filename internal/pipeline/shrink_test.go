@@ -58,7 +58,7 @@ func TestShrinkUndeleted(t *testing.T) {
 	var o strings.Builder
 	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: filepath.Join(root, "x.wav"), Size: 5}, Out: filepath.Join(root, "x.flac")}}}
 	opt := shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}, Delete: true}
-	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) }, &fakeShrinker{}, p, opt, Terms{})
+	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) }, noProgress, &fakeShrinker{}, p, opt, Terms{})
 	// x.wav doesn't exist, so its delete fails once the copy is made.
 	if err == nil || !strings.Contains(err.Error(), "1 original couldn't be deleted") || !strings.Contains(o.String(), "couldn't be deleted") {
 		t.Errorf("%v:\n%s", err, o.String())
@@ -112,7 +112,7 @@ func TestShrinkNothingDone(t *testing.T) {
 	p := shrink.Plan{Jobs: []shrink.Job{{Track: &library.Track{Path: filepath.Join(root, "Bjork", "Homogenic", "01 Hunter.wav")},
 		Album: &library.Album{Dir: root}, Out: filepath.Join(root, "x.flac")}}}
 	err := runShrinkJobs(context.Background(), func(f string, a ...any) { o.WriteString(fmtS(f, a...)) },
-		&fakeShrinker{failOn: "01 Hunter.wav"}, p, shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}}, Terms{})
+		noProgress, &fakeShrinker{failOn: "01 Hunter.wav"}, p, shrink.Options{Root: root, Target: encode.Target{Format: encode.FLAC}}, Terms{})
 	if err == nil || !strings.Contains(o.String(), "Done: nothing converted") || strings.Contains(o.String(), "originals are kept") {
 		t.Errorf("%v:\n%s", err, o.String())
 	}
@@ -144,13 +144,13 @@ func TestShrinkTerms(t *testing.T) {
 	p.Left = []shrink.LeftOut{{Path: filepath.Join(root, "y.m4a"), Reason: shrink.SameName}}
 	showShrinkPlan(say, p, opt, terms)
 	p.Left = nil
-	if err := runShrinkJobs(context.Background(), say, &fakeShrinker{}, p, opt, terms); err != nil {
+	if err := runShrinkJobs(context.Background(), say, noProgress, &fakeShrinker{}, p, opt, terms); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	opt.Delete = true
-	_ = runShrinkJobs(ctx, say, &fakeShrinker{}, p, opt, terms)
+	_ = runShrinkJobs(ctx, say, noProgress, &fakeShrinker{}, p, opt, terms)
 	opt.Delete = false
 	if strings.Contains(o.String(), "--") || strings.Contains(o.String(), "brennan ") {
 		t.Errorf("the command line's words, with the app's terms:\n%s", o.String())
@@ -231,8 +231,22 @@ func TestShrinkAsTheAppCallsIt(t *testing.T) {
 	if _, err := os.Stat(wav); err != nil {
 		t.Error("the original went:", err)
 	}
-	conv.failOn = "01 x.wav"
+	var steps [][2]int
 	ui.Confirm = nil
+	ui.Progress = func(done, total int) { steps = append(steps, [2]int{done, total}) }
+	if err := Shrink(context.Background(), albums, o, ShrinkRun{FFmpeg: "ffmpeg"}, ui); err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) != 2 || steps[0] != [2]int{0, 1} || steps[1] != [2]int{1, 1} {
+		t.Errorf("progress: %v", steps)
+	}
+	if err := os.WriteFile(wav, []byte("RIFF"), 0o644); err != nil { // deleted once its copy was checked
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "A", "01 x.flac")); err != nil {
+		t.Fatal(err)
+	}
+	conv.failOn = "01 x.wav"
 	if err := Shrink(context.Background(), albums, o, ShrinkRun{FFmpeg: "ffmpeg"}, ui); !errors.Is(err, ErrNotShrunk) {
 		t.Error(err)
 	}
@@ -261,3 +275,5 @@ func TestShrinkBitrate(t *testing.T) {
 		t.Error("bit rates")
 	}
 }
+
+func noProgress(int, int) {}

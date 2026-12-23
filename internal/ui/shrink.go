@@ -221,7 +221,9 @@ func (s *Shrink) start() {
 			return err
 		}
 		ui.Say("Reading the music in %s…\n", o.Root)
-		lib, err := env.Scan(ctx, o.Root, library.Options{Kind: library.KindAuto, Prober: prober})
+		lib, err := env.Scan(ctx, o.Root, library.Options{Kind: library.KindAuto, Prober: prober,
+			Progress: func(p library.Progress) { run.reading(p.Done, p.Total) }})
+		run.reading(0, 0) // read: the bar is for converting now
 		if err != nil {
 			return fmt.Errorf("couldn't read %s: %w", o.Root, err)
 		}

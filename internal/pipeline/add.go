@@ -297,9 +297,14 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 // whose tracks can't be converted is passed over (nothing of it is written),
 // and the rest go on; the error at the end lists how many. A problem writing
 // to the drive stops the run.
-func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo []transfer.Item,
+func write(ctx context.Context, say func(string, ...any), progress func(done, total int), d *drive.Drive, todo []transfer.Item,
 	existing drive.Existing, pause time.Duration, conv Converter, terms Terms) (int, error) {
 	start := Env.Now()
+	total, before := 0, 0 // tracks in all, and in the albums before this one
+	for _, it := range todo {
+		total += len(it.Album.Files)
+	}
+	progress(0, total)
 	var added, replaced, skipped, tracks int
 	var written int64
 	var failed []string
@@ -314,6 +319,9 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 			return added + replaced, ctx.Err()
 		}
 		say("\n[%d/%d] %s\n", i+1, len(todo), it.Album.Dir)
+		progress(before, total)
+		at := before
+		before += len(it.Album.Files)
 		cur, ahead := next, next != nil
 		if !ahead {
 			cur = prepare(ctx, conv, it)
@@ -332,8 +340,12 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 		if err == nil && i+1 < len(todo) && len(todo[i+1].Convert) > 0 {
 			next = prepare(ctx, conv, todo[i+1])
 		}
-		res, err := addOne(ctx, say, d, album, stage, err, existing, pause, int64(d.Free)-written) //nolint:gosec // free space fits
+		res, err := addOne(ctx, say, func(n int) { progress(at+n, total) }, d, album, stage, err, existing, pause,
+			int64(d.Free)-written) //nolint:gosec // free space fits
 		var convErr *convertError
+		if err != nil {
+			progress(at, total) // nothing of this album is on the drive
+		}
 		switch {
 		case err == nil:
 		case ctx.Err() != nil: // Ctrl-C reaches ffmpeg too, which may say so first
@@ -368,6 +380,7 @@ func write(ctx context.Context, say func(string, ...any), d *drive.Drive, todo [
 		tracks += len(album.Files)
 		written += album.Size()
 	}
+	progress(total, total)
 	say("\nDone: %s added", Plural(added, "album folder"))
 	if replaced > 0 {
 		say(", %d replaced", replaced)
@@ -409,7 +422,7 @@ func (e *convertError) Unwrap() error { return e.err }
 
 // addOne writes an album, converted (into stage, removed afterwards) unless
 // convErr says it couldn't be.
-func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, album drive.Album, stage string, convErr error,
+func addOne(ctx context.Context, say func(string, ...any), copied func(n int), d *drive.Drive, album drive.Album, stage string, convErr error,
 	existing drive.Existing, pause time.Duration, free int64) (drive.Result, error) {
 	if convErr != nil {
 		return 0, &convertError{convErr}
@@ -429,6 +442,7 @@ func addOne(ctx context.Context, say func(string, ...any), d *drive.Drive, album
 		Progress: func(p drive.Progress) {
 			if p.Copied {
 				say("  %d/%d  %s\n", p.Index, p.Total, p.File)
+				copied(p.Index)
 			}
 		}})
 	return res, err

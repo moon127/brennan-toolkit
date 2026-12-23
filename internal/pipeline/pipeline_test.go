@@ -84,7 +84,9 @@ func TestAddWithAUI(t *testing.T) {
 	}
 	// Yes, and eject.
 	out.Reset()
-	yes := UI{Say: say, Confirm: func(context.Context, string) (bool, error) { return true, nil }}
+	var steps [][2]int
+	yes := UI{Say: say, Confirm: func(context.Context, string) (bool, error) { return true, nil },
+		Progress: func(done, total int) { steps = append(steps, [2]int{done, total}) }}
 	if err := s.Add(context.Background(), []*library.Album{a}, AddOptions{IDFiles: IDFromTags, Eject: true}, yes); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +98,26 @@ func TestAddWithAUI(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Ejected: you can unplug the drive.") {
 		t.Error(out.String())
+	}
+	// Stopped as it starts: the bar doesn't reach the end.
+	ctx, cancel := context.WithCancel(context.Background())
+	var stopped [][2]int
+	stopping := UI{Say: say, Confirm: func(context.Context, string) (bool, error) { cancel(); return true, nil },
+		Progress: func(done, total int) { stopped = append(stopped, [2]int{done, total}) }}
+	if err := s.Add(ctx, []*library.Album{a}, AddOptions{IDFiles: IDFromTags, Existing: drive.Replace}, stopping); !errors.Is(err, context.Canceled) {
+		t.Errorf("stopped: %v", err)
+	}
+	if last := stopped[len(stopped)-1]; last[0] == last[1] {
+		t.Errorf("a stopped run's bar is full: %v", stopped)
+	}
+	// Progress goes from none to every track, in order.
+	if len(steps) < 2 || steps[0][0] != 0 || steps[len(steps)-1][0] != steps[len(steps)-1][1] || steps[0][1] == 0 {
+		t.Errorf("progress: %v", steps)
+	}
+	for i := 1; i < len(steps); i++ {
+		if steps[i][0] < steps[i-1][0] {
+			t.Errorf("progress went back: %v", steps)
+		}
 	}
 	s.Close()
 	if *locks != 0 {

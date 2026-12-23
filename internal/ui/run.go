@@ -21,8 +21,9 @@ type Run struct {
 	Log    *widget.Label
 	Status *widget.Label
 	Stop   *widget.Button
-	Close  *widget.Button // shown when the task has finished
-	Done   chan struct{}  // closed when the task has finished
+	Close  *widget.Button      // shown when the task has finished
+	Bar    *widget.ProgressBar // tracks done of all, once the task says
+	Done   chan struct{}       // closed when the task has finished
 	// The task's question to go ahead, below the report so it can be read
 	// first: Question, then Yes and No.
 	Question *widget.Label
@@ -62,6 +63,8 @@ func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyn
 	r.Log.Wrapping = fyne.TextWrapWord
 	r.Log.TextStyle = fyne.TextStyle{Monospace: true}
 	r.scroll = container.NewVScroll(r.Log)
+	r.Bar = widget.NewProgressBar()
+	r.Bar.Hide()
 	r.Stop = widget.NewButton("Stop", r.stop)
 	r.Close = widget.NewButton("Done", func() {
 		w.SetCloseIntercept(nil)
@@ -77,7 +80,7 @@ func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyn
 	r.showQuestion(false)
 	head := widget.NewLabelWithStyle(title, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	foot := container.NewBorder(nil, nil, r.Stop, container.NewHBox(r.No, r.Yes, r.Close), r.Question)
-	return r, container.NewBorder(container.NewVBox(head, r.Status), foot, nil, nil, r.scroll)
+	return r, container.NewBorder(container.NewVBox(head, r.Status, r.Bar), foot, nil, nil, r.scroll)
 }
 
 // stop stops the task: the album being written is removed, so the drive holds
@@ -113,7 +116,7 @@ func (r *Run) reply(yes bool) {
 func (r *Run) start(task func(ctx context.Context, ui pipeline.UI) error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	r.ctx, r.cancel = ctx, cancel
-	ui := pipeline.UI{Say: r.say, Confirm: r.confirm, Asker: asker{r}, Terms: terms}
+	ui := pipeline.UI{Say: r.say, Confirm: r.confirm, Asker: asker{r}, Terms: terms, Progress: r.progress}
 	// Closing the window mid-task would leave half an album on the drive: ask,
 	// then stop the task and wait for it before closing.
 	r.closing = func() {
@@ -160,6 +163,26 @@ func (r *Run) finish(err error) {
 	default:
 		r.Status.SetText("Finished.")
 	}
+}
+
+// progress shows done of total tracks; a total of 0 hides the bar. Safe
+// from any goroutine.
+func (r *Run) progress(done, total int) { r.bar("Tracks: %d of %d", done, total) }
+
+// reading shows how much of a folder has been read.
+func (r *Run) reading(done, total int) { r.bar("Reading the folder: %d of %d files", done, total) }
+
+func (r *Run) bar(format string, done, total int) {
+	onMain(func() {
+		if total <= 0 {
+			r.Bar.Hide()
+			return
+		}
+		r.Bar.TextFormatter = func() string { return fmt.Sprintf(format, done, total) }
+		r.Bar.Max = float64(total)
+		r.Bar.SetValue(float64(done))
+		r.Bar.Show()
+	})
 }
 
 // say adds to the report; safe from any goroutine.

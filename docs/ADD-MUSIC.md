@@ -109,7 +109,9 @@ If you chose MusicBrainz for the album details, it may ask **Which is it?** for
 an album with several matches: pick yours, or **None of these** to use the
 music's tags.
 
-It then shows each album and track as it's converted and copied. Converting
+It then shows each album and track as it's converted and copied, with a bar at
+the top counting the tracks as they're copied to the drive (it waits while an
+album is converted). Converting
 takes a few seconds a track, so a whole library can take hours: the first time,
 tick just one album. You can use your computer meanwhile, but don't unplug the
 drive.

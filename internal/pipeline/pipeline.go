@@ -81,6 +81,9 @@ type UI struct {
 	Asker idfile.Asker
 	// Terms names the front end's choices in messages; zero is the CLI's.
 	Terms Terms
+	// Progress says how far a task has got: done of total tracks (added, or
+	// converted by shrink). nil shows nothing.
+	Progress func(done, total int)
 }
 
 // Terms name a front end's choices, for messages that say what to change.
@@ -104,6 +107,14 @@ func (t Terms) delete() string {
 }
 func (t Terms) reAdd() string {
 	return cmp.Or(t.ReAdd, "add them again with brennan add --as mp3 --existing replace")
+}
+
+// progress is ui.Progress, or nothing.
+func (ui UI) progress() func(done, total int) {
+	if ui.Progress == nil {
+		return func(int, int) {}
+	}
+	return ui.Progress
 }
 
 // say is ui.Say, or nothing.
@@ -277,7 +288,7 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 			return err
 		}
 	}
-	n, err := write(ctx, say, d, todo, o.Existing, o.Pause, conv, ui.Terms)
+	n, err := write(ctx, say, ui.progress(), d, todo, o.Existing, o.Pause, conv, ui.Terms)
 	var skipped notConverted
 	eject := o.Eject && (err == nil || errors.As(err, &skipped)) // the drive is complete
 	tidy(say, d, eject)

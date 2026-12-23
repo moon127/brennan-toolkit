@@ -68,7 +68,9 @@ Open Brennan Toolkit and click **Shrink music**. The screen has three parts:
 
 Click **Shrink**. Brennan Toolkit reads the folder and lists what it will convert,
 as in step 1 below, then asks below the list before changing anything: read it,
-then click **Yes**. Each track is listed as its copy is made and checked. At the
+then click **Yes**. Each track is listed as its copy is made and checked, with a
+bar at the top counting the tracks. (While it reads the folder, the bar counts
+its files.) At the
 top it says **Finished.**, and the list ends with what was converted. Click
 **Done** to go back.
 

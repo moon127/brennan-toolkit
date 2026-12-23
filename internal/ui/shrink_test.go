@@ -53,6 +53,7 @@ func shrinkFakes(t *testing.T) *fakes {
 	scan := f.env.Scan
 	f.env.Scan = func(ctx context.Context, dir string, opt library.Options) (*library.Library, error) {
 		if opt.Progress == nil {
+			t.Error("the scan shows no progress")
 			opt.Progress = func(library.Progress) {}
 		}
 		return scan(ctx, dir, opt)
@@ -109,6 +110,9 @@ func TestShrinkFlow(t *testing.T) {
 	}
 	if s.Delete.Checked {
 		t.Error("deleting originals is still chosen for the next run")
+	}
+	if !run.Bar.Visible() || run.Bar.Value != 4 || run.Bar.TextFormatter() != "Tracks: 4 of 4" {
+		t.Errorf("progress: %v %v", run.Bar.Visible(), run.Bar.Value)
 	}
 	if _, err := os.Stat(filepath.Join(f.music, "Dido", "No Angel", "01 One.flac")); err != nil {
 		t.Error(err)
@@ -205,6 +209,9 @@ func TestShrinkNoAndStop(t *testing.T) {
 	m.until(t, "the question", s.Run.No.Visible)
 	test.Tap(s.Run.No)
 	m.until(t, "the end", s.Run.Close.Visible)
+	if s.Run.Bar.Visible() {
+		t.Error("the bar still shows the folder's reading")
+	}
 	if s.Run.Status.Text != "Nothing was changed." || !strings.Contains(s.Run.Text(), "Nothing was changed.") {
 		t.Errorf("%q\n%s", s.Run.Status.Text, s.Run.Text())
 	}

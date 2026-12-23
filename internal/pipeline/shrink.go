@@ -241,7 +241,8 @@ func rel(root, path string) string {
 }
 
 // runShrinkJobs converts, reporting each track as it's done, and sums up.
-func runShrinkJobs(ctx context.Context, say func(string, ...any), conv ShrinkConverter, p shrink.Plan, o shrink.Options, terms Terms) error {
+func runShrinkJobs(ctx context.Context, say func(string, ...any), progress func(done, total int), conv ShrinkConverter, p shrink.Plan,
+	o shrink.Options, terms Terms) error {
 	start := time.Now()
 	say("\n")
 	n := len(p.Jobs)
@@ -253,7 +254,11 @@ func runShrinkJobs(ctx context.Context, say func(string, ...any), conv ShrinkCon
 		finished++
 		switch {
 		case errors.Is(r.Err, context.Canceled) && ctx.Err() != nil:
-			return // said once, below
+			return // said once, below; not done, so not counted
+		default:
+			progress(finished, n)
+		}
+		switch {
 		case errors.Is(r.Err, shrink.ErrNotDeleted):
 			// The copy is made and checked; only the delete failed.
 			undeleted++
@@ -414,7 +419,8 @@ func Shrink(ctx context.Context, albums []*library.Album, o shrink.Options, r Sh
 			return nil
 		}
 	}
-	return runShrinkJobs(ctx, say, conv, plan, o, ui.Terms)
+	ui.progress()(0, len(plan.Jobs))
+	return runShrinkJobs(ctx, say, ui.progress(), conv, plan, o, ui.Terms)
 }
 
 func shrinkQuestion(plan shrink.Plan, o shrink.Options) string {

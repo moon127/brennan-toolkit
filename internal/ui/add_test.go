@@ -219,6 +219,9 @@ func TestAddFlow(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "Two.mp3")); err != nil {
 		t.Errorf("not written: %v\n%s", err, run.Text())
 	}
+	if !run.Bar.Visible() || run.Bar.Value != run.Bar.Max || run.Bar.Max != 2 {
+		t.Errorf("progress: %v %v of %v", run.Bar.Visible(), run.Bar.Value, run.Bar.Max)
+	}
 	if !f.ejected || run.Status.Text != "Finished." || !run.Close.Visible() || run.Stop.Visible() {
 		t.Errorf("ejected %v, status %q\n%s", f.ejected, run.Status.Text, run.Text())
 	}

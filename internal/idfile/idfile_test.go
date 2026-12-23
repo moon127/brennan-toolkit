@@ -467,3 +467,40 @@ func TestLookupCareful(t *testing.T) {
 		t.Errorf("defs %v", ask.defs)
 	}
 }
+
+// With Ask, a clear match is still offered as a choice, first and suggested;
+// a year or genre MusicBrainz lacks comes from the tags.
+func TestLookupAskAndTagsFill(t *testing.T) {
+	a := album(2)
+	a.Tracks[1].Info.Tags.Year, a.Tracks[1].Info.Tags.Genre = 2000, "Pop"
+	r := rel(2)
+	r.Year, r.Genre = "", ""
+	mb := &fakeMB{search: []musicbrainz.Candidate{cand("cd", "No Angel", "g", "2000", 2)}, releases: map[string]musicbrainz.Release{"cd": r}}
+	ask := &script{picks: []int{0}}
+	res, err := Lookup(context.Background(), mb, ask, a, a.Parts(), Options{Ask: true})
+	if err != nil || res.Source != FromMusicBrainz || len(ask.questions) != 1 || ask.defs[0] != 0 {
+		t.Fatalf("%+v %v %q", res, err, ask.questions)
+	}
+	if in := res.Infos[0]; in.Year != "2000" || in.Genre != "Pop" {
+		t.Errorf("not filled from the tags: %+v", in)
+	}
+	// Ask with no one to ask: the clear match, as before.
+	if res, err = Lookup(context.Background(), mb, nil, a, a.Parts(), Options{Ask: true}); err != nil || res.Source != FromMusicBrainz {
+		t.Errorf("%+v %v", res, err)
+	}
+}
+
+// With Ask, the release that would have been used is first and suggested,
+// even when MusicBrainz ranks another edition higher.
+func TestLookupAskSuggestsTheAutomaticChoice(t *testing.T) {
+	a := album(2)
+	mb := &fakeMB{search: []musicbrainz.Candidate{cand("late", "No Angel", "g", "2005", 2), cand("early", "No Angel", "g", "1999", 2)},
+		releases: map[string]musicbrainz.Release{"early": rel(2)}}
+	ask := &script{picks: []int{0}}
+	if _, err := Lookup(context.Background(), mb, ask, a, a.Parts(), Options{Ask: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(ask.choices[0][0], "No Angel, Dido, 1999") || mb.asked[1] != "release early" {
+		t.Errorf("%q %v", ask.choices[0], mb.asked)
+	}
+}

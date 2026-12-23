@@ -301,15 +301,19 @@ order, so fix its track numbers first if the order matters.
 
 ### The `id` file
 
-Each album gets an `id` file made from the tags in its tracks: artist and album,
-year and genre (from the first track that has them) and the titles of the tracks
-being copied, in the JB7's own format
+The JB7 shows each album's names, year and genre from a small file called `id`
+in its folder. Each album gets an `id` file made from the tags in its tracks:
+artist and album, year and genre (from the first track that has them) and the
+titles of the tracks being copied, in the JB7's own format
 ([details](HOW-THE-JB7-WORKS.md#the-id-file)). Each disc of a multi-disc set gets
-its own, with ` CD1`, ` CD2` after the album name. A single-disc album that already
-has an `id` file, such as one from a JB7 backup or one you made with
-`brennan idfile`, keeps it exactly as it is, if it's in plain letters and lists
-each track being copied. If some of the album's tracks can't be added, it keeps
-the lines of the tracks that are. Otherwise a new one is made.
+its own, with ` CD1`, ` CD2` after the album name.
+
+A single-disc album that already has an `id` file, such as one from a JB7 backup
+or one you made with `brennan idfile` (or corrected by hand), keeps its details,
+if the file has a line for each of the album's tracks (accents and curly quotes
+are made plain for the JB7). If
+some of the album's tracks can't be added, only the lines of the tracks that are
+go with it. Otherwise a new one is made from the tags.
 
 If your tags are missing or wrong (vinyl recordings often are), add
 `--id-files musicbrainz` to look each album up in MusicBrainz, the free online

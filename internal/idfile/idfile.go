@@ -6,6 +6,7 @@
 package idfile
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -60,7 +61,8 @@ func Fallback(a *library.Album, part library.Part) device.Info {
 }
 
 // FromRelease is each part's details from a MusicBrainz release: its
-// artist, title, year and genre, and the track titles of the matching disc.
+// artist, title, year and genre (the tags' where MusicBrainz has none), and
+// the track titles of the matching disc.
 // Tracks are matched by their place in the whole album, so a part with tracks
 // left out (copy-protected, say) still gets each track's own title. A part
 // whose disc isn't found, or has a different number of tracks from the album,
@@ -80,8 +82,9 @@ func FromRelease(a *library.Album, parts []library.Part, r musicbrainz.Release, 
 	}
 	whole := a.Parts()
 	for i, p := range parts {
+		tags := Tags(a, p)
 		in := device.Info{Artist: pick(r.Artist, a.Artist), Title: partTitle(pick(r.Title, a.Title), p.Disc),
-			Year: r.Year, Genre: r.Genre, Compilation: r.Compilation}
+			Year: cmp.Or(r.Year, tags.Year), Genre: cmp.Or(r.Genre, tags.Genre), Compilation: r.Compilation}
 		var all []*library.Track // the whole album's tracks for this part, left-out ones too
 		for _, w := range whole {
 			if w.Disc == p.Disc {
@@ -223,6 +226,9 @@ type Options struct {
 	// Fallback: when nothing is chosen, offer the fallback details (ID-6).
 	// Without it, the album is Skipped, for the caller to use its tags.
 	Fallback bool
+	// Ask: show the releases found even when one is a clear match, to choose
+	// another (it needs an Asker).
+	Ask bool
 }
 
 // Lookup finds the album on MusicBrainz (ID-4). One release with the album's
@@ -252,8 +258,9 @@ func Lookup(ctx context.Context, mb Finder, ask Asker, a *library.Album, parts [
 			exact = append(exact, c)
 		}
 	}
-	if c, ok := clear(exact); ok {
-		return use(ctx, mb, a, parts, c.ID, o)
+	auto, ok := clear(exact)
+	if ok && (!o.Ask || ask == nil) {
+		return use(ctx, mb, a, parts, auto.ID, o)
 	}
 	if ask == nil {
 		return Result{Source: Skipped, Note: "MusicBrainz has no single match, and there's no one at the keyboard to choose"}, nil
@@ -269,6 +276,10 @@ func Lookup(ctx context.Context, mb Finder, ask Asker, a *library.Album, parts [
 		fits := func(c musicbrainz.Candidate) bool { return Same(c.Title, a.Title) && wanted(c, a) }
 		list := slices.Clone(cs)
 		slices.SortStableFunc(list, func(x, y musicbrainz.Candidate) int { return boolInt(!fits(x)) - boolInt(!fits(y)) })
+		if ok { // --ask: the release that would have been used comes first
+			i := slices.IndexFunc(list, func(c musicbrainz.Candidate) bool { return c.ID == auto.ID })
+			list = append([]musicbrainz.Candidate{auto}, slices.Delete(list, i, i+1)...)
+		}
 		i, err := ask.Pick(fmt.Sprintf("Which release is %s?", title), labels(list), suggest(fits(list[0])))
 		if err != nil {
 			return Result{}, err

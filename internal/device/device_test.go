@@ -272,3 +272,14 @@ func TestShows(t *testing.T) {
 		t.Error("without ASCIIOnly, Cyrillic isn't shown")
 	}
 }
+
+func TestInfoLine(t *testing.T) {
+	p := JB7()
+	for in, want := range map[string]string{
+		"\ufeffBrit\u2028pop\t ": "Brit pop", "  ": "stand-in", "Bj\u00f6rk  /\rX": "Bjork / X",
+	} {
+		if got := p.InfoLine(in, "stand-in"); got != want {
+			t.Errorf("InfoLine(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

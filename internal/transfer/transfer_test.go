@@ -111,6 +111,32 @@ func TestMakeKeepsTheSourcesIDFile(t *testing.T) {
 		len(plan.Items[0].Part.Tracks) != 1 {
 		t.Fatalf("plan = %+v", plan)
 	}
+	// Edited in a text editor that added a byte-order mark and curly quotes,
+	// and an accent: spelled in plain ASCII, not refused.
+	if err := os.WriteFile(filepath.Join(dir, "id"), []byte("\ufeffVarious / Ladykillers\n\nBritpop\nGarbage / Don’t Cry, Café\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(Make([]*library.Album{a}, device.JB7(), Options{}).Items[0].Album.Info); got !=
+		"Various / Ladykillers\r\r\n\r\r\nBritpop\r\r\nGarbage / Don't Cry, Cafe\r\r\n" {
+		t.Errorf("edited id = %q", got)
+	}
+	// Edited by hand with an empty title line, a CR inside a line and extra
+	// spaces: cleaned as made ones are.
+	if err := os.WriteFile(filepath.Join(dir, "id"), []byte("\r\n1996\r\nBrit\rpop\r\n  Garbage  /  Stupid Girl \r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(Make([]*library.Album{a}, device.JB7(), Options{}).Items[0].Album.Info); got !=
+		"Unknown Artist / Unknown Album\r\r\n1996\r\r\nBrit pop\r\r\nGarbage / Stupid Girl\r\r\n" {
+		t.Errorf("cleaned id = %q", got)
+	}
+	// Edited by hand, saved with LF endings and a tab: written with CR CR LF.
+	if err := os.WriteFile(filepath.Join(dir, "id"), []byte("Various / Ladykillers\n1996\nBrit\tpop\nGarbage / Stupid Girl\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(Make([]*library.Album{a}, device.JB7(), Options{}).Items[0].Album.Info); got !=
+		"Various / Ladykillers\r\r\n1996\r\r\nBrit pop\r\r\nGarbage / Stupid Girl\r\r\n" {
+		t.Errorf("hand-edited id = %q", got)
+	}
 	if it := Make([]*library.Album{a}, device.JB7(), Options{NoInfo: true}).Items[0]; it.Album.Info != nil || it.KeptInfo {
 		t.Error("--id-files none wrote an info file")
 	}
@@ -199,26 +225,30 @@ func TestMakeLeavesOutTracks(t *testing.T) {
 	}
 }
 
-// An info file is kept only when it fits the album.
-func TestFits(t *testing.T) {
-	p := device.JB7()
-	for in, want := range map[string]bool{
-		"A / B\r\r\n\r\r\n\r\r\nOne\r\r\n": true,
-		"A / B\n1999\nPop\nOne\n":          true,
-		"A / B\n1999\nPop\nOne\nTwo\n":     false,
-		"Björk / B\n\n\nOne\n":             false,
-		"":                                 false,
+// An info file is kept only when it fits the album, and Unfit says why not.
+func TestUnfit(t *testing.T) {
+	for in, want := range map[string]string{
+		"A / B\r\r\n\r\r\n\r\r\nOne\r\r\n": "",
+		"A / B\n1999\nPop\nOne\n":          "",
+		"\ufeffBjörk / Don’t\n\n\nOne\n":   "",
+		"A / B\n1999\nPop\nOne\nTwo\n":     "it has 5 lines, and the album needs 4",
+		"A / B\n1999\nOne\n":               "it has 3 lines, and the album needs 4",
+		"A / B\r\r\rOne\r":                 "it has 1 line,",
+		"A / B\n\n\n\xe9t\xe9\n":           "isn't saved as UTF-8",
+		"":                                 "it's empty",
 	} {
-		if got := fits([]byte(in), 1, p); got != want {
-			t.Errorf("fits(%q) = %v", in, got)
+		if got := Unfit([]byte(in), 1); want == "" && got != "" || want != "" && !strings.Contains(got, want) {
+			t.Errorf("Unfit(%q) = %q, want %q", in, got, want)
 		}
 	}
-	p.ASCIIOnly = false
-	if !fits([]byte("Björk / B\n\n\nOne\n"), 1, p) {
-		t.Error("non-ASCII refused without ASCIIOnly")
+	if got := Unfit(make([]byte, 2<<20), 1); got != "it's over 1 MB" {
+		t.Error(got)
 	}
-	if fits(make([]byte, 2<<20), 1, p) {
-		t.Error("a huge file kept")
+	if got := Unfit([]byte("A\n\n\n"), 2); !strings.Contains(got, "each of its 2 tracks") {
+		t.Error(got)
+	}
+	if got := Unfit([]byte("A\n\n\nx\n"), 2); !strings.Contains(got, "1 track") && !strings.Contains(got, "2 tracks") {
+		t.Error(got)
 	}
 }
 

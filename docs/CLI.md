@@ -253,10 +253,12 @@ plain ASCII (with `?` for characters it can't spell), every line ending
 `CR CR LF`. The year and genre come from the first track that has each, and the
 track lines list only the tracks being written. Each disc's album line ends
 ` CDn`. A single-disc album whose folder already holds an `id` file (a JB7 backup)
-keeps it as it is, if it's plain ASCII, under 1 MB, and has three header lines and
-one line per track being written. If it has a line for each of the album's tracks
-and some are left out, its header and the lines of the tracks being written are
-kept. Otherwise a new one is made. `--id-files`
+keeps it, if it's UTF-8 text under 1 MB with three header lines and one line per
+track of the album: its header and the lines of the tracks being written (all of
+them, unless some are left out) are written again as made ones are (plain ASCII,
+single spaces, `Unknown Artist / Unknown Album` or `Unknown Track` for an empty
+line, `CR CR LF` endings), so a file edited by hand is safe. Otherwise a new one
+is made, and `idfile` says why the file wasn't used. `--id-files`
 chooses where new ones come from.
 
 | Option | Default | What it does |
@@ -348,8 +350,10 @@ Makes an `id` file in each album's folder on the computer, which `add` then copi
 to the JB7 with the album. Guide:
 [Get the right album details on your JB7](ALBUM-DETAILS.md).
 
-Each FOLDER is scanned as `scan` does (with `--kind auto`); an album found twice
-is done once. An album whose folder already holds a file called `id` keeps it.
+Each FOLDER is scanned as `scan` does (always with `--kind auto`); an album
+found twice is done once. An album whose folder already holds a file called `id`
+keeps it; if `add` wouldn't use the file (see *The `id` file*, and a folder of
+several discs), `idfile` says why. There's no `--json` output yet.
 A folder holding several discs is left alone, since each disc needs its own
 `id` file on the JB7: `add --id-files musicbrainz` makes those. A FOLDER on a
 JB7 drive is refused, as for `shrink`. The file is new, never written over one:
@@ -368,20 +372,25 @@ earliest. Otherwise, at a terminal, it asks:
 
 1. which of the search results (those with the album's title and tracks first);
 2. else, an artist to search for (Enter takes the one shown, `-` stops), which
-   of the artists found, and which of their albums (up to 100; those with the
-   right number of tracks first);
+   of the artists found, and which of their albums and EPs (up to 300, oldest
+   first; those with the right number of tracks first);
 3. else, whether to use the tags with year `1970` and genre `Unknown` where they
    have none.
 
-In each list, Enter takes the first entry if it has the album's tracks (and
-title), else none. Answering no to the last question writes nothing for the album. With no terminal (standard
-input isn't one), an album without a release to use is skipped. The year is the
-album's first release (from its release group), else the release's own. The
+In the release lists, Enter takes the first entry if it has the album's tracks
+(and title), else none; in the artist list, the first artist; at the last
+question, yes. Answering no to it writes nothing for the album. `--ask` shows
+the first list even when a release would be used without asking. With no
+terminal (standard input isn't one), an album without a release to use is
+skipped: listed as `no id file written`, and not an error (the exit code stays
+`0`). The year is the
+album's first release (from its release group), else the release's own, else the
+tags'. The
 genre is the one with the most votes from the release group's genres, then the
 release's genres, then the release group's tags, then the release's tags (ties go
 alphabetically); tags that aren't genres (`compilation`, `live`, `soundtrack`,
 `various`, …) and names that aren't plain ASCII are skipped, and the first letter
-is made a capital. A compilation is a release credited to Various Artists, or
+is made a capital; with none, the tags' genre. A compilation is a release credited to Various Artists, or
 whose tracks are by several artists other than the release's. A release whose
 disc has a different number of tracks from the album keeps the album's own track
 lines and the release's other details, and says so; so does one whose tracks
@@ -401,7 +410,8 @@ be reached or stays busy, `idfile` stops, keeping the files already written.
 | Option | Default | What it does |
 |---|---|---|
 | `--source SOURCE` | `tags` | Where the details come from: `tags` (as `add` makes them) or `musicbrainz` |
-| `--dry-run` | off | Shows each `id` file that would be written, and writes nothing (MusicBrainz is still asked) |
+| `--dry-run` | off | Shows each `id` file that would be written, and writes nothing (MusicBrainz is still asked, and so are you) |
+| `--ask` | off | With `--source musicbrainz`: shows the releases found even when one would be used without asking, to choose another. Needs a terminal |
 | `--ffmpeg LOCATION` | found by itself | As for `scan` |
 
 An album that couldn't be looked up for another reason, or whose `id` file

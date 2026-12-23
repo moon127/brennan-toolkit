@@ -33,7 +33,7 @@ Terms used in these docs, in a line each.
 | **FLAC** | A lossless, compressed audio format. Good for keeping your master copies; the JB7 can't play it. |
 | **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
-| **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. |
+| **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names. Brennan Toolkit makes it for you. |
 | **JB7 backup** | A USB drive the JB7 has backed music up to: a `hardfi` folder holding a folder per album. |
 | **JSON** | A text format for data that programs read, used by `brennan scan --json`. |
 | **LAME** | The MP3 encoder inside ffmpeg that Brennan Toolkit uses. |
@@ -43,7 +43,7 @@ Terms used in these docs, in a line each.
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
-| **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details. |
+| **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details. Free to use, with no account. |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
 | **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |
 | **Original** | The file you started with, as opposed to the copy converted from it. Brennan Toolkit deletes an original only when you ask it to, and only once the copy is checked. |
@@ -54,7 +54,7 @@ Terms used in these docs, in a line each.
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |
-| **Tags** | The details stored inside a music file: title, artist, album, track number and so on. |
+| **Tags** | The details stored inside a music file: title, artist, album, track number and so on. You can see them in your music app (in the Music app: select a track, then Get Info). Some files, such as WAV recordings, have few or none. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
 | **VinylStudio** | A program for recording vinyl and tapes into music files, one folder per album. |
 | **WAV** | Uncompressed audio. The JB7 plays WAV at CD quality, which takes about four times the space of 320k MP3 (about 10 MB a minute). |

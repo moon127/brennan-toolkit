@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
@@ -173,7 +174,7 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 			dir := dirs.ClaimDir(p.AlbumDir(device.Album{Artist: a.Artist, Title: a.Title,
 				Compilation: a.Compilation, Disc: part.Disc, Suffix: a.Suffix}))
 			fs, conv := files(a, part, p, opt)
-			in, kept := info(a, part, len(parts), len(left) == 0, p, opt)
+			in, kept := info(a, part, len(parts), p, opt)
 			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir, Info: in, Files: fs}, Convert: conv,
 				Part: part, KeptInfo: kept}
 			if i == 0 {
@@ -331,48 +332,77 @@ func files(a *library.Album, part library.Part, p device.Profile, opt Options) (
 }
 
 // info is the part's info file: the source's own, when it's a single-disc
-// album with all its tracks whose info file fits (a JB7 backup's id file, kept
-// as the JB7 wrote it), or one made from the tags (ID-1, ID-3).
-func info(a *library.Album, part library.Part, parts int, whole bool, p device.Profile, opt Options) ([]byte, bool) {
+// album whose info file fits (a JB7 backup's id file, or one made with
+// brennan idfile, perhaps edited by hand), with only the lines of the tracks
+// being written; or one made from the tags (ID-1, ID-3).
+func info(a *library.Album, part library.Part, parts int, p device.Profile, opt Options) ([]byte, bool) {
 	if p.IDFile == "" || opt.NoInfo {
 		return nil, false
 	}
 	if parts == 1 {
-		if b, err := os.ReadFile(filepath.Join(a.Dir, p.IDFile)); err == nil {
-			if whole && fits(b, len(part.Tracks), p) {
-				return b, true
-			}
-			if !whole && fits(b, len(a.Tracks), p) {
-				return keepLines(b, a, part, p), true
-			}
+		if b, err := os.ReadFile(filepath.Join(a.Dir, p.IDFile)); err == nil && Unfit(b, len(a.Tracks)) == "" {
+			return keepLines(b, a, part, p), true
 		}
 	}
 	return p.IDText(idfile.Tags(a, part)), false
 }
 
 // keepLines is an album's own info file (with a line for each of its tracks)
-// cut to the tracks being written, when some are left out: its three header
-// lines, then the line of each track in part.
+// cut to the tracks being written: its three header lines, then the line of
+// each track in part. Each line is cleaned as IDText cleans the lines it makes
+// (Profile.InfoLine: plain ASCII, single spaces, stand-ins for an empty album
+// or track line) and written with the profile's line end (the JB7's CR CR LF,
+// whatever a text editor saved it with).
 func keepLines(b []byte, a *library.Album, part library.Part, p device.Profile) []byte {
-	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(b), "\r", ""), "\n"), "\n")
-	keep := slices.Clone(lines[:3])
+	lines := infoLines(b)
+	keep := []string{
+		p.InfoLine(lines[0], device.UnknownArtist+" / "+device.UnknownAlbum),
+		p.InfoLine(lines[1], ""),
+		p.InfoLine(lines[2], ""),
+	}
 	for _, t := range part.Tracks {
 		if i := slices.Index(a.Tracks, t); i >= 0 {
-			keep = append(keep, lines[3+i])
+			keep = append(keep, p.InfoLine(lines[3+i], device.UnknownTrack))
 		}
 	}
 	return []byte(strings.Join(keep, p.LineEnd) + p.LineEnd)
 }
 
-// fits: an info file to keep as it is: plain ASCII when the profile needs it,
-// with the three header lines and one line per track.
-func fits(b []byte, tracks int, p device.Profile) bool {
-	if len(b) == 0 || len(b) > 1<<20 {
-		return false
+// infoLines splits an info file at its line ends (LF, with any CRs before it:
+// the JB7's CR CR LF, Windows' CR LF, or plain LF), leaving out blank lines at
+// the end. A CR inside a line stays, for InfoLine to make a space.
+func infoLines(b []byte) []string {
+	lines := strings.Split(strings.TrimRight(string(b), "\r\n"), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, "\r")
 	}
-	if p.ASCIIOnly && strings.IndexFunc(string(b), func(r rune) bool { return r >= 0x80 }) >= 0 {
-		return false
+	return lines
+}
+
+// Unfit says why an album's own info file can't be used for it, or "" when it
+// can: it must be UTF-8 text under 1 MB with the three header lines and one line
+// per track (tracks: the album's number of tracks). Its text needn't be plain
+// ASCII: keepLines spells it so for a player that needs it.
+func Unfit(b []byte, tracks int) string {
+	switch n := len(infoLines(b)); {
+	case len(b) == 0:
+		return "it's empty"
+	case len(b) > 1<<20:
+		return "it's over 1 MB"
+	case !utf8.Valid(b):
+		return "it isn't saved as UTF-8 text (choose UTF-8 when saving it in a text editor)"
+	case n != 3+tracks:
+		return fmt.Sprintf("it has %s, and the album needs %d: the artist and album, the year, the genre "+
+			"(those two lines may be empty, but must be there), then one line for each of its %s",
+			count(n, "line"), 3+tracks, count(tracks, "track"))
 	}
-	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(b), "\r", ""), "\n"), "\n")
-	return len(lines) == 3+tracks
+	return ""
+}
+
+// count: "1 track", "2 tracks".
+func count(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
 }

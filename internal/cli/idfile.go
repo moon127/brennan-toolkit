@@ -30,6 +30,7 @@ var idfileEnv = struct {
 type idfileFlags struct {
 	source string
 	dryRun bool
+	ask    bool
 	ffmpeg string
 }
 
@@ -57,6 +58,7 @@ you're asked to choose. An album that already has an id file keeps it.`,
 	}
 	cmd.Flags().StringVar(&f.source, "source", "tags", "where the details come from: `SOURCE` = tags or musicbrainz")
 	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "show the id files without writing them")
+	cmd.Flags().BoolVar(&f.ask, "ask", false, "with --source musicbrainz, show the releases found even when one is a clear match, to choose another")
 	cmd.Flags().StringVar(&f.ffmpeg, "ffmpeg", "", "use the ffmpeg and ffprobe at `LOCATION` (their folder, or the ffmpeg program)")
 	return cmd
 }
@@ -64,6 +66,12 @@ you're asked to choose. An album that already has an id file keeps it.`,
 func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reader, stdout, stderr io.Writer) error {
 	if f.source != "tags" && f.source != "musicbrainz" {
 		return fmt.Errorf("--source %q: use %s", f.source, strings.Join(idSources, " or "))
+	}
+	if f.ask && f.source != "musicbrainz" {
+		return errors.New("--ask is for choosing a release: use it with --source musicbrainz")
+	}
+	if f.ask && !addEnv.interactive(stdin) {
+		return errors.New("--ask needs someone at the keyboard to choose: run it in a terminal window")
 	}
 	for i, dir := range dirs {
 		if err := checkFolder(dir); err != nil {
@@ -116,7 +124,18 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 		a, name := x.a, albumName(x.a, x.root)
 		parts := a.Parts()
 		switch {
+		case idfile.Exists(a.Dir, p) && len(parts) > 1:
+			say("%s: has an id file, but holds %d discs in one folder, so brennan add won't use it: it makes one for each disc\n",
+				name, len(parts))
+			continue
 		case idfile.Exists(a.Dir, p):
+			if b, err := os.ReadFile(filepath.Join(a.Dir, p.IDFile)); err == nil {
+				if why := transfer.Unfit(b, len(a.Tracks)); why != "" {
+					say("%s: already has an id file, but brennan add won't use it: %s. Correct it, or delete it to make a new one\n",
+						name, why)
+					continue
+				}
+			}
 			say("%s: already has an id file, so it's kept (delete it to make a new one)\n", name)
 			continue
 		case len(parts) > 1:
@@ -126,7 +145,7 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 		}
 		in, from := idfile.Tags(a, parts[0]), "its tags"
 		if mb != nil {
-			r, err := idfile.Lookup(ctx, mb, ask, a, parts, idfile.Options{Shows: p.Shows, Fallback: true})
+			r, err := idfile.Lookup(ctx, mb, ask, a, parts, idfile.Options{Shows: p.Shows, Fallback: true, Ask: f.ask})
 			if err != nil {
 				if ctx.Err() != nil || errors.Is(err, errNoAnswer) {
 					return cmp.Or(ctx.Err(), err)
@@ -176,6 +195,14 @@ func describe(r idfile.Result) string {
 	switch r.Source {
 	case idfile.FromMusicBrainz:
 		s := "MusicBrainz (" + strings.Join(nonEmpty(r.Release.Title, r.Release.Artist, r.Release.Year, r.Release.Genre), ", ") + ")"
+		switch {
+		case r.Release.Year == "" && r.Release.Genre == "":
+			s += ", with the year and genre from its tags"
+		case r.Release.Year == "":
+			s += ", with the year from its tags"
+		case r.Release.Genre == "":
+			s += ", with the genre from its tags"
+		}
 		if r.Note != "" {
 			s += "; " + r.Note
 		}

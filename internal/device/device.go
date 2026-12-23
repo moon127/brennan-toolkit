@@ -252,6 +252,24 @@ func (p Profile) Shows(s string) bool {
 	return p.part(s, "") != ""
 }
 
+// InfoLine is s as one line of an info file: mended (FixEncoding), in plain
+// ASCII when the profile needs it, with line breaks, control and format
+// characters (a byte-order mark, say) and runs of spaces made single spaces,
+// trimmed; standIn when nothing is left.
+func (p Profile) InfoLine(s, standIn string) string {
+	// Spacing first, so a line separator or byte-order mark isn't spelled "?".
+	s = strings.Join(strings.FieldsFunc(layout.FixEncoding(s), func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
+	}), " ")
+	if p.ASCIIOnly {
+		s = strings.TrimSpace(layout.ASCII(s, "?"))
+	}
+	if s == "" {
+		return standIn
+	}
+	return s
+}
+
 // IDText is the album's IDFile, byte for byte as the JB7 writes its own (ID-1,
 // plan §2.0.1): "Artist / Album" (or "Various / Album"), year, genre, then one
 // line per track ("Track Artist / Title" on a compilation), every line ending
@@ -261,19 +279,7 @@ func (p Profile) IDText(in Info) []byte {
 	if p.IDFile == "" {
 		return nil
 	}
-	text := func(s, standIn string) string {
-		s = layout.FixEncoding(s)
-		if p.ASCIIOnly {
-			s = layout.ASCII(s, "?")
-		}
-		s = strings.Join(strings.FieldsFunc(s, func(r rune) bool {
-			return unicode.IsSpace(r) || unicode.IsControl(r)
-		}), " ")
-		if s == "" {
-			return standIn
-		}
-		return s
-	}
+	text := p.InfoLine
 	artist := text(in.Artist, UnknownArtist)
 	if in.Compilation {
 		artist = p.VariousArtists

@@ -410,3 +410,62 @@ func (c *countingFinder) Search(context.Context, string, string) ([]musicbrainz.
 	c.n++
 	return nil, c.err
 }
+
+func TestIDFileAskFlag(t *testing.T) {
+	root := idLibrary(t)
+	useFinder(t, &fakeFinder{
+		search:   []musicbrainz.Candidate{{ID: "r", Title: "No Angel", Artist: "Dido", Tracks: 3, Discs: []int{3}}},
+		releases: map[string]musicbrainz.Release{"r": noAngel},
+	})
+	dido := filepath.Join(root, "Dido")
+	if _, err := idRun(t, []string{dido}, idfileFlags{source: "tags", ask: true}, ""); err == nil || !strings.Contains(err.Error(), "--source musicbrainz") {
+		t.Errorf("%v", err)
+	}
+	if _, err := idRun(t, []string{dido}, idfileFlags{source: "musicbrainz", ask: true}, ""); err == nil || !strings.Contains(err.Error(), "terminal") {
+		t.Errorf("%v", err)
+	}
+	addEnv.interactive = func(io.Reader) bool { return true }
+	out, err := idRun(t, []string{dido}, idfileFlags{source: "musicbrainz", ask: true, dryRun: true}, "\n")
+	if err != nil || !strings.Contains(out, "Which release is") || !strings.Contains(out, "[1]: ") || !strings.Contains(out, "| Downtempo") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// An id file that no longer fits the album is pointed out.
+func TestIDFileStale(t *testing.T) {
+	root := idLibrary(t)
+	if err := os.WriteFile(filepath.Join(root, "Dido", "No Angel", "id"), []byte("Dido / No Angel\r\r\n\r\r\n\r\r\nOne\r\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := idRun(t, []string{filepath.Join(root, "Dido")}, idfileFlags{source: "tags"}, "")
+	if err != nil || !strings.Contains(out, "brennan add won't use it: it has 4 lines, and the album needs 6") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// A folder of several discs: its id file isn't called kept, as add won't use it.
+func TestIDFileDiscsWithIDFile(t *testing.T) {
+	root := idLibrary(t)
+	if err := os.WriteFile(filepath.Join(root, "Abba", "Gold", "id"), []byte("Abba / Gold\r\r\n\r\r\n\r\r\nSOS\r\r\nWaterloo\r\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := idRun(t, []string{filepath.Join(root, "Abba")}, idfileFlags{source: "tags"}, "")
+	if err != nil || strings.Contains(out, "kept") || !strings.Contains(out, "holds 2 discs in one folder, so brennan add won't use it") {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+func TestDescribe(t *testing.T) {
+	r := idfile.Result{Source: idfile.FromMusicBrainz, Release: musicbrainz.Release{Title: "T", Artist: "A"}}
+	for year, want := range map[string]string{"": "MusicBrainz (T, A), with the year and genre from its tags",
+		"1999": "MusicBrainz (T, A, 1999), with the genre from its tags"} {
+		r.Release.Year = year
+		if got := describe(r); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+	r.Release.Year, r.Release.Genre = "", "Pop"
+	if got := describe(r); got != "MusicBrainz (T, A, Pop), with the year from its tags" {
+		t.Error(got)
+	}
+}

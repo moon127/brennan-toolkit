@@ -227,13 +227,16 @@ Dry run: nothing was changed. Run again without --dry-run to convert them.
 - **To convert** lists each album folder, how many tracks it has to convert, and
   about how big they'll be. The sizes are estimates until the copies are made:
   24-bit vinyl recordings usually save less than CD-quality ones. If some copies
-  would be bigger than their originals (AAC at 256k made MP3 at 320k, say), a
-  **Note** or **Warning** under the total says so, and what to change: usually a
-  lower `--bitrate` (it suggests one near your tracks' own), or `--from lossless`.
+  would be noticeably bigger than their originals (for example, AAC tracks at
+  256k becoming MP3s at 320k), a **Note** under the total says how many. It's a
+  **Warning** if the copies would take more room in total than the originals.
+  Either way it says what to change: usually a lower `--bitrate` (it suggests
+  one near your tracks' own), or `--from lossless` to convert only the lossless
+  tracks.
 - **Already converted** (if shown) counts tracks with a file of their copy's name
   already beside them, usually from an earlier run. They're skipped.
 - **Left out** (if shown) lists tracks that can't be converted, and why, and
-  leaves them as they are. For example: copy-protected tracks (counted per album,
+  leaves them as they are. For example: copy-protected tracks (one line per album, with how many,
   when there are several); damaged files that can't be read; music videos; 32-bit
   or floating-point WAVs (some recording programs make these), which FLAC can't
   hold exactly. When you make FLAC with `--from all`, your AAC tracks are

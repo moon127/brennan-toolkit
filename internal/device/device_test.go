@@ -49,6 +49,19 @@ func TestByID(t *testing.T) {
 	}
 }
 
+// The same players over the network: their share's top is the music folder.
+func TestB2Share(t *testing.T) {
+	p, ok := ByID("b2-share")
+	b2 := B2()
+	if !ok || !p.Share || len(p.MusicDir) != 0 || p.MakeMusicDir || p.MaxDrive != 0 || p.MBR || p.MusicPath("music") != "music" ||
+		p.Name != b2.Name || p.Cover != b2.Cover || p.Numbered != b2.Numbered || !strings.Contains(p.Load, "Scan Disk") || b2.Share {
+		t.Errorf("%+v", p)
+	}
+	if p.AlbumDir(Album{Artist: "Dido", Title: "No Angel"}) != b2.AlbumDir(Album{Artist: "Dido", Title: "No Angel"}) {
+		t.Error("named apart from a USB drive's")
+	}
+}
+
 func TestJB7AlbumDir(t *testing.T) {
 	tests := []struct {
 		name string

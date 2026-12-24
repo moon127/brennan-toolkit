@@ -19,7 +19,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 |---|---|
 | `brennan` | Opens the app |
 | `brennan scan FOLDER` | Reports what's in a music folder. Changes nothing |
-| `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order (or, with `--device b2`, a B2, B3, B3+ or BB1 drive) |
+| `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order (or, with `--device b2`, a B2, B3, B3+ or BB1 drive; with `--device b2-share`, one of those players over the network) |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
 | `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album, and with `--apply` fixes them (FLAC, MP3, M4A and AIFF), with an undo |
@@ -280,7 +280,7 @@ chooses where new ones come from.
 | Option | Default | What it does |
 |---|---|---|
 | `--to DRIVE` | required | The player's drive |
-| `--device PLAYER` | `jb7` | The player the drive is for: `jb7`, or `b2` (`b3`, `b3+` and `bb1` mean the same) for a Brennan B2, B3, B3+ or BB1 (see [For a B2, B3, B3+ or BB1](#for-a-b2-b3-b3-or-bb1) below) |
+| `--device PLAYER` | `jb7` | The player the drive is for: `jb7`, or `b2` (`b3`, `b3+` and `bb1` mean the same) for a Brennan B2, B3, B3+ or BB1 (see [For a B2, B3, B3+ or BB1](#for-a-b2-b3-b3-or-bb1) below), or `b2-share` for one of those over the network (see [Over the network](#over-the-network)) |
 | `--dry-run` | off | Shows what would be added, and writes nothing |
 | `--yes`, `-y` | off | Doesn't ask before writing, or anything else (with `--id-files musicbrainz`, albums without a clear match get their tags). Without it, `add` asks on the terminal, and fails with exit code 1 when standard input isn't a terminal (piping `y` in doesn't work: use `--yes`) |
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
@@ -378,6 +378,43 @@ What's different from the JB7:
   shows it in the album's name.
 - **Ejecting.** `brennan eject DRIVE --device b2` tidies and ejects the drive, as
   `--eject` does.
+
+### Over the network
+
+With `--device b2-share`, `add` writes straight onto the player, through the
+network share its NAS mode offers (*Settings > Maintenance > Start NAS*): an SMB
+share called `music`, with the name `root` and the password `brennan`. Connect
+to it first (on a Mac, Finder's *Go > Connect to Server*, `smb://ADDRESS/music`),
+then give the share as `DRIVE`:
+
+```
+brennan add ~/Music/iTunes --to /Volumes/music --device b2-share
+```
+
+The share's top is the player's music folder, so albums go in `Dido/No Angel/`,
+named as above. What's different from `--device b2`:
+
+- `DRIVE` must be the player's share: on a network drive (SMB, or NFS), called
+  `music` (another computer's or a NAS's share is refused, as albums would go
+  there), and the share itself, not a folder in it. On
+  Linux, that's where you mounted it, or for a share opened in GNOME's Files,
+  `/run/user/1000/gvfs/smb-share:server=ADDRESS,share=music` (`1000` being your
+  user number, from `id -u`). It isn't checked for FAT32, size or partition scheme.
+- Each album is written into `.Brennan Toolkit unfinished album` followed by a
+  code for the run (so two computers adding at once don't meet), at the share's
+  top but hidden, as the player lists the folders there as artists, and moved
+  into place once whole. One left by a run that was cut off is removed by a later
+  run once it's a day old. macOS's SMB client leaves a `._` file beside each file
+  and folder it writes: each is removed as it's made, and at the end the share's
+  top is tidied, but not the rest of the player's library.
+- With `--existing replace`, the player's own copy of an album is deleted, even
+  one it copied from a CD, and yours written in its place: the plan says
+  `deletes the player's own copy` beside each.
+- There's nothing to eject: `--eject` is refused, and so is
+  `brennan eject --device b2-share`. Instead, on the player, run *Settings >
+  Maintenance > Scan Disk*: albums appear only after it. `--existing replace`
+  replaces an album on the player itself, so there's no need to delete it first.
+- Free space is the player's, as the share reports it.
 
 ## `brennan shrink FOLDER`
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -25,7 +26,7 @@ func newEjectCmd() *cobra.Command {
 			return runEject(cmd.Context(), args[0], player, cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
-	cmd.Flags().StringVar(&player, "device", "jb7", deviceHelp)
+	cmd.Flags().StringVar(&player, "device", "jb7", "the `PLAYER` the drive is for: jb7, or b2 for a B2, B3, B3+ or BB1")
 	return cmd
 }
 
@@ -33,6 +34,9 @@ func runEject(ctx context.Context, path, player string, stdout, stderr io.Writer
 	p, err := deviceFlag(player)
 	if err != nil {
 		return err
+	}
+	if p.Share {
+		return errors.New("a network share isn't ejected: there's nothing to unplug (run Scan Disk on the player to see the albums added)")
 	}
 	warn := func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, format, a...) }
 	session, err := pipeline.Open(path, p, true, warn)

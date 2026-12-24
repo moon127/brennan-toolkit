@@ -21,6 +21,33 @@ var linuxFS = map[uint32]string{
 	0x9123683e: "btrfs",
 	0x58465342: "xfs",
 	0x01021994: "tmpfs",
+	0xff534d42: "cifs", // an SMB share (mount -t cifs)
+	0xfe534d42: "smb2",
+	0x517b:     "smbfs",
+	0x6969:     "nfs",
+}
+
+// shareVolume names the network share holding path: SMB or NFS (from the
+// mount's source, //player/music), or a share GNOME's file manager opened (gvfs,
+// a FUSE folder named smb-share:server=…,share=music); "" when it's on a disk of
+// this computer's.
+func shareVolume(path string) (string, error) {
+	fs, _, err := volumeInfo(path)
+	if err != nil || !networkFS(fs, path) {
+		return "", err
+	}
+	if fs == "fuse" {
+		return gvfsShareName(path), nil
+	}
+	abs, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.ReadFile(mountInfo)
+	if err != nil {
+		return "", err
+	}
+	return shareFromSource(mountSource(string(info), abs)), nil
 }
 
 // volumeInfo: the file system holding path ("vfat" for FAT), and the bytes free.

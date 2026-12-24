@@ -81,7 +81,7 @@ func NewHome(a fyne.App, env Env) *Home {
 // addLabel is the Add button's name, for the player last added to.
 func addLabel(env Env) string {
 	if env.Settings != nil {
-		if saved, err := env.Settings.Load(); err == nil && saved.Add.Device == "b2" {
+		if saved, err := env.Settings.Load(); err == nil && saved.Add.Device != "" && saved.Add.Device != "jb7" {
 			return "Add music to my B2, B3, B3+ or BB1"
 		}
 	}

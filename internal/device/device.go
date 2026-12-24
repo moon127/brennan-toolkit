@@ -95,6 +95,10 @@ type Profile struct {
 	// Guide is the title of the docs page for adding albums, named in
 	// warnings.
 	Guide string
+	// Share: the drive is the player's own network share, whose top is its
+	// music folder (MusicDir is empty): it must be on a network drive, isn't
+	// checked as a USB drive is (FAT32, size, scheme), and isn't ejected (D75).
+	Share bool
 	// Tested names the player of the profile its rules were tried on ("BB1"),
 	// and Untried the ones they haven't been yet ("B2, B3 or B3+"), so the app
 	// and add say so; Untried is "" when every player it names was tried.
@@ -153,8 +157,23 @@ func B2() Profile {
 	}
 }
 
+// B2Share is the same players written to over the network: the share their
+// NAS mode offers (Settings > Maintenance > Start NAS), "music", holds the
+// same Artist/Album folders as b2Export/music (L-B5, D75).
+func B2Share() Profile {
+	p := B2()
+	p.ID = "b2-share"
+	p.MusicDir = nil
+	p.MakeMusicDir = false
+	p.MaxDrive, p.MBR = 0, false
+	p.Share = true
+	p.Load = "Settings > Maintenance > Scan Disk"
+	p.Tested, p.Untried = "", "B2, B3, B3+ or BB1" // not yet run on a real share (L-B6)
+	return p
+}
+
 // Profiles lists every supported player.
-func Profiles() []Profile { return []Profile{JB7(), B2()} }
+func Profiles() []Profile { return []Profile{JB7(), B2(), B2Share()} }
 
 // ByID returns the profile with this ID.
 func ByID(id string) (Profile, bool) {

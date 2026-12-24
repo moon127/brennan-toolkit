@@ -418,6 +418,7 @@ func TestWriteAlbumBadNames(t *testing.T) {
 		{Dir: "A: B", Files: source(t, "One.mp3")},
 		{Dir: "A\tB", Files: source(t, "One.mp3")},
 		{Dir: Unfinished, Files: source(t, "One.mp3")},
+		{Dir: "." + Unfinished, Files: source(t, "One.mp3")},
 	} {
 		if _, err := d.WriteAlbum(context.Background(), a, Options{}); err == nil || !strings.Contains(err.Error(), "bad name") {
 			t.Errorf("%q / %q: %v", a.Dir, a.Files[0].Name, err)

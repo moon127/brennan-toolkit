@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -433,8 +434,13 @@ func TestDriveErrorsForB2(t *testing.T) {
 		{b2, drive.ErrNotTop, "/media/you/STICK on Linux"},
 		{b2, drive.ErrOtherPlayer, "use another drive"},
 		{b2, drive.ErrInTheWay, "Rename or move that file"},
+		{device.B2Share(), drive.ErrNotShare, "Start NAS"},
+		{device.B2Share(), drive.ErrShareFolder, "lists the folders at the top of its share as artists"},
+		{b2, fmt.Errorf("%w (%w)", drive.ErrIsShare, drive.ErrNotFAT), "--device b2-share"},
+		{device.B2Share(), drive.ErrOtherShare, "isn't written to"},
+		{device.B2Share(), fs.ErrNotExist, "is the Brennan B2, B3, B3+ or BB1's music share connected?"},
 	} {
-		if got := driveError(root, c.p, fmt.Errorf("x: %w", c.err)); !errors.Is(got, c.err) && !errors.Is(c.err, drive.ErrNoMusicDir) ||
+		if got := driveError(root, c.p, fmt.Errorf("x: %w", c.err)); !errors.Is(got, c.err) && !errors.Is(c.err, drive.ErrNoMusicDir) && !errors.Is(c.err, fs.ErrNotExist) ||
 			!strings.Contains(got.Error(), c.want) {
 			t.Errorf("%s, %v: %v", c.p.ID, c.err, got)
 		}
@@ -462,6 +468,44 @@ func TestAddSaysUntried(t *testing.T) {
 			t.Errorf("%s: %v\n%s", p.ID, got, out.String())
 		}
 		s.Close()
+	}
+}
+
+// Writing to a player's network share: its top is the music folder, and it
+// isn't ejected (even if asked): the player reads it once it scans.
+func TestAddToShare(t *testing.T) {
+	root, _ := fakeDrive(t)
+	ejected := false
+	Env.Eject = func(context.Context, *drive.Drive) error { ejected = true; return nil }
+	s, err := Open(root, device.B2Share(), true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var out strings.Builder
+	say := func(f string, a ...any) { fmt.Fprintf(&out, f, a...) }
+	if err := s.Add(context.Background(), []*library.Album{album(t)}, AddOptions{Eject: true}, UI{Say: say}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "Dido", "No Angel", "01 Here With Me.mp3")); err != nil {
+		t.Errorf("not on the share: %v\n%s", err, out.String())
+	}
+	if !strings.Contains(out.String(), "Note: adding albums this way hasn't been tried on a player yet") {
+		t.Errorf("no untried note:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "Share: "+root) {
+		t.Errorf("no share header:\n%s", out.String())
+	}
+	// Adding it again with Replace says the player's own copy goes.
+	out.Reset()
+	if err := s.Add(context.Background(), []*library.Album{album(t)}, AddOptions{Existing: drive.Replace}, UI{Say: say}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "deletes the player's own copy, then writes this one") {
+		t.Errorf("replace:\n%s", out.String())
+	}
+	if ejected || strings.Contains(out.String(), "Eject") || !strings.Contains(out.String(), "Then, on the Brennan B2, B3, B3+ or BB1: Settings > Maintenance > Scan Disk.") {
+		t.Errorf("ejected %v:\n%s", ejected, out.String())
 	}
 }
 

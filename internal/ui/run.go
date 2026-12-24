@@ -75,6 +75,15 @@ var addNotes = runNotes{
 	partly:   "Finished, but some albums couldn't be added: see the end of the report.",
 }
 
+// shareNotes are addNotes for a player's network share, which isn't ejected.
+var shareNotes = runNotes{
+	stopping: "Stopping… (the album being written is removed, so the share holds only whole albums)",
+	stopped:  "Stopped. On the player, run Scan Disk to see the albums added.",
+	closing:  "The album being written is removed, so the share holds only whole albums.",
+	declined: addNotes.declined,
+	partly:   addNotes.partly,
+}
+
 // newRun builds the run screen. back is called by Close.
 func newRun(w fyne.Window, title string, notes runNotes, back func()) (*Run, fyne.CanvasObject) {
 	r := &Run{w: w, notes: notes, Log: widget.NewLabel(""), Status: widget.NewLabel("Working…"), Done: make(chan struct{}), follow: true}

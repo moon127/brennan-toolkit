@@ -121,9 +121,12 @@ func newAddCmd() *cobra.Command {
 			"For a Brennan B2, B3, B3+ or BB1, add --device b2 (tested on the BB1). The\n" +
 			"albums go in b2Export/music/Artist/Album, made on the drive if needed, as \"01 Title\" files; FLAC,\n" +
 			"M4A, MP3 and CD-quality WAV are copied as they are, and other lossless tracks become FLAC. Then\n" +
-			"use the player's import from USB.",
+			"use the player's import from USB. To write straight to the player over the network instead, turn on\n" +
+			"its NAS mode, connect to its music share, and give --device b2-share with --to the share; then use\n" +
+			"the player's Scan Disk.",
 		Example: "  brennan add ~/Music/VinylStudio --to /Volumes/JB7STICK --dry-run\n" +
 			"  brennan add ~/Music/iTunes --to /Volumes/B2STICK --device b2\n" +
+			"  brennan add ~/Music/iTunes --to /Volumes/music --device b2-share\n" +
 			"  brennan add ~/Music/VinylStudio/\"Dido   No Angel\" --to /Volumes/JB7STICK\n" +
 			"      (Windows: brennan add \"C:\\Users\\sam\\Music\\Dido   No Angel\" --to E:\\)",
 		Args: cobra.MinimumNArgs(1),
@@ -158,7 +161,8 @@ func newAddCmd() *cobra.Command {
 }
 
 // deviceHelp is --device's help.
-const deviceHelp = "the `PLAYER` the drive is for: jb7, or b2 for a B2, B3, B3+ or BB1 (tested on the BB1)"
+const deviceHelp = "the `PLAYER` the drive is for: jb7, or b2 for a B2, B3, B3+ or BB1 (tested on the BB1), " +
+	"or b2-share to write to one of those over the network, through its NAS share"
 
 // deviceFlag is --device's player: jb7 when empty; b3, b3+ and bb1 are b2's.
 func deviceFlag(s string) (device.Profile, error) {
@@ -170,7 +174,7 @@ func deviceFlag(s string) (device.Profile, error) {
 			return p, nil
 		}
 	}
-	return device.Profile{}, fmt.Errorf("--device %q: use jb7, or b2 for a B2, B3, B3+ or BB1", s)
+	return device.Profile{}, fmt.Errorf("--device %q: use jb7, b2 for a B2, B3, B3+ or BB1, or b2-share for one of those over the network", s)
 }
 
 func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, stdout, stderr io.Writer) error {
@@ -183,6 +187,9 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	}
 	if !p.Paced && f.pauseSet {
 		return fmt.Errorf("--pause is for the JB7: the %s plays tracks in the order of their names, so none is needed", p.Name)
+	}
+	if p.Share && f.eject {
+		return errors.New("--eject is for a USB drive: a network share isn't ejected (run Scan Disk on the player instead)")
 	}
 	if p.IDFile == "" && f.idFilesSet {
 		return fmt.Errorf("--id-files is for the JB7: the %s takes its names from the folders and files", p.Name)

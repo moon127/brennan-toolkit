@@ -10,4 +10,8 @@ func volumeInfo(string) (string, uint64, error) {
 
 func volumeID(path string) (string, error) { return path, nil }
 
+func shareVolume(string) (string, error) {
+	return "", errors.New("can't tell a network drive on this system")
+}
+
 func diskShape(string) (uint64, string) { return 0, "" }

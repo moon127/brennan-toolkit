@@ -60,7 +60,7 @@ func newFakes(t *testing.T) *fakes {
 	}
 	f.env = Env{
 		PickFolder: func(title, _ string) (string, error) {
-			if strings.Contains(title, "drive") {
+			if strings.Contains(title, "drive") || strings.Contains(title, "network share") {
 				return f.drive, nil
 			}
 			return f.music, nil
@@ -632,6 +632,20 @@ func TestAddRememberedDriveQuiet(t *testing.T) {
 			t.Errorf("%s: a dialogue on opening", path)
 		}
 	}
+}
+
+// A remembered network share that isn't connected says how to connect.
+func TestAddRememberedShareQuiet(t *testing.T) {
+	f := newFakes(t)
+	saved, _ := f.store.Load()
+	saved.Add.Drive, saved.Add.Device = filepath.Join(f.drive, "gone"), "b2-share"
+	if err := f.store.Save(saved); err != nil {
+		t.Fatal(err)
+	}
+	h, m := openAdd(t, f)
+	m.until(t, "the check", func() bool {
+		return h.Add.DriveInfo.Text == "Not connected: turn on the player's NAS mode and connect to its music share, or choose it again."
+	})
 }
 
 // Album details (the JB7's id files) are offered only where the JB7 can read

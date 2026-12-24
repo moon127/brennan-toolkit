@@ -325,7 +325,7 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 	}
 	n, err := write(ctx, say, ui.progress(), d, todo, o.Existing, pause, conv, ui.Terms)
 	var skipped notConverted
-	eject := o.Eject && (err == nil || errors.As(err, &skipped)) // the drive is complete
+	eject := o.Eject && !d.Profile.Share && (err == nil || errors.As(err, &skipped)) // the drive is complete; a share isn't ejected
 	tidy(say, d, eject)
 	restore := func() {
 		if n > 0 {
@@ -339,6 +339,8 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 			return err
 		}
 		restore()
+	case d.Profile.Share:
+		restore() // nothing to unplug: the player reads its share once it scans
 	case o.Eject:
 		say("Not ejected, because of the error below.\n")
 		if n > 0 {

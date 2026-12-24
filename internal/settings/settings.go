@@ -90,7 +90,7 @@ func (s *Settings) clean() {
 		v  *string
 		ok []string
 	}{
-		{&s.Add.Device, []string{"jb7", "b2"}},
+		{&s.Add.Device, []string{"jb7", "b2", "b2-share"}},
 		{&s.Add.Kind, kinds},
 		{&s.Add.As, []string{"auto", "best", "mp3", "wav"}},
 		{&s.Add.B2As, []string{"best", "mp3"}},

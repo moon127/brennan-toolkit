@@ -5,7 +5,8 @@
 Get your music onto a **Brennan JB7** in the right format, folder layout and play
 order: from Apple Music/iTunes, VinylStudio or any folder of albums. It can also put
 music on Brennan's later **B2, B3, B3+ and BB1** players
-([how](docs/ADD-MUSIC-B2.md); tested on the BB1). One download for Windows,
+from a USB drive ([how](docs/ADD-MUSIC-B2.md); tested on the BB1) or, new and
+not yet tested, straight over your home network. One download for Windows,
 macOS or Linux, with nothing else to install.
 
 Pick your albums in the app (or from the command line), plug in a USB drive, and

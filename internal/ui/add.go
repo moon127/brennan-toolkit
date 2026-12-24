@@ -45,7 +45,8 @@ var (
 	}
 	playerChoices = []choice[string]{
 		{"Brennan JB7", "jb7"},
-		{"Brennan B2, B3, B3+ or BB1 (tested on the BB1)", "b2"},
+		{"Brennan B2, B3, B3+ or BB1: USB drive (tested on the BB1)", "b2"},
+		{"Brennan B2, B3, B3+ or BB1: over the network (new, not yet tested)", "b2-share"},
 	}
 	idChoices = []choice[pipeline.IDFiles]{
 		{"From the music's tags (recommended)", pipeline.IDFromTags},
@@ -197,7 +198,11 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.Drive.Wrapping = fyne.TextWrapBreak
 	s.DriveInfo = widget.NewLabel("")
 	s.ChooseDrive = widget.NewButton("Choose…", func() {
-		s.choose("Choose your "+s.shortName()+"'s USB drive", s.Drive, func() { s.checkDrive(false) })
+		what := "USB drive"
+		if s.profile().Share {
+			what = "network share"
+		}
+		s.choose("Choose your "+s.shortName()+"'s "+what, s.Drive, func() { s.checkDrive(false) })
 	})
 	s.Go = widget.NewButton("", s.start)
 	s.Go.Importance = widget.HighImportance
@@ -388,19 +393,32 @@ func (s *Add) forPlayer() {
 	}
 	s.advanced.Items = append(s.advanced.Items, widget.NewFormItem("ffmpeg", s.ffmpegRow))
 	s.advanced.Refresh()
-	if p.Untried != "" {
+	switch {
+	case p.Untried != "" && p.Tested == "":
+		s.PlayerNote.SetText("New: not yet tried on a player. Add one album first, and check it on the player before adding the rest.")
+		s.PlayerNote.Show()
+	case p.Untried != "":
 		s.PlayerNote.SetText("Tested on a " + p.Tested + ". On a " + p.Untried + ", add one album first, " +
 			"and check it on the player before adding the rest.")
 		s.PlayerNote.Show()
-	} else {
+	default:
 		s.PlayerNote.Hide()
 	}
-	if p.ID == "jb7" {
+	switch {
+	case p.ID == "jb7":
 		s.drvCard.SetTitle("4. Your JB7 drive")
 		s.drvCard.SetSubTitle("The USB drive the JB7 made a music folder on")
-	} else {
+	case p.Share:
+		s.drvCard.SetTitle("4. Your player's network share")
+		s.drvCard.SetSubTitle("Its music share: turn on the player's NAS mode, connect to it in Finder or File Explorer, then choose it here")
+	default:
 		s.drvCard.SetTitle("4. Your player's drive")
 		s.drvCard.SetSubTitle("A FAT32 USB drive for the player to import from")
+	}
+	if p.Share { // a share isn't ejected: the player reads it once it scans
+		s.Eject.Hide()
+	} else {
+		s.Eject.Show()
 	}
 	s.Go.SetText("Add to my " + s.shortName())
 	s.asHint()
@@ -657,6 +675,9 @@ func (s *Add) checkDrive(quiet bool) {
 				return // another drive or player was chosen meanwhile, or the screen left
 			}
 			switch {
+			case quiet && statErr != nil && p.Share:
+				s.DriveInfo.SetText("Not connected: turn on the player's NAS mode and connect to its music share, or choose it again.")
+				return
 			case quiet && statErr != nil:
 				s.DriveInfo.SetText("Not plugged in: plug it in, or choose the drive again.")
 				return
@@ -703,7 +724,7 @@ func (s *Add) options() (pipeline.AddOptions, string, error) {
 		Existing: pick(existingChoices, s.Existing.Selected),
 		Pause:    time.Duration(secs * float64(time.Second)),
 		IDFiles:  pick(idChoices, s.IDFiles.Selected), // a player with no id files has none written
-		Eject:    s.Eject.Checked,
+		Eject:    s.Eject.Checked && !s.profile().Share,
 		FFmpeg:   s.tools,
 		Prober:   s.prober,
 	}
@@ -723,7 +744,7 @@ func (s *Add) save(o pipeline.AddOptions) {
 // saved puts the screen's choices (except deleting originals) into saved.
 func (s *Add) saved(saved *settings.Settings, o pipeline.AddOptions) {
 	pause := int(o.Pause / time.Millisecond)
-	numbered, eject := o.Plan.Numbered, o.Eject
+	numbered, eject := o.Plan.Numbered, s.Eject.Checked // kept for the USB drive while writing to a share
 	s.keepAs()
 	saved.Add = settings.Add{
 		Device:  s.profile().ID,
@@ -769,7 +790,11 @@ func (s *Add) start() {
 		dialog.ShowInformation("Choose albums", "Tick the albums to add.", s.w)
 		return
 	case !strings.ContainsAny(s.Drive.Text, `/\`):
-		dialog.ShowInformation("Choose your "+s.shortName()+"'s drive", "Choose the USB drive to add the albums to.", s.w)
+		if s.profile().Share {
+			dialog.ShowInformation("Choose your player's network share", "Connect to the player's music share, then choose it.", s.w)
+		} else {
+			dialog.ShowInformation("Choose your "+s.shortName()+"'s drive", "Choose the USB drive to add the albums to.", s.w)
+		}
 		return
 	}
 	o, _, err := s.options()
@@ -781,7 +806,11 @@ func (s *Add) start() {
 	path, root, p := s.Drive.Text, s.library.Root, s.profile()
 	ff, findTools := strings.TrimSpace(s.FFmpeg.Text), s.env.Tools
 	newFF := ff != s.scannedFF // chosen since the music was read
-	run, content := newRun(s.w, "Adding albums to "+path, addNotes, func() { s.w.SetContent(s.Content) })
+	notes := addNotes
+	if s.profile().Share {
+		notes = shareNotes
+	}
+	run, content := newRun(s.w, "Adding albums to "+path, notes, func() { s.w.SetContent(s.Content) })
 	s.Run = run
 	run.saveTo(s.env.PickFolder)
 	s.w.SetContent(content)

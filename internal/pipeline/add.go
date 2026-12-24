@@ -183,6 +183,23 @@ func driveError(path string, p device.Profile, err error) error {
 			"The %s must make that folder itself: it can't use one a computer made. To get one, plug the\n"+
 			"drive into the %s and start USB Functions > Backup Music; once it has started copying the\n"+
 			"first album, hold Stop. Then try again", path, music, p.Name, p.Name, p.Name)
+	case errors.Is(err, drive.ErrNotShare):
+		return fmt.Errorf("%w.\nOn the %s, turn on NAS mode (Settings > Maintenance > Start NAS), and connect to it, using its\n"+
+			"network address (your router's list of devices shows it), the name root and the password brennan: on a Mac, in\n"+
+			"Finder choose Go > Connect to Server and enter smb:// then the address, then /music; on Windows, type \\\\ then\n"+
+			"the address, then \\music in File Explorer's address bar; on Linux, in Files choose Other Locations and enter\n"+
+			"smb:// then the address, then /music. Then give the share, such as /Volumes/music on a Mac", err, p.Name)
+	case errors.Is(err, drive.ErrOtherShare):
+		return fmt.Errorf("%w.\nThe %s's share is called music: connect to it (Settings > Maintenance > Start NAS on the player),\n"+
+			"and choose that. Another computer's share, or a NAS's, isn't written to", err, p.Name)
+	case errors.Is(err, fs.ErrNotExist) && p.Share:
+		return fmt.Errorf("can't find %s: is the %s's music share connected? Turn on its NAS mode (Settings > Maintenance >\n"+
+			"Start NAS), connect to it again, then choose it", path, p.Name)
+	case errors.Is(err, drive.ErrShareFolder):
+		return fmt.Errorf("%w.\nThe %s lists the folders at the top of its share as artists", err, p.Name)
+	case errors.Is(err, drive.ErrIsShare):
+		return fmt.Errorf("%w.\nTo write to the player over the network, choose the player \"over the network\" in the app, "+
+			"or use --device b2-share on the command line", err)
 	case errors.Is(err, drive.ErrNotFAT):
 		return fmt.Errorf("%w.\nThe %s needs a drive formatted as FAT32 (on a Mac, \"MS-DOS (FAT)\")", err, p.Name)
 	case errors.Is(err, drive.ErrUnknownFormat):
@@ -268,8 +285,14 @@ func parents(items []transfer.Item) []string {
 // showPlan prints what add will do, and returns what it will write, the bytes
 // that needs, and how many of the albums are already on the drive.
 func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, existing drive.Existing, terms Terms) ([]transfer.Item, int64, int) {
-	say("Drive: %s (%s free)\n", d.Root, Size(int64(d.Free))) //nolint:gosec // free space fits
-	if d.Profile.Untried != "" {
+	what := "Drive"
+	if d.Profile.Share {
+		what = "Share"
+	}
+	say("%s: %s (%s free)\n", what, d.Root, Size(int64(d.Free))) //nolint:gosec // free space fits
+	if p := d.Profile; p.Untried != "" && p.Tested == "" {
+		say("Note: adding albums this way hasn't been tried on a player yet: check the first album on the player before adding the rest.\n")
+	} else if p.Untried != "" {
 		say("Note: adding albums has been tried on a %s but not yet on a %s: on one of those, check the first album on the player before adding the rest.\n",
 			d.Profile.Tested, d.Profile.Untried)
 	}
@@ -299,7 +322,11 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 		for _, it := range todo {
 			var notes []string
 			if d.Has(it.Album.Dir) {
-				notes = append(notes, "replaces the copy on the drive")
+				if d.Profile.Share {
+					notes = append(notes, "deletes the player's own copy, then writes this one") // it may be a CD the player ripped
+				} else {
+					notes = append(notes, "replaces the copy on the drive")
+				}
 			}
 			if len(it.Convert) > 0 {
 				notes = append(notes, convertNote(it))

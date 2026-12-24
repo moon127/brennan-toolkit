@@ -126,6 +126,69 @@ func TestAddLabel(t *testing.T) {
 	if got := addLabel(Env{Settings: &st}); got != "Add music to my B2, B3, B3+ or BB1" {
 		t.Error(got)
 	}
+	if err := st.Save(settings.Settings{Add: settings.Add{Device: "b2-share"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := addLabel(Env{Settings: &st}); got != "Add music to my B2, B3, B3+ or BB1" {
+		t.Error(got)
+	}
+}
+
+// Choosing the player over the network: the drive card asks for its share,
+// there's no eject (the USB drive's choice is kept for later), the albums go
+// to the share's top, and the run ends by saying to scan.
+func TestAddForShare(t *testing.T) {
+	f := newFakes(t)
+	if err := os.RemoveAll(filepath.Join(f.drive, "hardfi")); err != nil {
+		t.Fatal(err)
+	}
+	pipeline.Env.OpenDrive = func(path string, p device.Profile) (*drive.Drive, error) {
+		if path != f.drive || !p.Share {
+			return nil, fmt.Errorf("%s: %w", path, drive.ErrNotShare)
+		}
+		return &drive.Drive{Root: path, Music: path, Format: "smbfs", Free: 1 << 30, Profile: p}, nil
+	}
+	h, m := openAdd(t, f)
+	s := h.Add
+	s.Player.SetSelected(labelOf(playerChoices, "b2-share"))
+	if s.PlayerNote.Text != "New: not yet tried on a player. Add one album first, and check it on the player before adding the rest." {
+		t.Errorf("note %q", s.PlayerNote.Text)
+	}
+	if s.drvCard.Title != "4. Your player's network share" || s.Eject.Visible() || !s.Eject.Checked || s.Go.Text != "Add to my player" {
+		t.Errorf("share: %q eject %v %v, %q", s.drvCard.Title, s.Eject.Visible(), s.Eject.Checked, s.Go.Text)
+	}
+	test.Tap(s.ChooseSource)
+	m.until(t, "the scan", func() bool { return s.albumCount() == 2 })
+	test.Tap(s.ChooseDrive)
+	m.until(t, "the drive check", func() bool { return s.DriveInfo.Text == "1.1 GB free" })
+	test.Tap(s.Go)
+	run := s.Run
+	if run == nil {
+		t.Fatal("not started")
+	}
+	m.until(t, "the question", run.Yes.Visible)
+	test.Tap(run.Yes)
+	m.until(t, "the end", run.Close.Visible)
+	if !strings.Contains(run.Text(), "Settings > Maintenance > Scan Disk") || strings.Contains(run.Text(), "Eject") {
+		t.Errorf("end:\n%s", run.Text())
+	}
+	if _, err := os.Stat(filepath.Join(f.drive, "Moby", "Play", "02 Two.mp3")); err != nil {
+		t.Errorf("not on the share: %v\n%s", err, run.Text())
+	}
+	saved, err := f.store.Load()
+	if err != nil || saved.Add.Device != "b2-share" || saved.Add.Eject == nil || !*saved.Add.Eject {
+		t.Errorf("saved %+v %v", saved.Add, err)
+	}
+	if run.notes.stopped != shareNotes.stopped {
+		t.Errorf("notes %+v", run.notes)
+	}
+	test.Tap(run.Close)
+	// Back to the USB drive: its card and eject again.
+	s.Player.SetSelected(labelOf(playerChoices, "b2"))
+	if s.drvCard.Title != "4. Your player's drive" || !s.Eject.Visible() {
+		t.Errorf("USB again: %q %v", s.drvCard.Title, s.Eject.Visible())
+	}
+	m.until(t, "the drive check", func() bool { return strings.HasPrefix(s.DriveInfo.Text, "Can't use") })
 }
 
 // A drive check for one player that ends after another was chosen is ignored.

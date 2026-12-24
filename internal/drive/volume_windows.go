@@ -1,9 +1,11 @@
 package drive
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -23,6 +25,36 @@ func volumeInfo(path string) (fs string, free uint64, err error) {
 		return "", 0, err
 	}
 	return windows.UTF16ToString(name), free, nil
+}
+
+// wnetGetConnection gives the \\server\share a mapped drive letter stands for.
+var wnetGetConnection = windows.NewLazySystemDLL("mpr.dll").NewProc("WNetGetConnectionW")
+
+// shareVolume names the network share holding path ("music" for
+// \\player\music, or a letter mapped to it), or "" when it's on a disk of this
+// computer's.
+func shareVolume(path string) (string, error) {
+	root, err := volumeRoot(path)
+	if err != nil {
+		return "", err
+	}
+	if windows.GetDriveType(&root[0]) != windows.DRIVE_REMOTE {
+		return "", nil
+	}
+	r := windows.UTF16ToString(root)
+	if strings.HasPrefix(r, `\\`) {
+		return shareFromSource(r), nil
+	}
+	letter, err := windows.UTF16PtrFromString(strings.TrimSuffix(r, `\`))
+	if err != nil {
+		return "", err
+	}
+	unc := make([]uint16, windows.MAX_PATH+1)
+	n := uint32(len(unc))
+	if ret, _, _ := wnetGetConnection.Call(uintptr(unsafe.Pointer(letter)), uintptr(unsafe.Pointer(&unc[0])), uintptr(unsafe.Pointer(&n))); ret != 0 {
+		return "", fmt.Errorf("can't read which share %s is: error %d", r, ret)
+	}
+	return shareFromSource(windows.UTF16ToString(unc)), nil
 }
 
 // volumeRoot is the root of the volume holding path ("E:\\", or the folder a

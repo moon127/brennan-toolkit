@@ -18,6 +18,20 @@ func volumeInfo(path string) (fs string, free uint64, err error) {
 	return unix.ByteSliceToString(st.Fstypename[:]), st.Bavail * uint64(st.Bsize), nil
 }
 
+// shareVolume names the network share holding path ("music" for
+// //root@player/music, mounted from Finder), or "" when it's on a disk of this
+// computer's.
+func shareVolume(path string) (string, error) {
+	var st unix.Statfs_t
+	if err := unix.Statfs(path, &st); err != nil {
+		return "", err
+	}
+	if st.Flags&unix.MNT_LOCAL != 0 {
+		return "", nil
+	}
+	return shareFromSource(unix.ByteSliceToString(st.Mntfromname[:])), nil
+}
+
 // volumeID names the volume holding path: its mount point.
 func volumeID(path string) (string, error) {
 	var st unix.Statfs_t

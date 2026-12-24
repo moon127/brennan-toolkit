@@ -4,7 +4,9 @@ This page shows you how to put albums from your computer onto a USB drive, ready
 for a Brennan B2, B3, B3+ or BB1 to import. Brennan Toolkit writes each album in
 the folder layout these players make themselves when they export their music, and
 names each track with its number so it plays in the right order. Then the
-player's USB import copies the albums onto its own disk.
+player's USB import copies the albums onto its own disk. No USB drive? You can
+also [add albums over your network](#add-albums-over-your-network), straight onto
+the player.
 
 > **Tested on a BB1** (with its May 2026 software). A BB1 imported albums from
 > Brennan Toolkit with their covers, track order and names. The B2, B3 and B3+
@@ -60,8 +62,8 @@ you choose your player, then **Add music to my B2, B3, B3+ or BB1**).
 
 ![The Add music screen with a B2, B3, B3+ or BB1 chosen as the player](images/app-add-b2.png)
 
-1. **Your player**, at the top: choose **Brennan B2, B3, B3+ or BB1 (tested on
-   the BB1)**. The app remembers it for next time.
+1. **Your player**, at the top: choose **Brennan B2, B3, B3+ or BB1: USB drive
+   (tested on the BB1)**. The app remembers it for next time.
 2. **1. Your music**: click **Choose…** and select the folder your albums are
    in. The app reads it and lists its albums on the right (if it doesn't, click
    **Look at the music**). Leave **Its folders are** as **Work it out for me**.
@@ -129,8 +131,94 @@ Please tell us how it went, whether it worked or not, by
 [opening an issue](https://github.com/moon127/brennan-toolkit/issues): say which
 player you have. It helps everyone with one.
 
+## Add albums over your network
+
+> **New, and not yet tried on a player.** Adding over the network follows what
+> a BB1 showed when albums were copied to it this way, but Brennan Toolkit hasn't
+> yet been run against a real player like this. Add one album first, and check it
+> on the player before adding the rest.
+
+Your player can share its music folder on your home network, so Brennan Toolkit
+can write albums straight onto it, with no USB drive and no import. Copying
+over a home network can be slow, and the player's screen responds slowly while
+albums are being copied.
+
+**Before you start:**
+
+- the player and your computer on the same network (the player on Wi-Fi or a
+  network cable);
+- the player's network address, a number such as `192.168.1.50`. Not sure?
+  Your router's list of connected devices shows it.
+
+1. **Turn on the player's NAS mode**: on the player, choose **Settings >
+   Maintenance > Start NAS**. It says `NAS mode started`.
+2. **Connect to it from your computer.**
+   - On a Mac: in Finder, choose **Go > Connect to Server**, type `smb://`, the
+     player's address and `/music` (such as `smb://192.168.1.50/music`), and
+     click **Connect**. Choose **Registered User**, with the name `root` and the
+     password `brennan` (the BB1 uses these, and other owners report the same
+     for the other players).
+   - On Windows: in File Explorer's address bar, type `\\`, the address and
+     `\music` (such as `\\192.168.1.50\music`), and press Enter. Give the same
+     name and password.
+   - On Linux: in Files, choose **Other Locations** and connect to
+     `smb://192.168.1.50/music` the same way.
+
+   You'll see a folder for each artist on the player, and an empty one called
+   `My Albums`.
+3. **Add albums with the app**, as in [step 2 above](#2-add-one-album-with-the-app),
+   with two differences: for **Your player**, choose **Brennan B2, B3, B3+ or
+   BB1: over the network (new, not yet tested)**; and for **4. Your player's
+   network share**, click **Choose…** and pick the `music` share (on a Mac, it's
+   under **Locations**, as `music`). There's nothing to eject.
+
+   ![The Add music screen with a B2, B3, B3+ or BB1 over the network chosen as the player](images/app-add-b2-share.png)
+
+   On the command line, give the share and `--device b2-share`:
+
+   ```
+   brennan add "/Users/sam/Music/Dido/No Angel" --to /Volumes/music --device b2-share
+   ```
+
+   On Windows, give the share as `\\192.168.1.50\music`, or as the letter it was
+   given if you mapped it to one.
+4. **On the player, choose Settings > Maintenance > Scan Disk.** The albums appear
+   only after the scan. Don't start one while albums are still being added.
+
+**It worked if** the album appears on the player under its artist after the
+scan, with its cover and tracks in order. Brennan Toolkit writes each album into
+a hidden folder first, and moves it into place only once it's whole, so if your
+network drops part-way, the player gets no half album: add again to finish. (The
+hidden folder may be left on the player until then: the next add removes it.)
+
+The player also lists its empty `My Albums` folder as an artist, `My Albums [0]`,
+after a scan. That's the player's own folder: leave it.
+
+To change an album already on the player, add it again with **Albums already
+there** set to **Replace them with the new copy**, then scan again: there's no
+need to delete it on the player first. Take care: this deletes the player's own
+copy of the album, even one it copied from a CD itself, and writes yours in its
+place. The list of what will be added says `deletes the player's own copy` beside
+each one.
+
 ## If something goes wrong
 
+- **"That isn't a network share".** You chose the "over the network" player, but
+  a folder on your computer or a USB drive. Connect to the player first (see
+  [Add albums over your network](#add-albums-over-your-network)), then choose its
+  `music` share. For a USB drive, choose the "USB drive" player instead.
+- **"That isn't the player's music share".** You chose another network share,
+  such as one on another computer or a NAS. Choose the player's share, which is
+  called `music`.
+- **"Not connected" or "is the … music share connected?"** The player's share
+  isn't connected now: after the player or your computer has been switched off
+  or asleep, turn on NAS mode again and connect to it again (steps 1 and 2 of
+  [Add albums over your network](#add-albums-over-your-network)).
+- **"That's a folder on the share, not the share itself".** Choose the `music`
+  share itself, not an artist's folder in it: the player lists the folders at the
+  top of the share as artists.
+- **"That's a network share, not a USB drive".** You chose the "USB drive"
+  player, but the player's network share: choose the "over the network" player.
 - **The player lists `.Spotlight-V100` or `.fseventsd` beside `b2Export`.** A
   Mac makes these hidden folders on every drive it uses, and won't let them be
   removed while the drive is plugged into it. They're harmless: turn the knob

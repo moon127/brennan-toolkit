@@ -17,14 +17,17 @@ package drive
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +55,16 @@ var (
 	ErrOtherPlayer = errors.New("the drive holds a JB7 backup (a hardfi folder)")
 	// ErrInTheWay: a file has the name of a folder the toolkit would make.
 	ErrInTheWay = errors.New("a file is in the way")
+	// ErrNotShare: a Share profile was given a folder that isn't on a network
+	// drive (D75).
+	ErrNotShare = errors.New("that isn't a network share")
+	// ErrShareFolder: a Share profile was given a folder inside the share.
+	ErrShareFolder = errors.New("that's a folder on the share, not the share itself")
+	// ErrOtherShare: a Share profile was given a network share not called
+	// music: another computer's, or a NAS.
+	ErrOtherShare = errors.New("that isn't the player's music share")
+	// ErrIsShare: a USB drive's profile was given a network share.
+	ErrIsShare = errors.New("that's a network share, not a USB drive")
 	// ErrExists: the album is already on the drive, and Options.Existing is Stop.
 	ErrExists = errors.New("album already on the drive")
 )
@@ -60,6 +73,7 @@ var (
 var (
 	volume   = volumeInfo
 	volumeOf = volumeID
+	share    = shareVolume // replaceable in tests too
 )
 
 // FreeSpace is the space free on the disk holding path.
@@ -86,6 +100,11 @@ type Drive struct {
 	// Warnings are worth showing before writing, but don't stop it: for
 	// example, the player's folders look as if a computer made them.
 	Warnings []string
+	// run names this run's unfinished folder on a share, which other
+	// computers may be writing to at the same time (their locks are their own).
+	run string
+	// stillShare: the share is still there; checked before each album.
+	stillShare func() bool
 }
 
 // ShortNamesGetLongEntries says whether this computer's FAT driver gives a
@@ -110,6 +129,9 @@ func Open(path string, p device.Profile) (*Drive, error) {
 	}
 	if !st.IsDir() {
 		return nil, fmt.Errorf("%s isn't a folder", path)
+	}
+	if p.Share {
+		return openShare(path, abs, p)
 	}
 	root := abs
 	if st, err := os.Stat(p.MusicPath(abs)); err != nil || !st.IsDir() {
@@ -139,6 +161,9 @@ func Open(path string, p device.Profile) (*Drive, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: can't read the drive's format: %w", root, err)
 	}
+	if name, err := share(at); !IsFAT(format) && err == nil && name != "" {
+		return nil, fmt.Errorf("%s: %w (%w)", root, ErrIsShare, ErrNotFAT) // before fuse: GNOME's shares are FUSE
+	}
 	switch {
 	case IsFAT(format):
 	case format == "" || format == "other" || format == "fuse" || format == "9p" || format == "virtiofs":
@@ -160,6 +185,123 @@ func Open(path string, p device.Profile) (*Drive, error) {
 	}
 	d.Warnings = append(d.Warnings, shapeWarnings(root, p.MaxDrive, p.MBR)...)
 	return d, nil
+}
+
+// networkFS: a Linux file system name (linuxFS) at path is a network share's.
+func networkFS(fs, path string) bool {
+	switch fs {
+	case "cifs", "smb2", "smbfs", "nfs":
+		return true
+	case "fuse":
+		return strings.Contains(filepath.ToSlash(path), "/gvfs/")
+	}
+	return false
+}
+
+// gvfsShare is the share holding a folder in GNOME's gvfs mount.
+func gvfsShare(abs string) string {
+	for dir := abs; filepath.Dir(dir) != dir; dir = filepath.Dir(dir) {
+		if filepath.Base(filepath.Dir(dir)) == "gvfs" {
+			return dir
+		}
+	}
+	return abs
+}
+
+// openShare checks that abs is a player's network share: on a network drive,
+// the share called music (not any other share: albums and the end's tidying
+// would go there), and the share itself, whose top holds its Artist folders (a
+// folder inside it would get albums the player never finds).
+func openShare(path, abs string, p device.Profile) (*Drive, error) {
+	name, err := share(abs)
+	switch {
+	case err != nil:
+		return nil, fmt.Errorf("%s: can't tell whether it's on the network: %w", path, err)
+	case name == "":
+		return nil, fmt.Errorf("%s: %w", path, ErrNotShare)
+	case !strings.EqualFold(name, PlayerShare):
+		return nil, fmt.Errorf("%s: %w: it's the share %q", path, ErrOtherShare, name)
+	}
+	if up := filepath.Dir(abs); strings.Contains(filepath.ToSlash(up)+"/", "/gvfs/") {
+		// GNOME's Files mounts every share as a folder in one FUSE volume,
+		// /run/user/UID/gvfs: the share is a folder of gvfs itself.
+		if filepath.Base(up) != "gvfs" {
+			return nil, fmt.Errorf("%s: %w: choose the share (%s)", path, ErrShareFolder, gvfsShare(abs))
+		}
+	} else if up != abs {
+		a, errA := volumeOf(abs)
+		b, errB := volumeOf(up)
+		if errA != nil {
+			return nil, fmt.Errorf("%s: can't read the share: %w", path, errA)
+		}
+		if errB == nil && a == b {
+			return nil, fmt.Errorf("%s: %w: choose the share itself", path, ErrShareFolder)
+		}
+	}
+	format, free, err := volume(abs)
+	if err != nil {
+		return nil, fmt.Errorf("%s: can't read the share: %w", path, err)
+	}
+	still := func() bool { n, err := share(abs); return err == nil && n != "" }
+	return &Drive{Root: abs, Music: abs, Format: format, Free: free, Profile: p, run: rand.Text()[:8], stillShare: still}, nil
+}
+
+// PlayerShare is the name of the share the B2-family players offer in NAS
+// mode (D74).
+const PlayerShare = "music"
+
+// shareFromSource is the share's name in where a network volume is mounted
+// from: //root@player/music, \\player\music\, player:/export/music, as the
+// last part of the path ("" if there's none).
+func shareFromSource(src string) string {
+	src = strings.TrimRight(strings.ReplaceAll(src, `\`, "/"), "/")
+	if i := strings.LastIndex(src, "/"); i >= 0 {
+		src = src[i+1:]
+	} else if i := strings.LastIndex(src, ":"); i >= 0 {
+		src = src[i+1:]
+	}
+	if u, err := url.PathUnescape(src); err == nil {
+		src = u // macOS writes a space in a share's name as %20
+	}
+	return src
+}
+
+// mountSource is the source, in Linux's mountinfo, of the mount holding path:
+// the one whose mount point is the longest that path is in ("" if none).
+func mountSource(info, path string) string {
+	best, src := -1, ""
+	for line := range strings.SplitSeq(info, "\n") {
+		f := strings.Fields(line)
+		dash := slices.Index(f, "-")
+		if len(f) < 5 || dash < 0 || dash+2 >= len(f) {
+			continue
+		}
+		point := unescapeMount(f[4])
+		if within(path, point) && len(point) > best {
+			best, src = len(point), unescapeMount(f[dash+2])
+		}
+	}
+	return src
+}
+
+// gvfsShareName is the share named by a gvfs SMB folder in path
+// (smb-share:server=player,share=music), or "" for anything else in gvfs: a
+// phone, an SFTP or cloud folder.
+func gvfsShareName(path string) string {
+	top := filepath.Base(gvfsShare(path))
+	kind, args, ok := strings.Cut(top, ":")
+	if !ok || kind != "smb-share" {
+		return ""
+	}
+	for kv := range strings.SplitSeq(args, ",") {
+		if k, v, _ := strings.Cut(kv, "="); k == "share" {
+			if u, err := url.PathUnescape(v); err == nil {
+				return u
+			}
+			return v
+		}
+	}
+	return ""
 }
 
 // canMakeMusic says whether the toolkit may make the profile's music folder at
@@ -333,6 +475,11 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
+	if d.stillShare != nil { // a share that drops leaves an empty local folder where it was (Linux)
+		if !d.stillShare() {
+			return 0, fmt.Errorf("%s: %w any more: is the player still on the network?", d.Root, ErrNotShare)
+		}
+	}
 	parts, err := d.dirParts(a.Dir)
 	if err != nil {
 		return 0, err
@@ -397,7 +544,10 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 		}
 		return err
 	}
-	tmp := filepath.Join(d.work(), Unfinished)
+	tmp := filepath.Join(d.work(), d.unfinished())
+	if d.Profile.Share {
+		removeStale(d.work(), tmp)
+	}
 	if err := os.RemoveAll(tmp); err != nil {
 		return 0, unmake(fmt.Errorf("can't remove %s, left by an earlier run: %w", tmp, err))
 	}
@@ -424,7 +574,7 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 		return 0, unmake(fmt.Errorf("%w: the new copy is complete in %s, but couldn't be renamed to %s%s: %w",
 			ErrSwap, tmp, a.Dir, old, err))
 	}
-	if err := removeDouble(d.work(), Unfinished); err != nil {
+	if err := removeDouble(d.work(), d.unfinished()); err != nil {
 		return 0, err
 	}
 	at := d.Music
@@ -445,6 +595,34 @@ func (d *Drive) Anchor() string {
 		return d.Root
 	}
 	return d.Music
+}
+
+// unfinished is the Unfinished folder's name here: hidden on a player's network
+// share, whose top folders the player lists as artists when it scans.
+func (d *Drive) unfinished() string {
+	if d.Profile.Share {
+		return "." + Unfinished + " " + d.run
+	}
+	return Unfinished
+}
+
+// staleAfter is how old another run's unfinished folder on a share must be
+// to be taken as left by a run that stopped, not one still writing.
+const staleAfter = 24 * time.Hour
+
+// removeStale removes other runs' unfinished folders in dir that have been
+// left for staleAfter (a run cut off by the network dropping leaves one).
+func removeStale(dir, own string) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		p := filepath.Join(dir, e.Name())
+		if !e.IsDir() || p == own || !strings.HasPrefix(e.Name(), "."+Unfinished) {
+			continue
+		}
+		if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > staleAfter {
+			_ = os.RemoveAll(p) // only ever a copy being written; another try next time
+		}
+	}
 }
 
 // work is the folder the Unfinished folder goes in: the music folder, or for
@@ -476,7 +654,7 @@ func (d *Drive) dirParts(dir string) ([]string, error) {
 }
 
 func (d *Drive) write(ctx context.Context, dir string, a Album, opt Options) error {
-	if err := removeDouble(d.work(), Unfinished); err != nil {
+	if err := removeDouble(d.work(), d.unfinished()); err != nil {
 		return err
 	}
 	want := map[string]bool{}
@@ -679,7 +857,7 @@ func firstLine(b []byte) string {
 // checkName refuses a name that isn't one plain folder entry, or that Windows
 // would read as another name (a trailing dot or space is dropped there).
 func checkName(name string) error {
-	if name == "" || name == "." || name == ".." || name == Unfinished || strings.ContainsAny(name, `/\:`) ||
+	if name == "" || name == "." || name == ".." || name == Unfinished || strings.HasPrefix(name, "."+Unfinished) || strings.ContainsAny(name, `/\:`) ||
 		strings.HasPrefix(name, "._") || strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") ||
 		strings.IndexFunc(name, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 {
 		return fmt.Errorf("drive: bad name %q", name)

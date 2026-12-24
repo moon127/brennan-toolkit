@@ -117,15 +117,20 @@ func (d *Drive) Clean() Cleaned {
 			}
 		}
 	}
-	_ = filepath.WalkDir(d.Music, func(p string, e fs.DirEntry, err error) error {
-		if err != nil {
-			return nil // unreadable: leave it
-		}
-		if isJunk(p, e) {
-			remove(p)
-		}
-		return nil
-	})
+	// On a player's share, the music folder is its top, and the player's whole
+	// library is below it: not walked (slow over Wi-Fi, and not ours to tidy).
+	// The albums written lost their ._ files as they were written (D75).
+	if !d.Profile.Share {
+		_ = filepath.WalkDir(d.Music, func(p string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return nil // unreadable: leave it
+			}
+			if isJunk(p, e) {
+				remove(p)
+			}
+			return nil
+		})
+	}
 	// System folders at the top.
 	for _, name := range junkDirs {
 		p := filepath.Join(d.Root, name)

@@ -73,6 +73,9 @@ func TestHelpListsCommands(t *testing.T) {
 	if strings.Contains(out, "later") || strings.Count(out, "BB1") != 3 || !strings.Contains(out, "player's drive") {
 		t.Errorf("help should name the B2 family as supported:\n%s", out)
 	}
+	if _, out, _ := run(t, []string{"add", "--help"}, nil); !strings.Contains(out, "--device b2-share") {
+		t.Errorf("add --help doesn't mention --device b2-share:\n%s", out)
+	}
 	for _, c := range []string{"eject", "add"} {
 		if _, out, _ := run(t, []string{c, "--help"}, nil); !strings.Contains(out, "--device b2") {
 			t.Errorf("%s --help doesn't mention --device b2:\n%s", c, out)

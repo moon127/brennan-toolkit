@@ -153,7 +153,8 @@ func TestAddDeviceFlags(t *testing.T) {
 		f    addFlags
 		want string
 	}{
-		{addFlags{to: drv, device: "b9"}, `--device "b9": use jb7, or b2`},
+		{addFlags{to: drv, device: "b9"}, `--device "b9": use jb7, b2 for`},
+		{addFlags{to: drv, device: "b2-share", eject: true}, "--eject is for a USB drive"},
 		{addFlags{to: drv, device: "b2", pause: time.Second, pauseSet: true}, "--pause is for the JB7"},
 		{addFlags{to: drv, device: "b2", idFiles: "none", idFilesSet: true}, "--id-files is for the JB7"},
 	} {
@@ -171,6 +172,12 @@ func TestAddDeviceFlags(t *testing.T) {
 	var out strings.Builder
 	if err := runEject(t.Context(), drv, "b2", &out, io.Discard); err != nil || len(*got) != 1 {
 		t.Errorf("eject: %v %q\n%s", err, *got, out.String())
+	}
+	if err := runEject(t.Context(), drv, "b2-share", &out, io.Discard); err == nil || !strings.Contains(err.Error(), "isn't ejected") {
+		t.Errorf("eject a share: %v", err)
+	}
+	if p, err := deviceFlag("B2-Share"); err != nil || !p.Share {
+		t.Errorf("b2-share: %+v %v", p, err)
 	}
 	if err := runEject(t.Context(), drv, "b9", &out, io.Discard); err == nil {
 		t.Error("ejected with a bad --device")

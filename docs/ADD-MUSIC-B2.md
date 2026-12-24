@@ -147,20 +147,26 @@ albums are being copied.
 
 - the player and your computer on the same network (the player on Wi-Fi or a
   network cable);
-- the player's network address, a number such as `192.168.1.50`. Not sure?
-  Your router's list of connected devices shows it.
+- the player's network address, a number such as `192.168.1.50`. A BB1 shows
+  it at the bottom left of its display. On another player, your router's list of
+  connected devices shows it.
 
 1. **Turn on the player's NAS mode**: on the player, choose **Settings >
-   Maintenance > Start NAS**. It says `NAS mode started`.
+   Maintenance > Start NAS** (on a B3, **Settings & Tools > Maintenance > Start
+   NAS**). It says `NAS mode started`. Brennan say a B2 or B3 restarts to do
+   this, and you only need to do it once: NAS mode stays on until you choose
+   **Stop NAS** in the same menu.
 2. **Connect to it from your computer.**
    - On a Mac: in Finder, choose **Go > Connect to Server**, type `smb://`, the
      player's address and `/music` (such as `smb://192.168.1.50/music`), and
      click **Connect**. Choose **Registered User**, with the name `root` and the
-     password `brennan` (the BB1 uses these, and other owners report the same
-     for the other players).
+     password `brennan` (Brennan give these for the B2 and B3, and the BB1 uses
+     them too).
    - On Windows: in File Explorer's address bar, type `\\`, the address and
-     `\music` (such as `\\192.168.1.50\music`), and press Enter. Give the same
-     name and password.
+     `\music` (such as `\\192.168.1.50\music`), and press Enter. Or click
+     **Network** on the left and wait for the player to appear (as
+     `BRENNANB2` or `BRENNANB3`, for example), then open it. Give the same name
+     and password.
    - On Linux: in Files, choose **Other Locations** and connect to
      `smb://192.168.1.50/music` the same way.
 
@@ -195,8 +201,9 @@ The player also lists its empty `My Albums` folder as an artist, `My Albums [0]`
 after a scan. That's the player's own folder: leave it.
 
 To change an album already on the player, add it again with **Albums already
-there** set to **Replace them with the new copy**, then scan again: there's no
-need to delete it on the player first. Take care: this deletes the player's own
+there** set to **Replace them with the new copy**, then restart the player and
+scan again (Brennan's advice after music on the player is deleted or renamed,
+which replacing does): there's no need to delete it on the player first. Take care: this deletes the player's own
 copy of the album, even one it copied from a CD itself, and writes yours in its
 place. The list of what will be added says `deletes the player's own copy` beside
 each one.

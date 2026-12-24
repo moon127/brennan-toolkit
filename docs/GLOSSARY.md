@@ -64,7 +64,7 @@ Terms used in these docs, in a line each.
 | **MBR (Master Boot Record)** | The older way of setting out a drive's partitions, used by most USB sticks. The B2, B3, B3+ and BB1 read drives set up this way. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
 | **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details: for their `id` files when adding from Linux, and with `brennan fix --lookup`. Free to use, with no account. |
-| **NAS mode** | A setting on the B2, B3, B3+ and BB1 (*Settings > Maintenance > Start NAS*) that shares the player's music folder on your home network, so a computer can add albums straight onto it ([how](ADD-MUSIC-B2.md#add-albums-over-your-network)). |
+| **NAS mode** | A setting on the B2, B3, B3+ and BB1 (*Settings > Maintenance > Start NAS*, and *Stop NAS* to turn it off) that shares the player's music folder on your home network, so a computer can add albums straight onto it ([how](ADD-MUSIC-B2.md#add-albums-over-your-network)). |
 | **Network share** | A folder on another device that your computer opens over the network, as if it were a drive. In NAS mode, the B2, B3, B3+ and BB1 offer one called `music`. |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |
 | **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |

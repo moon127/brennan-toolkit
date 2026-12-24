@@ -185,7 +185,7 @@ func driveError(path string, p device.Profile, err error) error {
 			"first album, hold Stop. Then try again", path, music, p.Name, p.Name, p.Name)
 	case errors.Is(err, drive.ErrNotShare):
 		return fmt.Errorf("%w.\nOn the %s, turn on NAS mode (Settings > Maintenance > Start NAS), and connect to it, using its\n"+
-			"network address (your router's list of devices shows it), the name root and the password brennan: on a Mac, in\n"+
+			"network address (a BB1 shows it at the bottom left of its display), the name root and the password brennan: on a Mac, in\n"+
 			"Finder choose Go > Connect to Server and enter smb:// then the address, then /music; on Windows, type \\\\ then\n"+
 			"the address, then \\music in File Explorer's address bar; on Linux, in Files choose Other Locations and enter\n"+
 			"smb:// then the address, then /music. Then give the share, such as /Volumes/music on a Mac", err, p.Name)

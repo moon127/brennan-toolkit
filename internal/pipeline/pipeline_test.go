@@ -435,7 +435,7 @@ func TestDriveErrorsForB2(t *testing.T) {
 		{b2, drive.ErrNotTop, "/media/you/STICK on Linux"},
 		{b2, drive.ErrOtherPlayer, "use another drive"},
 		{b2, drive.ErrInTheWay, "Rename or move that file"},
-		{device.B2Share(), drive.ErrNotShare, "Start NAS"},
+		{device.B2Share(), drive.ErrNotShare, "bottom left of its display"},
 		{device.B2Share(), drive.ErrShareFolder, "lists the folders at the top of its share as artists"},
 		{b2, fmt.Errorf("%w (%w)", drive.ErrIsShare, drive.ErrNotFAT), "--device b2-share"},
 		{device.B2Share(), drive.ErrOtherShare, "isn't written to"},

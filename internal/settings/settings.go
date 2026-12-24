@@ -45,9 +45,13 @@ type Fix struct {
 
 // Add is what the "Add music" task remembers (brennan add's options).
 type Add struct {
-	Device   string `json:"device,omitempty"`   // the player: jb7 (when empty) or b2
-	Library  string `json:"library,omitempty"`  // the music folder added from last
-	Drive    string `json:"drive,omitempty"`    // the drive used last: check it again before using it
+	Device  string `json:"device,omitempty"`  // the player: jb7 (when empty) or b2
+	Library string `json:"library,omitempty"` // the music folder added from last
+	Drive   string `json:"drive,omitempty"`   // the USB drive used last: check it again before using it
+	Share   string `json:"share,omitempty"`   // the player's network share used last, likewise
+	// Apart: Drive and Share are kept apart (always set now). Without it, a
+	// Drive saved with the network share chosen is the share.
+	Apart    bool   `json:"apart,omitempty"`
 	Kind     string `json:"kind,omitempty"`     // library.Kind
 	As       string `json:"as,omitempty"`       // auto, best, mp3 or wav: for the JB7
 	B2As     string `json:"b2As,omitempty"`     // best or mp3: for a B2-family player

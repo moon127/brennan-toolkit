@@ -103,6 +103,7 @@ type Add struct {
 	drvCard    *widget.Card     // the drive's card, named for the player
 	remembered settings.Add     // what was remembered, with each player's Tracks become as last shown
 	shown      string           // the player the screen is set up for
+	paths      map[bool]string  // the USB drive (false) and network share (true) chosen, kept apart
 	ffmpegRow  fyne.CanvasObject
 
 	Player     *widget.Select // which Brennan the drive is for
@@ -194,7 +195,11 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.FFmpeg.SetText(saved.FFmpeg)
 	s.ChooseFFmpeg = chooseFFmpeg(env, w, s.FFmpeg)
 
-	s.Drive = widget.NewLabel(cmpOr(saved.Add.Drive, "No drive chosen"))
+	s.paths = map[bool]string{false: saved.Add.Drive, true: saved.Add.Share}
+	if !saved.Add.Apart && saved.Add.Device == device.B2Share().ID { // remembered before the two were kept apart
+		s.paths = map[bool]string{true: saved.Add.Drive}
+	}
+	s.Drive = widget.NewLabel("")
 	s.Drive.Wrapping = fyne.TextWrapBreak
 	s.DriveInfo = widget.NewLabel("")
 	s.ChooseDrive = widget.NewButton("Choose…", func() {
@@ -202,7 +207,10 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 		if s.profile().Share {
 			what = "network share"
 		}
-		s.choose("Choose your "+s.shortName()+"'s "+what, s.Drive, func() { s.checkDrive(false) })
+		s.choose("Choose your "+s.shortName()+"'s "+what, s.Drive, func() {
+			s.savePlayer()
+			s.checkDrive(false)
+		})
 	})
 	s.Go = widget.NewButton("", s.start)
 	s.Go.Importance = widget.HighImportance
@@ -225,12 +233,7 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.forPlayer()
 	s.Player.OnChanged = func(string) {
 		s.forPlayer()
-		id := s.profile().ID
-		if s.env.Settings != nil { // remembered at once, unless the file can't be read (it's said as the screen opens)
-			if _, err := s.env.Settings.Load(); err == nil {
-				saveSettings(s.env, s.w, func(saved *settings.Settings) { saved.Add.Device = id })
-			}
-		}
+		s.savePlayer()
 		if filepath.IsAbs(s.Drive.Text) {
 			s.checkDrive(true) // is it still usable, for this player?
 		}
@@ -357,12 +360,44 @@ func (s *Add) choices() []choice[transfer.As] {
 	return asChoices
 }
 
+// savePlayer remembers the player, drive and share at once, as they're
+// chosen, unless the settings file can't be read (that's said as the screen
+// opens).
+func (s *Add) savePlayer() {
+	if s.env.Settings == nil {
+		return
+	}
+	if _, err := s.env.Settings.Load(); err != nil {
+		return
+	}
+	s.keepPath(s.profile().Share)
+	id, usb, share := s.profile().ID, s.paths[false], s.paths[true]
+	saveSettings(s.env, s.w, func(saved *settings.Settings) {
+		saved.Add.Device, saved.Add.Drive, saved.Add.Share, saved.Add.Apart = id, usb, share, true
+	})
+}
+
+// keepPath keeps the path shown as the USB drive's or the network share's
+// (share), when one has been chosen.
+func (s *Add) keepPath(share bool) {
+	if filepath.IsAbs(s.Drive.Text) {
+		s.paths[share] = s.Drive.Text
+	}
+}
+
 // forPlayer sets the screen up for the player chosen: its names, its choices
 // for Tracks become (its own, as remembered or last shown, else its default),
 // and only the options it has (the JB7's pause and album details).
 func (s *Add) forPlayer() {
 	p := s.profile()
 	s.keepAs()
+	if was, ok := device.ByID(s.shown); !ok || was.Share != p.Share { // first shown, or USB drive ↔ network share
+		if ok {
+			s.keepPath(was.Share)
+		}
+		s.Drive.SetText(cmpOr(s.paths[p.Share], map[bool]string{false: "No drive chosen", true: "No network share chosen"}[p.Share]))
+		s.DriveInfo.SetText("") // the other's; checked again for this one, if chosen
+	}
 	s.shown = p.ID
 	cs := s.choices()
 	// Each player's own choice, as remembered (or as chosen on this screen
@@ -746,10 +781,11 @@ func (s *Add) saved(saved *settings.Settings, o pipeline.AddOptions) {
 	pause := int(o.Pause / time.Millisecond)
 	numbered, eject := o.Plan.Numbered, s.Eject.Checked // kept for the USB drive while writing to a share
 	s.keepAs()
+	s.keepPath(s.profile().Share)
 	saved.Add = settings.Add{
 		Device:  s.profile().ID,
 		B2As:    s.remembered.B2As,
-		Library: s.Source.Text, Drive: s.Drive.Text, Kind: string(pick(kindChoices, s.Kind.Selected)),
+		Library: s.Source.Text, Drive: s.paths[false], Share: s.paths[true], Apart: true, Kind: string(pick(kindChoices, s.Kind.Selected)),
 		As:      s.remembered.As,
 		Bitrate: s.Bitrate.Selected, IDFiles: string(o.IDFiles),
 		Existing: map[drive.Existing]string{drive.Skip: "skip", drive.Replace: "replace"}[o.Existing],

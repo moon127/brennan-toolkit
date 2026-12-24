@@ -188,7 +188,95 @@ func TestAddForShare(t *testing.T) {
 	if s.drvCard.Title != "4. Your player's drive" || !s.Eject.Visible() {
 		t.Errorf("USB again: %q %v", s.drvCard.Title, s.Eject.Visible())
 	}
-	m.until(t, "the drive check", func() bool { return strings.HasPrefix(s.DriveInfo.Text, "Can't use") })
+	// The share and the USB drive are remembered apart: none chosen for USB.
+	if s.Drive.Text != "No drive chosen" {
+		t.Errorf("USB drive %q", s.Drive.Text)
+	}
+	if saved, err := f.store.Load(); err != nil || saved.Add.Share != f.drive || saved.Add.Drive != "" {
+		t.Errorf("saved %+v %v", saved.Add, err)
+	}
+	s.Player.SetSelected(labelOf(playerChoices, "b2-share"))
+	if s.Drive.Text != f.drive {
+		t.Errorf("share %q", s.Drive.Text)
+	}
+	m.until(t, "the share check", func() bool { return s.DriveInfo.Text == "1.1 GB free" })
+}
+
+// A USB drive and a network share are remembered apart, and swapped as the
+// player is, as they're chosen; settings from before kept a share as the
+// drive.
+func TestAddDriveAndShareApart(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone") // neither is plugged in
+	usb, share := filepath.Join(gone, "JB7"), filepath.Join(gone, "music")
+	const noUSB, noShare = "No drive chosen", "No network share chosen"
+	for _, c := range []struct {
+		name                string
+		saved               settings.Add
+		atStart, usb, share string
+	}{
+		{"both", settings.Add{Device: "b2", Drive: usb, Share: share, Apart: true}, usb, usb, share},
+		{"share chosen", settings.Add{Device: "b2-share", Drive: usb, Share: share, Apart: true}, share, usb, share},
+		{"no share yet", settings.Add{Device: "b2-share", Drive: usb, Apart: true}, noShare, usb, noShare},
+		{"older settings", settings.Add{Device: "b2-share", Drive: share}, share, noUSB, share},
+	} {
+		f := newFakes(t)
+		if err := f.store.Save(settings.Settings{Add: c.saved}); err != nil {
+			t.Fatal(err)
+		}
+		h, m := openAdd(t, f)
+		s := h.Add
+		if s.Drive.Text != c.atStart {
+			t.Errorf("%s: at start %q", c.name, s.Drive.Text)
+		}
+		s.Player.SetSelected(labelOf(playerChoices, "jb7"))
+		if s.Drive.Text != c.usb {
+			t.Errorf("%s: USB %q", c.name, s.Drive.Text)
+		}
+		if want := map[bool]string{true: "", false: "Not plugged in: plug it in, or choose the drive again."}[c.usb == noUSB]; want != "" {
+			m.until(t, "the USB check", func() bool { return s.DriveInfo.Text == want })
+		} else if s.DriveInfo.Text != "" {
+			t.Errorf("%s: info %q", c.name, s.DriveInfo.Text)
+		}
+		s.Player.SetSelected(labelOf(playerChoices, "b2"))
+		if s.Drive.Text != c.usb { // USB to USB: the same drive
+			t.Errorf("%s: B2 USB %q", c.name, s.Drive.Text)
+		}
+		s.Player.SetSelected(labelOf(playerChoices, "b2-share"))
+		if s.Drive.Text != c.share {
+			t.Errorf("%s: share %q", c.name, s.Drive.Text)
+		}
+		if c.share == noShare && s.DriveInfo.Text != "" { // not the USB drive's
+			t.Errorf("%s: share info %q", c.name, s.DriveInfo.Text)
+		}
+		// Saved as switched, without adding: the next time, the same.
+		saved, err := f.store.Load()
+		if want := func(p string) string { return map[bool]string{true: "", false: p}[p == noUSB || p == noShare] }; err != nil ||
+			saved.Add.Device != "b2-share" || saved.Add.Drive != want(c.usb) || saved.Add.Share != want(c.share) || !saved.Add.Apart {
+			t.Errorf("%s: saved %+v %v", c.name, saved.Add, err)
+		}
+		s.Player.SetSelected(labelOf(playerChoices, "jb7"))
+		h2, m2 := openAdd(t, f)
+		if h2.Add.Drive.Text != c.usb {
+			t.Errorf("%s: reopened as JB7 %q", c.name, h2.Add.Drive.Text)
+		}
+		h2.Add.Player.SetSelected(labelOf(playerChoices, "b2-share"))
+		if h2.Add.Drive.Text != c.share {
+			t.Errorf("%s: reopened, share %q", c.name, h2.Add.Drive.Text)
+		}
+		if c.share != noShare {
+			m2.until(t, "the share check", func() bool { return strings.HasPrefix(h2.Add.DriveInfo.Text, "Not connected") })
+		}
+	}
+	// Choosing a share remembers it at once.
+	f := newFakes(t)
+	h, m := openAdd(t, f)
+	h.Add.Player.SetSelected(labelOf(playerChoices, "b2-share"))
+	test.Tap(h.Add.ChooseDrive)
+	m.until(t, "the share", func() bool { return h.Add.Drive.Text == f.drive })
+	if saved, err := f.store.Load(); err != nil || saved.Add.Share != f.drive {
+		t.Errorf("chosen, saved %+v %v", saved.Add, err)
+	}
+	m.until(t, "its check", func() bool { return h.Add.DriveInfo.Text != "" && h.Add.DriveInfo.Text != "Checking the drive…" })
 }
 
 // A drive check for one player that ends after another was chosen is ignored.

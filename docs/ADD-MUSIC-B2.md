@@ -186,6 +186,9 @@ albums are being copied.
      first map the share to a drive letter (in File Explorer, right-click `music`
      and choose **Map network drive**), and choose the letter.
 
+   The app remembers the share and your USB drive separately, so you can
+   switch between the two choices for **Your player** without choosing again.
+
    There's no **Eject the drive when done** box: wait for the Scan Disk message
    in step 4 instead. The first time, tick just one album, and check it on the
    player after step 4 before adding the rest.

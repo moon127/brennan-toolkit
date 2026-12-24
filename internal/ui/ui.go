@@ -20,13 +20,15 @@ const (
 	ShrinkDescription = "Make the music on your computer take less space: as FLAC, which sounds exactly the same, or as AAC or MP3."
 )
 
-// Home is the first screen: the two things a user comes to do.
+// Home is the first screen: the things a user comes to do.
 type Home struct {
 	Window       fyne.Window
 	AddButton    *widget.Button
 	ShrinkButton *widget.Button
+	FixButton    *widget.Button
 	Add          *Add    // the Add screen, once opened
 	Shrink       *Shrink // the Shrink screen, once opened
+	Fix          *Fix    // the Fix my music screen, once opened
 	content      fyne.CanvasObject
 }
 
@@ -37,7 +39,7 @@ func NewHome(a fyne.App, env Env) *Home {
 	h := &Home{Window: w}
 	home := func() {
 		w.SetContent(h.content)
-		w.Resize(fyne.NewSize(460, 320))
+		w.Resize(fyne.NewSize(460, 400))
 	}
 
 	intro := widget.NewLabelWithStyle("What would you like to do?", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
@@ -54,16 +56,23 @@ func NewHome(a fyne.App, env Env) *Home {
 		w.Resize(fyne.NewSize(760, 600))
 	})
 
+	h.FixButton = widget.NewButtonWithIcon("Fix my music", theme.DocumentCreateIcon(), func() {
+		h.Fix = newFix(w, env, home)
+		w.SetContent(h.Fix.Content)
+		w.Resize(fyne.NewSize(860, 680))
+	})
+
 	footer := widget.NewLabelWithStyle("Version "+version.String()+"\n"+version.Disclaimer, fyne.TextAlignCenter, fyne.TextStyle{Italic: true})
 
 	h.content = container.NewPadded(container.NewVBox(
 		intro,
 		h.AddButton, description(AddDescription),
 		h.ShrinkButton, description(ShrinkDescription),
+		h.FixButton, description(FixDescription),
 		footer,
 	))
 	w.SetContent(h.content)
-	w.Resize(fyne.NewSize(460, 320))
+	w.Resize(fyne.NewSize(460, 400))
 	w.CenterOnScreen()
 	return h
 }

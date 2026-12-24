@@ -246,7 +246,7 @@ func (r *Run) finish(err error) {
 	switch {
 	case errors.Is(err, context.Canceled):
 		r.Status.SetText(r.notes.stopped)
-	case errors.Is(err, pipeline.ErrNotConverted) || errors.Is(err, pipeline.ErrNotShrunk):
+	case errors.Is(err, pipeline.ErrNotConverted) || errors.Is(err, pipeline.ErrNotShrunk) || errors.Is(err, pipeline.ErrNotFixed):
 		r.Status.SetText(r.notes.partly)
 		r.say("\n%v\n", err)
 	case err == nil && r.declined:

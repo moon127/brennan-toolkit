@@ -576,10 +576,13 @@ func (s *Add) options() (pipeline.AddOptions, string, error) {
 
 // save remembers the screen's choices for next time.
 func (s *Add) save(o pipeline.AddOptions) {
-	if s.env.Settings == nil {
-		return
-	}
-	saved, _ := s.env.Settings.Load()
+	saveSettings(s.env, s.w, func(saved *settings.Settings) {
+		s.saved(saved, o)
+	})
+}
+
+// saved puts the screen's choices (except deleting originals) into saved.
+func (s *Add) saved(saved *settings.Settings, o pipeline.AddOptions) {
 	pause := int(o.Pause / time.Millisecond)
 	numbered, eject := o.Plan.Numbered, o.Eject
 	saved.Add = settings.Add{
@@ -590,8 +593,23 @@ func (s *Add) save(o pipeline.AddOptions) {
 		Suffix:   strings.TrimSpace(s.Suffix.Text), Numbered: &numbered, Eject: &eject, PauseMS: &pause,
 	}
 	saved.FFmpeg = strings.TrimSpace(s.FFmpeg.Text)
-	if err := s.env.Settings.Save(saved); err != nil {
-		showError(err, s.w)
+}
+
+// saveSettings changes the remembered settings with change, and saves them.
+// A settings file that couldn't be read (rather than a damaged one) is left
+// as it is, so what's in it, such as a Discogs token, isn't lost.
+func saveSettings(env Env, w fyne.Window, change func(*settings.Settings)) {
+	if env.Settings == nil {
+		return
+	}
+	saved, err := env.Settings.Load()
+	if err != nil && !errors.Is(err, settings.ErrDamaged) {
+		showError(fmt.Errorf("%w, so your choices weren't saved", err), w)
+		return
+	}
+	change(&saved)
+	if err := env.Settings.Save(saved); err != nil {
+		showError(err, w)
 	}
 }
 

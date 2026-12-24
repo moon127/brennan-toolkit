@@ -271,6 +271,10 @@ func Accepted(props []Proposal, keep func(p Proposal, f tagwrite.Field) bool) []
 			fc := get(c.Track, p.Album.Dir)
 			fc.Edit.Changes = slices.DeleteFunc(fc.Edit.Changes, func(x tagwrite.Change) bool { return x.Field == c.Field })
 			fc.Edit.Changes = append(fc.Edit.Changes, tagwrite.Change{Field: c.Field, Value: c.New})
+			if fc.Was == nil {
+				fc.Was = map[tagwrite.Field]string{}
+			}
+			fc.Was[c.Field] = c.Old
 		}
 		if p.Cover != "" && (keep == nil || keep(p, CoverField)) {
 			for _, t := range readable(p.Album) {

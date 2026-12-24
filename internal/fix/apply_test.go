@@ -288,6 +288,24 @@ func TestApplyEdges(t *testing.T) {
 			t.Errorf("%+v", l.Files)
 		}
 	})
+	t.Run("changed since the check", func(t *testing.T) {
+		// Proposed when the artist was "Z": it's "A" now, so it's left.
+		f := newFiles()
+		c := []FileChange{{Path: p, Was: map[tagwrite.Field]string{tagwrite.Artist: "Z"},
+			Edit: tagwrite.Edit{Changes: []tagwrite.Change{{Field: tagwrite.Artist, Value: "B"}}}}}
+		l := apply(t, Applier{Writer: f, Probe: f}, c)
+		if l.Files[0].Status != Skipped || l.Files[0].Error != changedSince || len(f.writes) != 0 || len(l.Files[0].Changes) != 0 {
+			t.Errorf("%+v", l.Files)
+		}
+		// As proposed, or already the new value: written (or skipped as done).
+		c[0].Was[tagwrite.Artist] = "A"
+		if l := apply(t, Applier{Writer: f, Probe: f}, c); l.Files[0].Status != Changed {
+			t.Errorf("%+v", l.Files)
+		}
+		if l := apply(t, Applier{Writer: f, Probe: f}, c); l.Files[0].Status != Skipped || l.Files[0].Error != "it already has these tags" {
+			t.Errorf("%+v", l.Files)
+		}
+	})
 	t.Run("write fails", func(t *testing.T) {
 		f := newFiles()
 		f.fail = map[string]error{p: errors.New("check failed")}

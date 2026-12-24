@@ -118,6 +118,16 @@ func ValidToken(t string) bool {
 	})
 }
 
+// ErrDamaged: the settings file isn't settings at all, so saving may replace
+// it. Any other error from Load means it couldn't be read, and saving would
+// lose what's in it.
+var ErrDamaged = errors.New("the settings file is damaged")
+
+// damaged is a damaged file's error: its own words, and ErrDamaged.
+type damaged struct{ error }
+
+func (d damaged) Unwrap() []error { return []error{d.error, ErrDamaged} }
+
 // file is the settings file's name.
 const file = "settings.json"
 
@@ -153,7 +163,7 @@ func (st Store) Load() (Settings, error) {
 	}
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(b, &top); err != nil {
-		return Settings{}, fmt.Errorf("the settings file %s couldn't be read, so the defaults are used: %w", path, err)
+		return Settings{}, fmt.Errorf("the settings file %s couldn't be read, so the defaults are used: %w", path, damaged{err})
 	}
 	// Setting by setting, so a value of the wrong type is dropped alone.
 	decodeEach(top["add"], &s.Add)

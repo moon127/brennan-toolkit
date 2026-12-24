@@ -10,12 +10,16 @@ import (
 
 	"github.com/ncruces/zenity"
 
+	"github.com/moon127/brennan-toolkit/internal/discogs"
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/ffmpeg"
+	"github.com/moon127/brennan-toolkit/internal/fix"
 	"github.com/moon127/brennan-toolkit/internal/idfile"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 	"github.com/moon127/brennan-toolkit/internal/settings"
+	"github.com/moon127/brennan-toolkit/internal/tagwrite"
 )
 
 // Env is what the app touches outside itself, replaced in tests.
@@ -30,6 +34,12 @@ type Env struct {
 	Scan func(ctx context.Context, dir string, opt library.Options) (*library.Library, error)
 	// MusicBrainz looks albums up.
 	MusicBrainz func() idfile.Finder
+	// FixWriter changes tags: checking each new copy with the prober, and its
+	// decoded sound with ffmpeg.
+	FixWriter func(p library.Prober, ffmpegPath string) fix.Writer
+	// Lookup is the service Fix my music looks albums up on: "musicbrainz",
+	// or "discogs" with the user's token.
+	Lookup func(source, token string) fix.Service
 }
 
 // DefaultEnv is the real one.
@@ -39,6 +49,17 @@ func DefaultEnv() Env {
 		Tools:       findTools,
 		Scan:        library.Scan,
 		MusicBrainz: func() idfile.Finder { return musicbrainz.New() },
+		FixWriter: func(p library.Prober, ff string) fix.Writer {
+			return tagwrite.Writer{Probe: p, Decode: func(ctx context.Context, path string) ([]byte, error) {
+				return encode.AudioHash(ctx, nil, ff, path)
+			}}
+		},
+		Lookup: func(source, token string) fix.Service {
+			if source == lookupDiscogs {
+				return fix.Discogs{Client: discogs.New(token)}
+			}
+			return fix.MusicBrainz{Client: musicbrainz.New()}
+		},
 	}
 	if st, err := settings.Default(); err == nil {
 		e.Settings = &st

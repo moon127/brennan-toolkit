@@ -17,8 +17,7 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 ## Before you start
 
 - **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)).
-- **A terminal window**: finding mistakes is done with the `brennan` command for
-  now.
+- **A terminal window**, only if you use the command line instead of the app.
   - Mac: open **Terminal** (in Applications → Utilities).
   - Windows: open **Command Prompt**
     ([how](INSTALL.md#use-the-brennan-command-in-a-terminal)), and use
@@ -37,7 +36,81 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **To have fixes made for you** (optional): FLAC or MP3 files in a folder you
   look after yourself, not the Music app's or iTunes's folder.
 
-## Find the mistakes
+## Fix your music with the app
+
+Open Brennan Toolkit and click **Fix my music**. The screen has three parts:
+
+![The Fix my music screen: your music folder, looking albums up, and the backup folder](images/app-fix.png)
+
+1. **Your music**: click **Choose…** and pick your music folder (or one album's
+   or one artist's folder, to try it out).
+2. **Look albums up online**: leave it at **No: just check the tags** the first
+   time. Looking up asks MusicBrainz or Discogs about each album with a problem,
+   which takes a few seconds an album
+   ([Advanced](#advanced)). For Discogs, paste your Discogs token into the box
+   that appears.
+3. **Backup**: click **Choose…** and pick a new, empty folder on another drive
+   (or one outside your music folder). Before a file is changed, a copy of it as
+   it was goes there. It's optional: you can put the changes back without it.
+   **No backup** clears it. Leave **Advanced** (where ffmpeg is) alone.
+
+Click **Check my music**. Brennan Toolkit reads the folder (the bar at the top
+counts its files), then lists each album with a likely mistake, why, and any fix
+it proposes, as in [Read the list](#read-the-list). Nothing has been changed yet.
+
+- **Review the fixes** at the bottom right: there are fixes it can make. Click
+  it to choose which.
+- **Done**: there's nothing it can change here. The end of the list says why
+  (for example, the files are M4A, or this is the Music app's own folder). Fix
+  the tags in the program you keep your music in.
+
+### Choose the fixes to make
+
+![The review: a whole kind of fix ticked at once, and one fix with its two changes](images/app-fix-review.png)
+
+Nothing is ticked at first. Each fix shows the album's folder, what the fix does,
+and a line for each tag it changes: the left of the arrow is what the tag says
+now, the right is what it will say, and `(none)` means the tag is removed.
+
+- Tick a fix to make it. Untick one of its lines to leave that tag alone. A
+  cover art line says which picture: one from the album's folder, by name, or
+  the one found online.
+- **Tick a whole kind at once** ticks every fix of one kind, for example every
+  album marked as a compilation that's really one artist's.
+- Read each fix before you tick it. A fix that guesses from file names, or from
+  your other albums, can be wrong. **Not sure?** Tick only the ones you're sure
+  of. You can check again later.
+
+**Back** goes to the Fix my music screen, where **Review the fixes** brings you
+back with your ticks as they were. The bottom of the screen counts the files to
+change. Click **Make the changes…**, read what it says, and click **Make the
+changes** again. (If the backup folder can't be used, it says why first, and your
+ticks are kept: choose another one.) Each file
+is listed if it can't be changed, and at the end:
+
+- **Finished.** and `Changed 14 files in 1 album.`: that's success.
+- **Finished, but some files couldn't be changed**: the list says which, and why.
+  They're as they were; the rest are changed.
+
+Click **Done** to go back, then add the fixed albums to your JB7 again, as in
+[Read the list](#read-the-list).
+
+To stop part way, click **Stop**. The files already changed stay changed, and the
+file being changed is either finished or left as it was.
+
+### Put the changes back in the app
+
+Click **Put back a run…** on the Fix my music screen. Each run is listed, newest
+first, with when it was, the folder (the end of its name, if it's long), and how
+many files it changed. Choose one
+and click **Put it back**. Each file's tags go back to how they were before that
+run, and it says `Put back 14 files.` when it's done. See
+[Put the changes back](#put-the-changes-back) for what can stop a file being put
+back.
+
+## Fix your music from the command line
+
+### Find the mistakes
 
 1. In the terminal, type `brennan fix` and a space. Don't press Return yet.
 2. Drag your music folder from Finder or File Explorer into the terminal window.
@@ -68,7 +141,7 @@ If nothing looks wrong, it says so:
 Checked 500 albums: nothing looks wrong.
 ```
 
-## Read the list
+### Read the list
 
 Each album with something to look at is listed with its folder, then one line
 per problem:
@@ -162,7 +235,7 @@ Music on the JB7:
   `Various   Greatest Hits`), so it goes on as a new album. Delete the old copy
   from the drive, and from the JB7.
 
-## Have the fixes made for you
+### Have the fixes made for you
 
 **Is your music in the Music app or iTunes?** Then skip this section: make the
 fixes in the Music app (select the tracks, then **Get Info**). The Music app keeps
@@ -265,7 +338,7 @@ backup and sync programs will see it as changed), and any extended attributes,
 such as coloured Finder tags and Finder comments on a Mac. Its permissions, the
 sound and all the other tags are kept.
 
-## Put the changes back
+### Put the changes back
 
 To put back the newest run that hasn't been put back yet:
 
@@ -399,8 +472,10 @@ pressings. It needs your Discogs personal access token: make one in your Discogs
 account under **Settings → Developers**, then set it before running `brennan`:
 `export BRENNAN_DISCOGS_TOKEN=yourtoken` on a Mac or Linux;
 `set BRENNAN_DISCOGS_TOKEN=yourtoken` in Command Prompt on Windows (no quotes);
-or `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"` in PowerShell. The token is sent
-only to Discogs, and never shown. Looked-up cover art is fetched only with
+or `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"` in PowerShell. If you've pasted
+your token into the app, the command line uses that one when
+`BRENNAN_DISCOGS_TOKEN` isn't set. The token is sent only to Discogs, and never
+shown. Looked-up cover art is fetched only with
 `--apply` (so it's shown only then: not in the list without `--apply`, nor in
 `--json`), and kept in a `Fix covers` folder in the settings folder. A looked-up
 fix can replace cover art already in the files: read it before you say yes. A folder

@@ -181,6 +181,10 @@ func TestAccepted(t *testing.T) {
 	if got[tagwrite.Compilation] != "" || got[tagwrite.Artist] != "The Beatles" || got[tagwrite.AlbumArtist] != "The Beatles" || len(got) != 3 {
 		t.Errorf("changes %v", got)
 	}
+	// What each field was when proposed, to find tags changed since.
+	if w := all[0].Was; w[tagwrite.Compilation] != "1" || w[tagwrite.Artist] != "Beatles" || len(w) != 3 {
+		t.Errorf("was %v", w)
+	}
 	// Only some fields.
 	only := Accepted(props, func(p Proposal, f tagwrite.Field) bool { return f == tagwrite.Compilation })
 	if len(only) != 2 || len(only[0].Edit.Changes) != 1 {

@@ -34,11 +34,11 @@ func TestHomeHasTitleAndButtons(t *testing.T) {
 	if _, _, _, a := img.At(128, 8).RGBA(); a != 0xffff {
 		t.Errorf("icon edge alpha %d: the tile should fill the square", a)
 	}
-	if h.AddButton.Text != "Add music to my JB7" || h.ShrinkButton.Text != "Shrink music" {
-		t.Errorf("buttons = %q, %q", h.AddButton.Text, h.ShrinkButton.Text)
+	if h.AddButton.Text != "Add music to my JB7" || h.ShrinkButton.Text != "Shrink music" || h.FixButton.Text != "Fix my music" {
+		t.Errorf("buttons = %q, %q, %q", h.AddButton.Text, h.ShrinkButton.Text, h.FixButton.Text)
 	}
 	footer := "Version " + version.String() + "\n" + version.Disclaimer
-	for _, want := range []string{AddDescription, ShrinkDescription, footer} {
+	for _, want := range []string{AddDescription, ShrinkDescription, FixDescription, footer} {
 		if !containsLabel(h.Window.Content(), want) {
 			t.Errorf("home screen is missing the description %q", want)
 		}

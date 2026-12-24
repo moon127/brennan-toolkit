@@ -60,4 +60,26 @@ func TestScreenshots(t *testing.T) {
 	h.Shrink.Folder.SetText("/Users/sam/Music/VinylStudio")
 	h.Window.Resize(fyne.NewSize(760, 600))
 	shot(h.Window, "app-shrink.png")
+
+	// Fix my music, with a check made, and its review with a fix ticked.
+	ff, _ := fixFakes(t)
+	h = NewHome(a, ff.env)
+	h.Window.Show()
+	test.Tap(h.FixButton)
+	x := h.Fix
+	x.Folder.SetText(ff.music)
+	test.Tap(x.Check)
+	m.until(t, "the check", x.Run.Close.Visible)
+	x.Folder.SetText("/Users/sam/Music/VinylStudio")
+	x.Backup.SetText("/Volumes/Spare/Before fix")
+	x.shown()
+	h.Window.SetContent(x.Content)
+	h.Window.Resize(fyne.NewSize(860, 680))
+	shot(h.Window, "app-fix.png")
+	test.Tap(x.Run.Close)
+	x.Review.Kinds[0].SetChecked(true)
+	h.Window.SetContent(x.Review.Content)
+	h.Window.Resize(fyne.NewSize(860, 681))
+	h.Window.Resize(fyne.NewSize(860, 680))
+	shot(h.Window, "app-fix-review.png")
 }

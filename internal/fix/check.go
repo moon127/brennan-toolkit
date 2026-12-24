@@ -67,6 +67,8 @@ func (k Kind) Label() string {
 		return "No cover art"
 	case NoTitles:
 		return "Track titles only in the file names"
+	case LookedUp:
+		return "Looked up online"
 	}
 	return string(k)
 }

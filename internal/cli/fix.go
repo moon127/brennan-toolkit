@@ -14,6 +14,7 @@ import (
 
 	"github.com/moon127/brennan-toolkit/internal/fix"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 	"github.com/moon127/brennan-toolkit/internal/tagwrite"
 )
 
@@ -153,7 +154,7 @@ func runFix(ctx context.Context, dir string, f fixFlags, stdin io.Reader, stdout
 	var backup string
 	if f.apply {
 		var err error
-		if backup, err = checkApply(dir, f.backup); err != nil {
+		if backup, err = pipeline.CheckFix(dir, f.backup); err != nil {
 			return err
 		}
 	}
@@ -162,7 +163,7 @@ func runFix(ctx context.Context, dir string, f fixFlags, stdin io.Reader, stdout
 			return fmt.Errorf("--only %q: use one or more of %s", k, fixKindNames())
 		}
 	}
-	var lk lookupService
+	var lk pipeline.LookupService
 	if f.lookup != "" {
 		var err error
 		if lk, err = newLookupService(f.lookup); err != nil {
@@ -187,31 +188,31 @@ func runFix(ctx context.Context, dir string, f fixFlags, stdin io.Reader, stdout
 		}
 	}
 	props := fix.Propose(lib, ps)
-	var looked lookupResult
+	var looked pipeline.LookupResult
 	if f.lookup != "" {
 		var err error
-		albums := withProblems(ps)
+		albums := pipeline.WithProblems(ps)
 		if f.apply {
 			// Refused folders, and albums with nothing that can be changed,
 			// aren't looked up: it would be time for nothing.
-			if err := refuseApply(lib); err != nil {
+			if err := pipeline.RefuseFix(lib); err != nil {
 				return err
 			}
 			albums = slices.DeleteFunc(albums, func(a *library.Album) bool {
 				return !slices.ContainsFunc(a.Tracks, func(t *library.Track) bool { return t.Err == nil && tagwrite.Supported(t.Path, t.Info) == "" })
 			})
 		}
-		if looked, err = lookUp(ctx, lk, albums, f.apply, stderr); err != nil {
+		if looked, err = pipeline.LookUp(ctx, lk, albums, f.apply, func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, format, a...) }); err != nil {
 			return err
 		}
-		props = fix.PreferOwnCovers(fix.Limit(append(props, looked.props...), kinds(f.only)))
+		props = fix.PreferOwnCovers(fix.Limit(append(props, looked.Props...), kinds(f.only)))
 	}
 	if f.json {
 		return writeFixJSON(stdout, lib, ps, props, looked)
 	}
-	writeFixReport(stdout, lib, ps, props, looked.notes, len(f.only) > 0, f.apply)
-	if looked.stopped != "" {
-		_, _ = fmt.Fprintf(stdout, "Lookups stopped: %s.\n", looked.stopped)
+	writeFixReport(stdout, lib, ps, props, looked.Notes, len(f.only) > 0, f.apply)
+	if looked.Stopped != "" {
+		_, _ = fmt.Fprintf(stdout, "Lookups stopped: %s.\n", looked.Stopped)
 	}
 	if f.apply {
 		return applyFixes(ctx, lib, props, f.yes, backup, prober, tools.FFmpeg, stdin, stdout)
@@ -234,24 +235,11 @@ func unreadable(lib *library.Library) int {
 
 // writeFixReport lists the problems album by album, then counts them by
 // kind. only: just some kinds were asked for.
-func writeFixReport(w io.Writer, lib *library.Library, ps []fix.Problem, props []fix.Proposal, notes map[*library.Album]lookupNote, only, applying bool) {
+func writeFixReport(w io.Writer, lib *library.Library, ps []fix.Problem, props []fix.Proposal, notes map[*library.Album]pipeline.LookupNote, only, applying bool) {
 	p := func(format string, a ...any) { _, _ = fmt.Fprintf(w, format, a...) }
 	if len(lib.Albums) == 0 {
 		p("No albums found in %s.\n", lib.Root)
 		return
-	}
-	// Problems come album by album (fix.Check's order): group them once.
-	var albums []*library.Album
-	byAlbum := map[*library.Album][]fix.Problem{}
-	perKind := map[fix.Kind]int{}
-	for _, pr := range ps {
-		if len(byAlbum[pr.Album]) == 0 {
-			albums = append(albums, pr.Album)
-		}
-		if !slices.ContainsFunc(byAlbum[pr.Album], func(q fix.Problem) bool { return q.Kind == pr.Kind }) {
-			perKind[pr.Kind]++
-		}
-		byAlbum[pr.Album] = append(byAlbum[pr.Album], pr)
 	}
 	bad := unreadable(lib)
 	defer func() {
@@ -260,40 +248,12 @@ func writeFixReport(w io.Writer, lib *library.Library, ps []fix.Problem, props [
 				plural(bad, "track"), map[bool]string{true: "it wasn't", false: "they weren't"}[bad == 1])
 		}
 	}()
-	if len(albums) == 0 {
-		if only {
-			p("Checked %s: none has those kinds of problem.\n", plural(len(lib.Albums), "album"))
-		} else {
-			p("Checked %s: nothing looks wrong.\n", plural(len(lib.Albums), "album"))
-		}
+	if !pipeline.FixReport(p, lib, ps, props, notes, only) {
 		return
-	}
-	proposed := map[*library.Album][]fix.Proposal{}
-	for _, pr := range props {
-		proposed[pr.Album] = append(proposed[pr.Album], pr)
-	}
-	for _, a := range albums {
-		p("%s – %s\n  %s\n", a.Artist, a.Title, relDir(lib.Root, a.Dir))
-		for _, pr := range byAlbum[a] {
-			p("  - %s: %s\n", pr.Kind.Label(), pr.Why)
-		}
-		for _, pr := range proposed[a] {
-			p("    Proposed: %s\n", pr.What)
-		}
-		if n := notes[a]; n.Why != "" {
-			p("    %s\n", n.Why)
-		}
-		p("\n")
-	}
-	p("Checked %s: %s to look at.\n", plural(len(lib.Albums), "album"), plural(len(albums), "album"))
-	for _, k := range fix.Kinds() {
-		if n := perKind[k]; n > 0 {
-			p("  %-46s %s\n", k.Label(), plural(n, "album"))
-		}
 	}
 	switch {
 	case applying:
-	case len(props) > 0 && musicAppLibrary(lib):
+	case len(props) > 0 && pipeline.MusicAppLibrary(lib):
 		p("\nNothing was changed. This is the Music app's (or iTunes's) own folder: make these fixes there\n" +
 			"(select the tracks, then Get Info), as it keeps its own copy of the tags.\n")
 	case len(props) > 0:
@@ -355,7 +315,7 @@ type jsonProblem struct {
 	Why    string `json:"why"`
 }
 
-func writeFixJSON(w io.Writer, lib *library.Library, ps []fix.Problem, props []fix.Proposal, looked lookupResult) error {
+func writeFixJSON(w io.Writer, lib *library.Library, ps []fix.Problem, props []fix.Proposal, looked pipeline.LookupResult) error {
 	out := jsonFix{Schema: 1, Root: lib.Root, Albums: len(lib.Albums), Unread: unreadable(lib), Problems: []jsonProblem{}, Proposals: []jsonProposal{}}
 	for _, p := range ps {
 		out.Problems = append(out.Problems, jsonProblem{p.Album.Dir, p.Album.Artist, p.Album.Title, string(p.Kind), p.Why})
@@ -367,12 +327,12 @@ func writeFixJSON(w io.Writer, lib *library.Library, ps []fix.Problem, props []f
 		}
 		out.Proposals = append(out.Proposals, jp)
 	}
-	for _, a := range withProblems(ps) {
-		if n, ok := looked.notes[a]; ok {
+	for _, a := range pipeline.WithProblems(ps) {
+		if n, ok := looked.Notes[a]; ok {
 			out.Lookups = append(out.Lookups, jsonLookup{a.Dir, n.Result, n.Why})
 		}
 	}
-	out.LookupStopped = looked.stopped
+	out.LookupStopped = looked.Stopped
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(out)

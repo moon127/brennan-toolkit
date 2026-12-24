@@ -186,20 +186,15 @@ func (s *Shrink) options() (shrink.Options, error) {
 
 // save remembers the screen's choices (except deleting originals) for next time.
 func (s *Shrink) save(o shrink.Options) {
-	if s.env.Settings == nil {
-		return
-	}
-	saved, _ := s.env.Settings.Load()
-	bitrate := s.Bitrate.Selected
-	if bitrate == "" {
-		bitrate = saved.Shrink.Bitrate // FLAC has none: the AAC or MP3 rate stays for next time
-	}
-	saved.Shrink = settings.Shrink{Folder: o.Root, As: formatNames[o.Target.Format], From: fromNames[o.From],
-		Bitrate: bitrate, Out: o.Out, CopyRest: o.CopyRest}
-	saved.FFmpeg = strings.TrimSpace(s.FFmpeg.Text)
-	if err := s.env.Settings.Save(saved); err != nil {
-		showError(err, s.w)
-	}
+	saveSettings(s.env, s.w, func(saved *settings.Settings) {
+		bitrate := s.Bitrate.Selected
+		if bitrate == "" {
+			bitrate = saved.Shrink.Bitrate // FLAC has none: the AAC or MP3 rate stays for next time
+		}
+		saved.Shrink = settings.Shrink{Folder: o.Root, As: formatNames[o.Target.Format], From: fromNames[o.From],
+			Bitrate: bitrate, Out: o.Out, CopyRest: o.CopyRest}
+		saved.FFmpeg = strings.TrimSpace(s.FFmpeg.Text)
+	})
 }
 
 // start checks the choices, then shrinks the folder on the run screen.

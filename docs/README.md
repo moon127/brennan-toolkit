@@ -24,7 +24,7 @@ and fourth guides below, in that order.
 | [Check your music library](CHECK-YOUR-LIBRARY.md) | Optional, from the command line: see what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
 | [Add albums to your JB7](ADD-MUSIC.md) | Use the app (or the command line) to copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |
 | [Get the right album details on your JB7](ALBUM-DETAILS.md) | Optional, when adding from Linux: look albums up in MusicBrainz, the free online music database, when their details are missing or wrong (often on vinyl recordings), so the JB7 shows the right names. On a Mac or Windows PC, fix your music's tags instead |
-| [Find and fix mistakes in your music's tags](FIX-MY-MUSIC.md) | Optional, from the command line: find albums marked as compilations that are one artist's, artists spelt two ways, missing track numbers and other tag mistakes, and fix many of them in FLAC and MP3 files, with a way to put them back |
+| [Find and fix mistakes in your music's tags](FIX-MY-MUSIC.md) | Optional: find albums marked as compilations that are one artist's, artists spelt two ways, missing track numbers and other tag mistakes, and fix many of them in FLAC and MP3 files, with a way to put them back |
 | [Make your music library take less space](SHRINK-YOUR-LIBRARY.md) | Optional: convert WAVs and other lossless tracks on your computer to FLAC, with every copy checked, or to AAC or MP3 |
 | [How the JB7 stores music](HOW-THE-JB7-WORKS.md) | The folders, names and files the JB7 expects on a USB drive, and why you can't just drag and drop |
 | [Command-line reference](CLI.md) | Every `brennan` command and option, the exit codes and the JSON output |

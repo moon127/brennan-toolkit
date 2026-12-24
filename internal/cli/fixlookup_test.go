@@ -14,6 +14,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/fix"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
+	"github.com/moon127/brennan-toolkit/internal/pipeline"
 )
 
 // fakeLookup is a lookup service with one release.
@@ -117,17 +118,10 @@ func TestFixLookup(t *testing.T) {
 	}
 	// A refused Discogs token stops with an error naming where it came from.
 	s.err = discogs.ErrBadToken
-	lookupEnv.service = func(string) (fix.Service, error) { return badToken{tokenSource{fix.Discogs{}, discogsTokenVar}}, nil }
+	t.Setenv(discogsTokenVar, "abc123")
 	if code, _, errOut := run(t, []string{"fix", "--lookup=discogs", root}, nil); code != 1 || !strings.Contains(errOut, "Discogs didn't accept the token in "+discogsTokenVar) {
 		t.Errorf("code %d %q", code, errOut)
 	}
-}
-
-// badToken is Discogs refusing the token.
-type badToken struct{ tokenSource }
-
-func (badToken) Search(context.Context, string, string) ([]fix.Candidate, error) {
-	return nil, discogs.ErrBadToken
 }
 
 func TestFixLookupEdges(t *testing.T) {
@@ -185,12 +179,13 @@ func TestLookUpMany(t *testing.T) {
 		albums = append(albums, &library.Album{Title: library.UnknownAlbum})
 	}
 	var errOut strings.Builder
-	res, err := lookUp(context.Background(), lookupService{s, t.TempDir()}, albums, false, &errOut)
-	if err != nil || s.searches != 0 || res.notes[albums[0]].Why != "Not looked up: it has no album title to look up" ||
+	say := func(format string, a ...any) { fmt.Fprintf(&errOut, format, a...) }
+	res, err := pipeline.LookUp(context.Background(), pipeline.LookupService{Service: s, Covers: t.TempDir()}, albums, false, say)
+	if err != nil || s.searches != 0 || res.Notes[albums[0]].Why != "Not looked up: it has no album title to look up" ||
 		!strings.Contains(errOut.String(), "  10 of 12 looked up…\n") {
-		t.Errorf("%v %d %+v\n%s", err, s.searches, res.notes[albums[0]], errOut.String())
+		t.Errorf("%v %d %+v\n%s", err, s.searches, res.Notes[albums[0]], errOut.String())
 	}
-	if res, err := lookUp(context.Background(), lookupService{s, ""}, nil, false, &errOut); err != nil || len(res.notes) != 0 {
+	if res, err := pipeline.LookUp(context.Background(), pipeline.LookupService{Service: s}, nil, false, say); err != nil || len(res.Notes) != 0 {
 		t.Error(res, err)
 	}
 }

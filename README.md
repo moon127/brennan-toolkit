@@ -20,7 +20,7 @@ albums need a look, and which tracks are copy-protected. And it can free up spac
 your computer, turning WAVs into FLAC with every copy checked to sound exactly the
 same.
 
-From the command line, it can also [find the mistakes](docs/FIX-MY-MUSIC.md) a
+It can also [find the mistakes](docs/FIX-MY-MUSIC.md) a
 library collects over the years, such as an album filed under "Various Artists"
 that's one artist's, or an artist spelt two ways, and fix many of them for you
 in FLAC and MP3 files, with a way to put them back.

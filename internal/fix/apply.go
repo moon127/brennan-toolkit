@@ -23,7 +23,14 @@ type FileChange struct {
 	Path  string // absolute
 	Album string // the album's folder, so a run can be undone album by album
 	Edit  tagwrite.Edit
+	// Was is each changed field's value when the change was proposed (nil:
+	// not known). A field that's neither that nor the new value by the time
+	// it's written was changed since, so the file is left as it is.
+	Was map[tagwrite.Field]string
 }
+
+// changedSince is why a file whose tags changed after the check is left.
+const changedSince = "its tags have changed since they were checked: check again"
 
 // Status is what happened to a file in a run.
 type Status string
@@ -391,7 +398,12 @@ func (a Applier) one(ctx context.Context, l *Log, i int, c FileChange) (LogFile,
 	}
 	edit := tagwrite.Edit{Cover: c.Edit.Cover, RemoveCover: c.Edit.RemoveCover && in.HasCover}
 	for _, ch := range c.Edit.Changes {
-		if old := tagwrite.Of(in.Tags, ch.Field); old != ch.Value {
+		old := tagwrite.Of(in.Tags, ch.Field)
+		if was, ok := c.Was[ch.Field]; ok && old != was && old != ch.Value {
+			f.Changes = nil
+			return fail(Skipped, errors.New(changedSince))
+		}
+		if old != ch.Value {
 			f.Changes = append(f.Changes, LogChange{Field: ch.Field, Old: old, New: ch.Value})
 			edit.Changes = append(edit.Changes, ch)
 		}

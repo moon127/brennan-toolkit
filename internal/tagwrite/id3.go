@@ -330,25 +330,28 @@ func (t *id3Tags) covers() [][]byte {
 	return out
 }
 
-// jpeg is a picture frame's data, if its format is a JPEG's (and the frame is
-// stored plainly).
-func (t *id3Tags) jpeg(fr []byte) []byte {
+// picData is a picture frame's data and its kind ("jpeg" or "png", by its
+// format), if the frame is stored plainly; or "" and nil.
+func (t *id3Tags) picData(fr []byte) (string, []byte) {
 	h := t.hdr()
 	if t.apicType(fr) < 0 {
-		return nil
+		return "", nil
 	}
 	body := fr[h:]
+	kind, rest := "", []byte(nil)
 	if t.ver == 2 { // encoding, a 3-letter format, the type, a description
-		if len(body) < 5 || !strings.EqualFold(string(body[1:4]), "JPG") {
-			return nil
-		}
-		return afterText(body[0], body[5:])
+		kind, rest = picKind(string(body[1:4])), body[5:]
+	} else {
+		i := bytes.IndexByte(body[1:], 0) // the MIME type ends with a NUL
+		kind, rest = picKind(string(body[1:1+i])), body[2+i+1:]
 	}
-	i := bytes.IndexByte(body[1:], 0) // the MIME type ends with a NUL
-	if !isJPEGType(string(body[1 : 1+i])) {
-		return nil
+	if kind == "" {
+		return "", nil
 	}
-	return afterText(body[0], body[2+i+1:])
+	if data := afterText(body[0], rest); data != nil {
+		return kind, data
+	}
+	return "", nil
 }
 
 // afterText is what follows a NUL-ended text in encoding enc (two NULs, on a

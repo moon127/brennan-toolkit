@@ -11,7 +11,6 @@ package transfer
 import (
 	"cmp"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -133,10 +132,11 @@ type Item struct {
 	Part library.Part
 	// KeptInfo: Album.Info is the album's own info file, kept as it is (ID-2).
 	KeptInfo bool
-	// CoverFrom are the tracks whose own cover may become Album.Cover (the
-	// first that's a JPEG), when the profile writes one and no picture in the
-	// album's folder will do.
-	CoverFrom []string
+	// Covers are the pictures that may become Album.Cover, best first, when
+	// the profile writes one: the first that can be read is used, made to fit
+	// CoverSide.
+	Covers    []CoverSource
+	CoverSide int
 }
 
 // Convert is one file converted on the way.
@@ -144,6 +144,13 @@ type Convert struct {
 	File   int // index in Album.Files
 	Track  *library.Track
 	Target encode.Target
+}
+
+// CoverSource is a picture for an album's cover: a picture file, or a track
+// whose tags hold one.
+type CoverSource struct {
+	Path   string
+	InTags bool
 }
 
 // Left is a track left out of an album, and why.
@@ -201,7 +208,7 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir, Info: in, Files: fs}, Convert: conv,
 				Part: part, KeptInfo: kept}
 			if p.Cover != "" {
-				it.Album.Cover, it.CoverFrom = cover(a, part, p.Cover)
+				it.Album.Cover, it.Covers, it.CoverSide = drive.File{Name: p.Cover}, covers(a, part), p.CoverSide
 			}
 			if i == 0 {
 				it.Left = left
@@ -212,48 +219,33 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 	return plan
 }
 
-// cover finds the picture for a part's folder on a player that shows one
-// (Profile.Cover): a JPEG in the part's own folder (a disc's), else in the
-// album's, named as a cover ideally (library.FolderImages); or else a track
-// whose tags hold one. Our ffmpeg makes no pictures, so a PNG isn't used.
-func cover(a *library.Album, part library.Part, name string) (drive.File, []string) {
+// covers lists the pictures for a part's folder on a player that shows one
+// (Profile.Cover), best first: those in the part's own folder (a disc's), then
+// the album's, named as a cover first (library.FolderImages); then the tracks
+// whose tags hold one. A picture file must be a plain file (not a link to a
+// big scan, nor a pipe) within library.MaxFolderImage.
+func covers(a *library.Album, part library.Part) []CoverSource {
 	dirs := []string{a.Dir}
 	if len(part.Tracks) > 0 {
 		if d := filepath.Dir(part.Tracks[0].Path); d != a.Dir {
 			dirs = []string{d, a.Dir}
 		}
 	}
+	var out []CoverSource
 	for _, dir := range dirs {
 		for _, img := range library.FolderImages(dir) {
 			path := filepath.Join(dir, img)
-			// A plain file (not a link to a big scan, nor a pipe), within the limit.
-			if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Size() <= library.MaxFolderImage && isJPEG(path) {
-				return drive.File{Source: path, Name: name, Size: st.Size()}, nil
+			if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Size() <= library.MaxFolderImage {
+				out = append(out, CoverSource{Path: path})
 			}
 		}
 	}
-	var from []string
 	for _, t := range part.Tracks {
 		if t.Info.HasCover {
-			from = append(from, t.Path)
+			out = append(out, CoverSource{Path: t.Path, InTags: true})
 		}
 	}
-	if from == nil {
-		return drive.File{}, nil
-	}
-	return drive.File{Name: name}, from // its Source once it's taken out
-}
-
-// isJPEG: the file starts as a JPEG does.
-func isJPEG(path string) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer f.Close() //nolint:errcheck // read-only
-	b := make([]byte, 3)
-	_, err = io.ReadFull(f, b)
-	return err == nil && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff
+	return out
 }
 
 // leaveOut splits off the tracks that can't be added in any form: copy-

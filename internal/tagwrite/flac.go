@@ -198,8 +198,9 @@ func (t *flacTags) covers() [][]byte {
 	return out
 }
 
-// jpeg is a PICTURE block's data, if its MIME type is a JPEG's.
-func (t *flacTags) jpeg(c []byte) []byte {
+// picData is a PICTURE block's data and its kind ("jpeg" or "png", by its
+// MIME type), or "" and nil.
+func (t *flacTags) picData(c []byte) (string, []byte) {
 	field := func(at int) (int, bool) { // a length at at, and where its bytes end
 		if at+4 > len(c) {
 			return 0, false
@@ -208,18 +209,18 @@ func (t *flacTags) jpeg(c []byte) []byte {
 		return end, end <= len(c) && end >= at+4
 	}
 	mimeEnd, ok := field(4)
-	if !ok || !isJPEGType(string(c[8:mimeEnd])) {
-		return nil
+	if !ok || picKind(string(c[8:mimeEnd])) == "" {
+		return "", nil
 	}
 	descEnd, ok := field(mimeEnd)
 	if !ok {
-		return nil
+		return "", nil
 	}
 	dataEnd, ok := field(descEnd + 16)
 	if !ok {
-		return nil
+		return "", nil
 	}
-	return c[descEnd+20 : dataEnd]
+	return picKind(string(c[8:mimeEnd])), c[descEnd+20 : dataEnd]
 }
 
 func (t *flacTags) addPicture(p picture) []byte {

@@ -567,10 +567,10 @@ func TestRealM4ANoTags(t *testing.T) {
 	}
 }
 
-// A track's own cover is read as a JPEG's bytes, for a player that shows a
-// cover.jpg beside the tracks; a PNG, none, or tags that can't be read give
+// A track's own cover is read as a JPEG's or PNG's bytes, for a player that
+// shows a cover.jpg beside the tracks; none, or tags that can't be read, give
 // nil.
-func TestCoverJPEG(t *testing.T) {
+func TestCoverPicture(t *testing.T) {
 	ff, fp := realTools(t)
 	dir := t.TempDir()
 	ctx := context.Background()
@@ -583,7 +583,7 @@ func TestCoverJPEG(t *testing.T) {
 	mp3(t, ff, mp, nil)
 	run(t, ff, append(append([]string{"-f", "lavfi", "-i", "sine=d=1"}, fixtureTags...), "-c:a", "aac", m4a)...)
 	for _, f := range []string{flac, mp, m4a} {
-		if CoverJPEG(f) != nil {
+		if CoverPicture(f) != nil {
 			t.Errorf("%s: a cover before one was added", f)
 		}
 		cover := jpg
@@ -595,63 +595,71 @@ func TestCoverJPEG(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for f, want := range map[string][]byte{flac: tinyJPEG, mp: tinyJPEG, m4a: nil} {
-		if got := CoverJPEG(f); !bytes.Equal(got, want) {
+	for f, want := range map[string][]byte{flac: tinyJPEG, mp: tinyJPEG, m4a: tinyPNG} {
+		if got := CoverPicture(f); !bytes.Equal(got, want) {
 			t.Errorf("%s: %d bytes, want %d", f, len(got), len(want))
 		}
 	}
-	// A PNG whose data happens to hold a JPEG's first bytes is still a PNG.
+	// A PNG whose data happens to hold a JPEG's first bytes comes out whole,
+	// not from those bytes on.
 	marked := filepath.Join(dir, "marked.png")
-	write(t, marked, append(append([]byte{}, tinyPNG...), 0, 0, 0, 3, 't', 'E', 'X', 't', 0xff, 0xd8, 0xff, 0, 0, 0, 0))
+	pic := append(append([]byte{}, tinyPNG...), 0, 0, 0, 3, 't', 'E', 'X', 't', 0xff, 0xd8, 0xff, 0, 0, 0, 0)
+	write(t, marked, pic)
 	for _, f := range []string{flac, mp, m4a} {
 		in, _ := w.Probe.Probe(ctx, f)
 		if _, _, err := w.Write(ctx, f, in, Edit{Cover: marked}, nil); err != nil {
 			t.Fatal(err)
 		}
-		if got := CoverJPEG(f); got != nil {
-			t.Errorf("%s: a PNG read as a JPEG: % x", f, got)
+		if got := CoverPicture(f); !bytes.Equal(got, pic) {
+			t.Errorf("%s: % x", f, got)
 		}
 	}
-	if CoverJPEG(filepath.Join(dir, "none.flac")) != nil || CoverJPEG(jpg) != nil {
+	if CoverPicture(filepath.Join(dir, "none.flac")) != nil || CoverPicture(jpg) != nil {
 		t.Error("a cover from a file that isn't there, or isn't a track")
 	}
 }
 
 // Each kind of tag's picture is read from where its data starts, by the type
 // it gives, and nothing after it.
-func TestCoverJPEGParts(t *testing.T) {
+func TestCoverPictureParts(t *testing.T) {
 	j := []byte{0xff, 0xd8, 0xff, 0xe0, 1, 2}
 	png := []byte{0x89, 'P', 'N', 'G', 0xff, 0xd8, 0xff}
 	m := &mp4Tags{}
-	two := mp4Item("covr", 14, png)
+	two := mp4Item("covr", 0, []byte("text"))
 	two = append(two, mp4Item("covr", 13, j)[8:]...) // a second data atom in the same item
 	binary.BigEndian.PutUint32(two, uint32(len(two)))
-	if got := m.jpeg(two); !bytes.Equal(got, j) {
-		t.Errorf("two pictures: % x", got)
+	if kind, got := m.picData(two); kind != "jpeg" || !bytes.Equal(got, j) {
+		t.Errorf("two pictures: %s % x", kind, got)
 	}
-	for _, bad := range [][]byte{mp4Item("covr", 14, png), append(mp4Item("covr", 13, j)[:8], 0, 0, 0, 99, 'd', 'a', 't', 'a', 0, 0, 0, 13, 0, 0, 0, 0)} {
-		if got := m.jpeg(bad); got != nil {
-			t.Errorf("% x: % x", bad, got)
-		}
+	if kind, got := m.picData(mp4Item("covr", 14, png)); kind != "png" || !bytes.Equal(got, png) {
+		t.Errorf("png: %s % x", kind, got)
+	}
+	bad := append([]byte{}, mp4Item("covr", 13, j)[:8]...)
+	bad = append(bad, 0, 0, 0, 99, 'd', 'a', 't', 'a', 0, 0, 0, 13, 0, 0, 0, 0)
+	if kind, got := m.picData(bad); kind != "" || got != nil {
+		t.Errorf("% x: % x", bad, got)
 	}
 	f := &flacTags{}
 	block := f.addPicture(picture{mime: "image/jpeg", data: j})
-	if got := f.jpeg(block); !bytes.Equal(got, j) {
+	if kind, got := f.picData(block); kind != "jpeg" || !bytes.Equal(got, j) {
 		t.Errorf("flac: % x", got)
 	}
-	for _, bad := range [][]byte{f.addPicture(picture{mime: "image/png", data: png}), block[:6], block[:14], block[:len(block)-1]} {
-		if got := f.jpeg(bad); got != nil {
+	for _, bad := range [][]byte{f.addPicture(picture{mime: "image/gif", data: png}), block[:6], block[:14], block[:len(block)-1]} {
+		if _, got := f.picData(bad); got != nil {
 			t.Errorf("flac % x: % x", bad, got)
 		}
 	}
 	for _, ver := range []byte{2, 3, 4} {
 		id := &id3Tags{ver: ver}
-		fr := id.addPicture(picture{mime: "image/jpeg", data: j})
-		if got := id.jpeg(fr); !bytes.Equal(got, j) {
-			t.Errorf("v2.%d: % x", ver, got)
+		for mime, data := range map[string][]byte{"image/jpeg": j, "image/png": png} {
+			if kind, got := id.picData(id.addPicture(picture{mime: mime, data: data})); kind == "" || !bytes.Equal(got, data) {
+				t.Errorf("v2.%d %s: % x", ver, mime, got)
+			}
 		}
-		if got := id.jpeg(id.addPicture(picture{mime: "image/png", data: png})); got != nil {
-			t.Errorf("v2.%d png: % x", ver, got)
+		if ver > 2 {
+			if kind, _ := id.picData(id.addPicture(picture{mime: "image/gif", data: png})); kind != "" {
+				t.Errorf("v2.%d: a GIF taken", ver)
+			}
 		}
 	}
 	// UTF-16 descriptions end with two NULs; one that doesn't end gives none.
@@ -660,5 +668,10 @@ func TestCoverJPEGParts(t *testing.T) {
 	}
 	if afterText(1, []byte{'a', 0}) != nil || afterText(0, []byte{'a'}) != nil {
 		t.Error("an unended description")
+	}
+	id := &id3Tags{ver: 3}
+	fr := id.frame("APIC", append([]byte{1}, "image/jpeg\x00\x03a\x00"...)) // a UTF-16 description that doesn't end
+	if kind, got := id.picData(fr); kind != "" || got != nil {
+		t.Errorf("unended: %s % x", kind, got)
 	}
 }

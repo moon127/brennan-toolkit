@@ -245,7 +245,7 @@ type tagSet interface {
 	add(f Field, value string)
 	removeCovers() []item
 	covers() [][]byte
-	jpeg(cover []byte) []byte // a cover's picture, if it says it's a JPEG
+	picData(cover []byte) (kind string, data []byte) // a cover's picture: "jpeg" or "png", by what it says
 	addPicture(p picture) []byte
 	restore(it item) error
 	removePicture(data []byte) bool
@@ -887,30 +887,37 @@ func Writable(path string) error {
 	return err
 }
 
-// CoverJPEG is the front cover kept in a file's tags (FLAC, MP3, M4A or
-// AIFF) as a JPEG's bytes, or nil if it has none, it isn't a JPEG (by the
-// type its tags give, and its first bytes), or the tags can't be read here.
-func CoverJPEG(path string) []byte {
+// CoverPicture is the front cover kept in a file's tags (FLAC, MP3, M4A or
+// AIFF): a JPEG's or PNG's bytes, by the type its tags give and its first
+// bytes; nil if it has none or the tags can't be read here.
+func CoverPicture(path string) []byte {
 	ts, _, _, err := open(path)
 	if err != nil {
 		return nil
 	}
 	for _, c := range ts.covers() {
-		if b := ts.jpeg(c); bytes.HasPrefix(b, jpegStart) {
+		kind, b := ts.picData(c)
+		if kind == "jpeg" && bytes.HasPrefix(b, jpegStart) || kind == "png" && bytes.HasPrefix(b, pngStart) {
 			return b
 		}
 	}
 	return nil
 }
 
-// isJPEGType: a picture's MIME type, or iTunes-style name, is a JPEG's.
-func isJPEGType(mime string) bool {
+// picKind is "jpeg" or "png" for a picture's MIME type (or ID3 v2.2 or
+// iTunes-style name), or "".
+func picKind(mime string) string {
 	switch strings.ToLower(mime) {
 	case "image/jpeg", "image/jpg", "jpg", "jpeg":
-		return true
+		return "jpeg"
+	case "image/png", "png":
+		return "png"
 	}
-	return false
+	return ""
 }
 
-// jpegStart is how a JPEG file begins.
-var jpegStart = []byte{0xff, 0xd8, 0xff}
+// How a JPEG and a PNG file begin.
+var (
+	jpegStart = []byte{0xff, 0xd8, 0xff}
+	pngStart  = []byte{0x89, 'P', 'N', 'G'}
+)

@@ -117,7 +117,7 @@ right is what it will say, and `(none)` means the tag is removed.
 - **Not sure?** Start with **Marked as a compilation, but one artist's**, which
   changes where the album is filed on your JB7, then track numbers, which change
   the order an album plays in. Missing years and cover art can wait: the JB7
-  shows neither. Read each fix first: one that guesses from file names, or from
+  shows neither (a B2, B3, B3+ or BB1 shows cover art). Read each fix first: one that guesses from file names, or from
   your other albums, can be wrong. You can check again later.
 
 **Back** goes to the Fix my music screen, where **Review the fixes** brings you
@@ -293,7 +293,7 @@ tracks at once: most fixes are on the **Details** tab, and cover art on the
 | **No tags at all** | Common in WAV recordings: names can only be guessed from the folder and file names | Tag them with a tag editor such as Mp3tag or Kid3 (the Music app keeps WAV tags in its own library, not in the files). If you don't play them in the Music app, you can [convert them to FLAC](SHRINK-YOUR-LIBRARY.md) first, which holds tags better |
 | **Track titles only in the file names** | Titles come from the file names, which may be cut short or lose characters | Set the titles |
 | **No year** | No track says when the album came out | The JB7 doesn't show the year, so this can wait. Set it for other players and apps, if you like |
-| **No cover art** | No track has a picture inside it. The Music app keeps cover art in its own database, so it may still show art that isn't in the files, and other players won't see it | The JB7 doesn't show cover art, so this can wait. To have it in other players, add the art to the tracks (in the Music app, on the **Artwork** tab) |
+| **No cover art** | No track has a picture inside it. The Music app keeps cover art in its own database, so it may still show art that isn't in the files, and other players won't see it | The JB7 doesn't show cover art, so this can wait. A B2, B3, B3+ or BB1 does: Brennan Toolkit can use a picture in the album's folder instead. To have it in other players, add the art to the tracks (in the Music app, on the **Artwork** tab) |
 
 A partial album (a few songs from it) isn't reported for its gaps: that's
 normal, not a mistake.

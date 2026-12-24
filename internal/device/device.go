@@ -83,8 +83,10 @@ type Profile struct {
 	// Load is the player's menu that reads the drive's new albums in.
 	Load string
 	// Cover is the name of the album's picture written beside its tracks
-	// (a JPEG), or "" for none.
-	Cover string
+	// (a JPEG), or "" for none; CoverSide is the most pixels it may be across
+	// and down (a bigger one is made smaller).
+	Cover     string
+	CoverSide int
 	// Unconfirmed: the profile's rules are from the maker's pages and not yet
 	// tested on a real player, so the app and docs say so.
 	Unconfirmed bool
@@ -129,6 +131,7 @@ func B2() Profile {
 		MaxName:        175, // Brennan: names "should not exceed 175 characters"
 		MakeMusicDir:   true,
 		Cover:          "cover.jpg", // as the player's own export has it (Q-B2-5)
+		CoverSide:      500,         // Brennan: "jpg and not very much bigger than 500x500"
 		// Brennan's "Music Transfer & Backing Up" page; to check on the BB1 (L-B1).
 		Load: "USB Functions > Import USB C (on a B3 or BB1, with the drive in USB A: USB Functions > Browse USB A, " +
 			"choose the drive's b2Export folder, then Next)",

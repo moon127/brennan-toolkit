@@ -188,20 +188,29 @@ b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
 - A compilation goes under `Various Artists`, and each track's name carries its
   artist, as the player reads names, not tags.
 - Each disc of a multi-disc album gets its own folder.
-- `cover.jpg` is the album's cover, for the player to show. It's copied as it
-  is, not resized. Brennan Toolkit uses:
-  - a JPEG picture in the album's folder (for an album split into disc
-    folders, the disc's folder first). One named `cover`, `folder` or `front`
-    (any case) comes first; any other JPEG comes next. Pictures whose name
-    contains a word such as back, CD, disc, booklet, inlay or tray are skipped,
-    and so is any picture over 4 MB;
+- `cover.jpg` is the album's cover, for the player to show. Brennan asks for
+  a JPEG not much bigger than 500 × 500 pixels, so a plain JPEG that size or
+  smaller is copied as it is, and a bigger one is made smaller to fit within
+  500 × 500, keeping its shape, and saved as a JPEG. A PNG is saved as a JPEG
+  too (a see-through one onto white), and so is a JPEG that isn't plain (such
+  as a progressive one) or that a phone saved turned on its side, so it shows
+  the right way up. Your own files aren't changed. Brennan
+  Toolkit uses:
+  - a JPEG or PNG picture (`.jpg`, `.jpeg` or `.png`) in the album's folder
+    (for an album split into disc folders, the disc's folder first). One named
+    `cover`, `folder` or `front` (any case) comes first; any other comes next. Pictures whose name contains a
+    word such as back, CD, disc, booklet, inlay or tray are skipped, and so is
+    any picture over 4 MB;
   - or else the picture built into the tracks (the one your music app shows):
-    the first track whose picture is a JPEG of 4 MB or less, in a FLAC, MP3,
-    M4A or AIFF file.
+    the first that can be used (a JPEG or PNG of 4 MB or less), in a FLAC,
+    MP3, M4A or AIFF file.
 
-  A picture counts as a JPEG by what's inside it, whatever its name ends in, so
-  an album whose only picture is a PNG gets no `cover.jpg`. To give it one, save
-  the picture as a JPEG named `cover.jpg` in the album's folder, then follow
+  An album with no such picture gets no `cover.jpg`, and the progress says why
+  (`no cover: …`). A picture too big to make smaller (over about 6000 × 6000
+  pixels) is passed over too. To give it one, save its
+  cover as a JPEG or PNG named `cover.jpg` or `cover.png` in the album's folder
+  (a picture saved from a web page may be another kind, such as WebP: open it
+  and save or export it as JPEG), then follow
   [Change an album that's already on the player](#change-an-album-thats-already-on-the-player).
 - Brennan Toolkit makes the `b2Export` and `music` folders when it writes the
   first album.

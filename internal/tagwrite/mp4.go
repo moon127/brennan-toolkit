@@ -450,20 +450,24 @@ func (t *mp4Tags) covers() [][]byte {
 	return out
 }
 
-// jpeg is a covr item's first picture whose data type is a JPEG's (13): an
-// item may hold several, each in its own data atom.
-func (t *mp4Tags) jpeg(it []byte) []byte {
+// picData is a covr item's first picture whose data type is a JPEG's (13) or
+// a PNG's (14), and its kind: an item may hold several, each in its own data
+// atom.
+func (t *mp4Tags) picData(it []byte) (string, []byte) {
 	for d := it[8:]; len(d) >= 16; {
 		n := int(binary.BigEndian.Uint32(d))
 		if n < 16 || n > len(d) || string(d[4:8]) != "data" {
-			return nil
+			return "", nil
 		}
-		if binary.BigEndian.Uint32(d[8:])&0xffffff == 13 {
-			return d[16:n]
+		switch binary.BigEndian.Uint32(d[8:]) & 0xffffff {
+		case 13:
+			return "jpeg", d[16:n]
+		case 14:
+			return "png", d[16:n]
 		}
 		d = d[n:]
 	}
-	return nil
+	return "", nil
 }
 
 func (t *mp4Tags) addPicture(p picture) []byte {

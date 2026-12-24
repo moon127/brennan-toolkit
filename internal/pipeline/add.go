@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/moon127/brennan-toolkit/internal/art"
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
@@ -388,7 +390,7 @@ func write(ctx context.Context, say func(string, ...any), progress func(done, to
 			cur.show(say)
 			album, stage, err = cur.wait()
 		}
-		if err == nil && i+1 < len(todo) && len(todo[i+1].Convert) > 0 {
+		if err == nil && i+1 < len(todo) && (len(todo[i+1].Convert) > 0 || len(todo[i+1].Covers) > 0) {
 			next = prepare(ctx, conv, todo[i+1])
 		}
 		res, err := addOne(ctx, say, func(n int) { progress(at+n, total) }, d, album, stage, err, existing, pause,
@@ -572,25 +574,25 @@ func (p *preparing) discard() {
 // nothing to convert comes back as it is, with no folder. On an error, nothing
 // is left behind.
 func convert(ctx context.Context, say func(string, ...any), conv Converter, it transfer.Item) (drive.Album, string, error) {
-	var art []byte // the cover from a track's tags, for a player that shows one
-	for _, t := range it.CoverFrom {
-		if art = tagwrite.CoverJPEG(t); len(art) > 0 && len(art) <= library.MaxFolderImage {
-			break
-		}
-		art = nil
+	album := it.Album
+	cover, size, pic, why := pickCover(it) // for a player that shows one
+	if why != "" {
+		say("  no cover: %s\n", why)
 	}
-	if len(it.Convert) == 0 && art == nil {
-		return it.Album, "", nil
+	if pic == nil {
+		album.Cover.Source, album.Cover.Size = cover, size // a picture used as it is, or none
+	}
+	if len(it.Convert) == 0 && pic == nil {
+		return album, "", nil
 	}
 	stage, err := Env.Staging()
 	if err != nil {
 		return drive.Album{}, "", fmt.Errorf("can't make a folder to convert in: %w", err)
 	}
-	album := it.Album
-	if art != nil {
+	if pic != nil {
 		path := filepath.Join(stage, "cover.jpg")
-		if err := os.WriteFile(path, art, 0o600); err == nil {
-			album.Cover = drive.File{Source: path, Name: it.Album.Cover.Name, Size: int64(len(art))}
+		if err := os.WriteFile(path, pic, 0o600); err == nil {
+			album.Cover = drive.File{Source: path, Name: it.Album.Cover.Name, Size: int64(len(pic))}
 		} else { // the album goes without its cover, rather than not at all
 			say("  no cover: it can't be kept in %s: %v\n", stage, err)
 		}
@@ -629,6 +631,35 @@ func convert(ctx context.Context, say func(string, ...any), conv Converter, it t
 		album.Files[c.File].Size = sizes[i]
 	}
 	return album, stage, nil
+}
+
+// pickCover chooses an item's cover: the first of its pictures that can be
+// used, made to fit the player. It gives a picture file to copy as it is (one
+// that fits already) and its size, or the picture to write; or, when there
+// were pictures but none could be used, why the first couldn't.
+func pickCover(it transfer.Item) (path string, size int64, pic []byte, why string) {
+	for _, c := range it.Covers {
+		name := filepath.Base(c.Path)
+		var b []byte
+		if c.InTags {
+			b = tagwrite.CoverPicture(c.Path)
+			name = "the picture in " + name
+		} else if st, err := os.Stat(c.Path); err == nil && st.Size() <= library.MaxFolderImage {
+			b, _ = os.ReadFile(c.Path)
+		}
+		fitted, err := art.Fit(b, it.CoverSide)
+		switch {
+		case len(b) == 0 || len(b) > library.MaxFolderImage:
+			why = cmp.Or(why, fmt.Sprintf("%s can't be read, or is over %s", name, Size(library.MaxFolderImage)))
+		case err != nil:
+			why = cmp.Or(why, name+": "+err.Error())
+		case !c.InTags && bytes.Equal(fitted, b):
+			return c.Path, int64(len(b)), nil, ""
+		default:
+			return "", 0, fitted, ""
+		}
+	}
+	return "", 0, nil, why
 }
 
 // lookUpIDFiles gets MusicBrainz details for the albums about to be added

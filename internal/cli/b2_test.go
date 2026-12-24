@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -199,32 +203,52 @@ func flacWithCover(art []byte) []byte {
 	return append(b, 0xff, 0xf8, 0, 0) // where the sound would start
 }
 
-// A player that shows a cover gets cover.jpg beside the tracks: the album
-// folder's JPEG first, else the tracks' own; a PNG isn't used (it can't be
-// made a JPEG here), and an album with neither gets none.
+// testPicture is a w x h JPEG, or PNG.
+func testPicture(t *testing.T, w, h int, asPNG bool) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	var b bytes.Buffer
+	var err error
+	if asPNG {
+		err = png.Encode(&b, img)
+	} else {
+		err = jpeg.Encode(&b, img, nil)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// A player that shows a cover gets cover.jpg beside the tracks, at most
+// 500 x 500: the album folder's picture first, else the tracks' own. A JPEG
+// that fits is copied as it is; a bigger one, or a PNG, is made to fit as a
+// JPEG. An album with no picture that can be read gets none.
 func TestAddToB2Covers(t *testing.T) {
-	jpeg := []byte{0xff, 0xd8, 0xff, 0xe0, 'f', 'o', 'l', 'd', 'e', 'r'}
-	own := []byte{0xff, 0xd8, 0xff, 0xe0, 'o', 'w', 'n'}
+	small, big, wide := testPicture(t, 300, 300, false), testPicture(t, 1000, 800, false), testPicture(t, 800, 400, true)
 	lib := t.TempDir()
-	makeFiles(t, lib, "Dido/No Angel/01 Hunter.mp3", "Moby/Play/01 Honey.flac", "Moby/Play/02 Porcelain.flac",
-		"Air/Moon Safari/01 La Femme.mp3")
+	makeFiles(t, lib, "Dido/No Angel/01 Hunter.mp3", "Moby/Play/01 Honey.flac", "Bjork/Post/01 Army of Me.flac",
+		"Bjork/Post/02 Hyperballad.flac", "Air/Moon Safari/01 La Femme.mp3")
 	for path, b := range map[string][]byte{
-		"Dido/No Angel/Folder.jpg":    jpeg,
-		"Dido/No Angel/back.jpg":      own, // the back of the case: not the cover
-		"Moby/Play/cover.png":         {0x89, 'P', 'N', 'G'},
-		"Moby/Play/02 Porcelain.flac": flacWithCover(own), // the first track's cover can't be read: this one's is used
-		"Air/Moon Safari/cover.jpg":   []byte("not really a picture"),
+		"Dido/No Angel/Folder.jpg":       small,
+		"Dido/No Angel/back.jpg":         big, // the back of the case: not the cover
+		"Moby/Play/cover.png":            wide,
+		"Bjork/Post/02 Hyperballad.flac": flacWithCover(big), // the first track's cover can't be read: this one's is used
+		"Air/Moon Safari/cover.jpg":      []byte("not really a picture"),
 	} {
 		if err := os.WriteFile(filepath.Join(lib, filepath.FromSlash(path)), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+	track := func(title, artist, album string, n int, cover bool) probe.Info {
+		return probe.Info{Codec: "flac", Duration: time.Minute, HasCover: cover, Tags: probe.Tags{Title: title, Artist: artist, Album: album, Track: n}}
+	}
 	fakeEnv(t, fakeProber{infos: map[string]probe.Info{
-		"01 Hunter.mp3": {Codec: "mp3", Duration: time.Minute, Tags: probe.Tags{Title: "Hunter", Artist: "Dido", Album: "No Angel", Track: 1}},
-		"01 Honey.flac": {Codec: "flac", Duration: time.Minute, HasCover: true, Tags: probe.Tags{Title: "Honey", Artist: "Moby", Album: "Play", Track: 1}},
-		"02 Porcelain.flac": {Codec: "flac", Duration: time.Minute, HasCover: true, Tags: probe.Tags{Title: "Porcelain", Artist: "Moby",
-			Album: "Play", Track: 2}},
-		"01 La Femme.mp3": {Codec: "mp3", Duration: time.Minute, Tags: probe.Tags{Title: "La Femme", Artist: "Air", Album: "Moon Safari", Track: 1}},
+		"01 Hunter.mp3":       {Codec: "mp3", Duration: time.Minute, Tags: probe.Tags{Title: "Hunter", Artist: "Dido", Album: "No Angel", Track: 1}},
+		"01 Honey.flac":       track("Honey", "Moby", "Play", 1, false),
+		"01 Army of Me.flac":  track("Army of Me", "Björk", "Post", 1, true),
+		"02 Hyperballad.flac": track("Hyperballad", "Björk", "Post", 2, true),
+		"01 La Femme.mp3":     {Codec: "mp3", Duration: time.Minute, Tags: probe.Tags{Title: "La Femme", Artist: "Air", Album: "Moon Safari", Track: 1}},
 	}})
 	drv := fakeB2Drive(t)
 	out, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, device: "b2"}, "")
@@ -232,23 +256,31 @@ func TestAddToB2Covers(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	music := filepath.Join(drv, "b2Export", "music")
-	for dir, want := range map[string][]byte{"Dido/No Angel": jpeg, "Moby/Play": own, "Air/Moon Safari": nil} {
-		b, err := os.ReadFile(filepath.Join(music, filepath.FromSlash(dir), "cover.jpg"))
-		if want == nil {
-			if err == nil {
-				t.Errorf("%s: a cover.jpg from %q", dir, b)
-			}
-		} else if string(b) != string(want) {
-			t.Errorf("%s: cover %q, %v", dir, b, err)
+	cover := func(dir string) []byte {
+		b, _ := os.ReadFile(filepath.Join(music, filepath.FromSlash(dir), "cover.jpg"))
+		return b
+	}
+	if !bytes.Equal(cover("Dido/No Angel"), small) {
+		t.Error("a JPEG that fits isn't copied as it is")
+	}
+	for dir, want := range map[string][2]int{"Moby/Play": {500, 250}, "Björk/Post": {500, 400}} {
+		cfg, kind, err := image.DecodeConfig(bytes.NewReader(cover(dir)))
+		if err != nil || kind != "jpeg" || cfg.Width != want[0] || cfg.Height != want[1] {
+			t.Errorf("%s: %s %dx%d %v", dir, kind, cfg.Width, cfg.Height, err)
 		}
+	}
+	if b := cover("Air/Moon Safari"); b != nil || !strings.Contains(out, "no cover: cover.jpg: it isn't a JPEG or PNG picture\n") {
+		t.Errorf("a cover.jpg from %q, or not said why not:\n%s", b, out)
+	}
+	if strings.Count(out, "no cover:") != 1 {
+		t.Errorf("no cover said for an album with one:\n%s", out)
+	}
+	if got := listAlbum(t, filepath.Join(music, "Dido", "No Angel")); !slices.Equal(got, []string{"01 Hunter.mp3", "cover.jpg"}) {
+		t.Errorf("%q", got)
 	}
 	// Added again, it's already there: the cover doesn't make it look different.
 	out, err = addRun(t, []string{lib}, addFlags{to: drv, yes: true, device: "b2"}, "")
 	if err != nil || !strings.Contains(out, "Nothing to add.") {
 		t.Errorf("again: %v\n%s", err, out)
-	}
-	// The JB7 gets no cover.
-	if device.JB7().Cover != "" {
-		t.Error("a cover for the JB7")
 	}
 }

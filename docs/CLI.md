@@ -578,7 +578,12 @@ for these, and `lookups` lists each album looked up, with `dir`, `result`
 **Exit codes.** Finding problems isn't an error: `0`. With `--apply`, `1` if a change was
 tried and failed (printed as `couldn't change …`); files left as they were (read-only,
 a link, or already with these tags) don't count; with `--undo`, `1` if any couldn't be put back (run it
-again to retry them).
+again to retry them). Also `1` when `--apply` refuses the folder (on a JB7 drive,
+or the Music app's own) or the backup folder, when there's no terminal to answer
+at and no `--yes`, when a Discogs token is missing or refused, or for a bad
+option. A file whose tags changed since the check is left as it was, and doesn't
+count. `--only` limits a lookup's fixes too (`--only no-year` sets only the
+year).
 
 ## `brennan eject DRIVE`
 

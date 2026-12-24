@@ -281,6 +281,8 @@ func (f *Fix) check() {
 		if refused != nil {
 			if len(props) > 0 {
 				ui.Say("\nThe fixes can't be made here: %v.\n", refused)
+			} else {
+				ui.Say("\nNo fixes can be made here: %v.\n", refused)
 			}
 			return nil
 		}

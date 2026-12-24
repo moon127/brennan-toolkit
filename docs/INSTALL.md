@@ -151,7 +151,7 @@ again. To remove them too, delete that folder:
 - Mac: `~/Library/Application Support/Brennan Toolkit`
 - Windows: `%AppData%\Brennan Toolkit` (type it into File Explorer's address
   bar)
-- Linux: `~/.config/Brennan Toolkit` (or under `$XDG_CONFIG_HOME`, if that's set)
+- Linux: `~/.config/Brennan Toolkit` (or `$XDG_CONFIG_HOME/Brennan Toolkit`, if `XDG_CONFIG_HOME` is set)
 
 This also deletes the record of tag fixes, so `brennan fix --undo` can't put
 them back afterwards: put back any runs you want first.

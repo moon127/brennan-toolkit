@@ -11,6 +11,8 @@ album, with why each one looks wrong. On its own it only reads your files. For
 many of the mistakes it can also propose a fix and, if you say yes, make it for
 you in FLAC and MP3 files, with a way to put everything back. Or you fix the tags
 in the program you keep your music in. Either way, you then add the albums again.
+You can do it in the Brennan Toolkit app (the **Fix my music** button) or with
+the `brennan fix` command.
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
@@ -33,8 +35,13 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **A way to change tags**, for the fixes Brennan Toolkit can't make: the Music
   app or iTunes, or a [tag editor](GLOSSARY.md) such as Mp3tag (Windows, Mac) or
   Kid3 (Mac, Windows, Linux).
-- **To have fixes made for you** (optional): FLAC or MP3 files in a folder you
-  look after yourself, not the Music app's or iTunes's folder.
+- **To have fixes made for you** (optional): your music as FLAC or MP3 files, in
+  a folder you look after yourself (for example a VinylStudio export), not the
+  Music app's or iTunes's folder. Not sure which you have? Just check your music:
+  if it can't make fixes there, it says why.
+- **Somewhere for a backup copy** (optional, but a good idea the first time):
+  another drive, such as a USB stick or external drive, or a folder outside your
+  music folder, with room for a copy of the albums being changed.
 
 ## Fix your music with the app
 
@@ -42,77 +49,131 @@ Open Brennan Toolkit and click **Fix my music**. The screen has three parts:
 
 ![The Fix my music screen: your music folder, looking albums up, and the backup folder](images/app-fix.png)
 
-1. **Your music**: click **Choose…** and pick your music folder (or one album's
-   or one artist's folder, to try it out).
+1. **Your music**: click **Choose…** and pick your music folder. **Not sure? Try
+   one album's folder first**: it's quick, and you'll see what the fixes look
+   like.
 2. **Look albums up online**: leave it at **No: just check the tags
    (recommended)** the first time. Looking up asks MusicBrainz or Discogs about
    each album with a problem that has FLAC or MP3 files, which takes up to about
-   7 seconds an album (the app fetches looked-up cover art then too)
-   ([Advanced](#advanced)). For Discogs, paste your Discogs token into the box
-   that appears.
-3. **Backup**: click **Choose…** and pick a new, empty folder on another drive
-   (or one outside your music folder). Before a file is changed, a copy of it as
-   it was goes there. It's optional: you can put the changes back without it.
-   **No backup** clears it. Leave **Advanced** (where ffmpeg is) alone.
+   7 seconds an album (the app fetches looked-up cover art then too). It needs an
+   internet connection, and only the album's details are sent, never your music.
+   If you do want to look albums up, choose **On MusicBrainz**: it needs no
+   account. For Discogs, choose **On Discogs**, then paste your Discogs
+   [personal access token](GLOSSARY.md) into the box that appears (make one on
+   discogs.com, under **Settings → Developers**). See
+   [Look albums up online](#look-albums-up-online) for what a lookup proposes.
+3. **Backup**: it starts at **No backup**. The backup is optional: without it
+   you can still put the changes back, because Brennan Toolkit keeps a note of
+   every tag it changes. A backup is a second safety net, a full copy of each
+   file as it was. **Not sure? Choose a backup folder**: click **Choose…** and
+   pick a new, empty folder, on another drive if you have one, or anywhere
+   outside your music folder (for example **Before fix** in your Documents
+   folder). A folder that isn't there yet is made. Each run gets its own folder
+   inside it. **No backup** clears the folder you chose. Leave **Advanced**
+   (where ffmpeg is) alone.
+
+Brennan Toolkit remembers your music folder and backup folder for next time.
+**Look albums up online** always starts at **No**. A Discogs token is saved, as
+plain text, in the settings file (in the
+[settings folder](GLOSSARY.md#settings-folder)) once you've checked with it, and
+the command line can use it too: keep that file private.
 
 Click **Check my music**. Brennan Toolkit reads the folder (the bar at the top
 counts its files), then lists each album with a likely mistake, why, and any fix
 it proposes, as in [Read the list](#read-the-list). Nothing has been changed yet.
+When it's finished, the button at the bottom right of the list says one of two
+things:
 
-- **Review the fixes** at the bottom right: there are fixes it can make. Click
-  it to choose which.
+- **Review the fixes**: there are fixes it can make. Click it to choose which.
 - **Done**: there's nothing it can change here. Either nothing looks wrong, or
   the end of the list says why the fixes can't be made (for example
   `3 files can't be changed here: …` for M4A files, or that this is the Music
-  app's own folder). Fix those tags in the program you keep your music in.
+  app's own folder, or on a JB7 drive). Fix those tags in the program you keep your music in.
 
 ### Choose the fixes to make
 
 ![The review: a whole kind of fix ticked at once, and one fix with its two changes](images/app-fix-review.png)
 
 Only fixes it can make (in FLAC and MP3 files) are listed, and nothing is ticked
-at first. Each fix shows the album's folder, what the fix does, and a box for each
-tag it changes, with that tag's changes beside it (for titles and track numbers,
-the first three, then how many more): the left of the arrow is what the tag says
-now, the right is what it will say, and `(none)` means the tag is removed.
+at first (the picture shows one kind ticked, to show what that does). Each fix
+shows the album's folder, what the fix does, and a box for each tag it changes,
+with that tag's changes beside it (for titles and track numbers, the first
+three, then how many more): the left of the arrow is what the tag says now, the
+right is what it will say, and `(none)` means the tag is removed.
 
 - Tick a fix to make it. Its tag boxes start ticked: untick one to leave that
   tag alone. A fix marked *This changes tags that are set already* replaces tags
-  you have: check each line. A
-  cover art line says which picture: one from the album's folder, by name, or
-  the one found online.
-- **Tick a whole kind at once** ticks every fix of one kind, for example every
-  album marked as a compilation that's really one artist's.
-- Read each fix before you tick it. A fix that guesses from file names, or from
-  your other albums, can be wrong. **Not sure?** Tick only the ones you're sure
-  of. You can check again later.
+  you have: check each line. A cover art line says which picture: one from the
+  album's folder, by name, or the one found online.
+- Under **Tick a whole kind at once**, each box ticks every fix of one kind (with
+  how many there are), for example every album marked as a compilation that's
+  really one artist's.
+- **Not sure?** Start with **Marked as a compilation, but one artist's**, which
+  changes where the album is filed on your JB7, then track numbers, which change
+  the order an album plays in. Missing years and cover art can wait: the JB7
+  shows neither. Read each fix first: one that guesses from file names, or from
+  your other albums, can be wrong. You can check again later.
 
 **Back** goes to the Fix my music screen, where **Review the fixes** brings you
-back with your ticks as they were. The bottom of the screen counts the files to
-change. Click **Make the changes…**, read what it says, and click **Make the
-changes** again. (If the backup folder can't be used, it says why first, and your
-ticks are kept: choose another one.) Each file
-is listed if it can't be changed, and at the end:
+back with your ticks as they were (until you check again or make the changes:
+then check again to see what's left). The bottom of the screen counts the files
+to change.
+
+Click **Make the changes…**. A box says how many files will change and where the
+backup copies go. Click **Make the changes** to go ahead, or **Not now** to go
+back to your ticks. If the backup folder can't be used (it's inside your music
+folder, or on a JB7 drive, or can't be made), it says why first: click **Back**,
+choose another backup folder, then **Review the fixes**. Your ticks are kept.
+
+Each file is listed if it can't be changed, and at the end:
 
 - **Finished.** and `Changed 14 files in 1 album.`: that's success.
 - **Finished, but some files couldn't be changed**: the list says which, and why.
   They're as they were; the rest are changed.
 
-Click **Done** to go back, then add the fixed albums to your JB7 again, as in
-[Read the list](#read-the-list).
+To stop part way, click **Stop** while it's working. The files already changed
+stay changed (and can be put back like any other run), and the file being
+changed is either finished or left as it was.
 
-To stop part way, click **Stop**. The files already changed stay changed, and the
-file being changed is either finished or left as it was.
+### Put the fixed albums on your JB7
+
+Click **Done** to go back. Then put the fixed albums on your JB7 again with
+**Add music to my JB7** ([how](ADD-MUSIC.md)), and do **Restore Music** on the
+JB7:
+
+- If a fix changed track numbers, titles or the year, set **Albums already
+  there** to **Replace them with the new copy**
+  ([how](ADD-MUSIC.md#replace-albums-already-on-the-drive)).
+- If a fix changed the album's artist, or took off "compilation", the album goes
+  on under a new folder name (for example `Dido   Life for Rent` instead of
+  `Various   Life for Rent`), as a new album. Delete the old copy: on the drive,
+  delete the old album's folder inside `hardfi/music` (never the `hardfi` or
+  `music` folders themselves), and delete the old album on the JB7 too (see
+  your JB7 manual). On a Mac, empty the drive's Trash afterwards to free the
+  space.
+
+To make more fixes, click **Check my music** again: the fixes you didn't make
+are listed again.
 
 ### Put the changes back in the app
 
-Click **Put back a run…** on the Fix my music screen. Each run is listed, newest
-first, with when it was, the folder (the end of its name, if it's long), and how
-many files it changed. Choose one
-and click **Put it back**. Each file's tags go back to how they were before that
-run, and it says `Put back 14 files.` when it's done. See
-[Put the changes back](#put-the-changes-back) for what can stop a file being put
-back.
+Each time you click **Make the changes**, that's one [run](GLOSSARY.md). To undo
+one, click **Put back a run…** on the Fix my music screen. The runs are listed
+newest first, with when, the folder (the end of its name, if it's long) and how
+many files and albums it changed. The newest is already chosen; runs already put
+back aren't listed. Click **Put it back**. Each file's tags go back to how they
+were before that run, and it says `Put back 14 files.` when it's done.
+
+- Put the folder back where it was first, if you've moved or renamed it since:
+  the files are found where they were.
+- A file you (or another program) changed again since is left alone, and the list
+  says so: putting it back would undo that change too.
+- If you stop part way, choose the same run again later to put back the rest.
+- Then add the albums to your JB7 again, as above. If the fix had changed an
+  album's artist or compilation, putting it back renames its folder on the drive
+  back too: delete the fixed copy from the drive and the JB7.
+
+The backup copies aren't used or removed: delete them when you're happy.
 
 ## Fix your music from the command line
 
@@ -191,6 +252,11 @@ Nothing was changed. This is the Music app's (or iTunes's) own folder: make thes
 
 The `Proposed:` lines are still shown, as a guide to what to change there.
 
+A `Proposed:` line comes after an album's problems, and can fix any one of them
+(here, the compilation, not the missing year). "Add --apply" means: type the same
+command again with `--apply` after `brennan fix` (see
+[Have the fixes made for you](#have-the-fixes-made-for-you)).
+
 Don't worry if most albums are listed: missing cover art and years are common,
 and the JB7 shows neither. **Not sure where to start?** Fix the first three
 kinds below: they change where albums are filed and the order they play. To
@@ -230,16 +296,19 @@ Under an album, a `Proposed:` line is a fix Brennan Toolkit can make for you:
 see [Have the fixes made for you](#have-the-fixes-made-for-you).
 
 **Success** is a shorter list next time, until it says nothing looks wrong. When
-you've fixed some albums, add those albums to your JB7 again, then do Restore
-Music on the JB7:
+you've fixed some albums, add those albums to your JB7 again, then
+[load them onto your JB7](ADD-MUSIC.md#3-load-them-onto-your-jb7) with
+**Restore Music**:
 
 - If you fixed track numbers or titles, set **Albums already there** to
   **Replace them with the new copy** (`--existing replace` on the command line; see
   [how](ADD-MUSIC.md#replace-albums-already-on-the-drive)).
 - If you changed an album's artist, or unticked **Compilation**, its folder on
   the drive gets a new name (`Simon & Garfunkel   Greatest Hits` instead of
-  `Various   Greatest Hits`), so it goes on as a new album. Delete the old copy
-  from the drive, and from the JB7.
+  `Various   Greatest Hits`), so it goes on as a new album. Delete the old copy:
+  on the drive, delete the old album's folder inside `hardfi/music` (never the
+  `hardfi` or `music` folders themselves), and delete the old album on the JB7
+  too (see your JB7 manual).
 
 ### Have the fixes made for you
 
@@ -253,15 +322,22 @@ them, or look at the end of the file names (`.flac`, `.mp3`).
 
 For FLAC and MP3 files, Brennan Toolkit can make the proposed fixes itself. It
 changes only the tags: the sound is copied exactly, and checked, before the new
-file takes the old one's place. Every run is written down, so you can
-[put it back](#put-the-changes-back).
+file takes the old one's place. Every [run](GLOSSARY.md) (each time you use
+`--apply`) is written down, so you can [put it back](#put-the-changes-back).
+
+The backup is optional, but recommended the first time: you can put a run back
+without it, because Brennan Toolkit keeps a note of every tag it changed. The
+backup is a second safety net, a full copy of each file as it was. To skip it,
+leave out `--backup` and its folder: `brennan fix --apply "/Users/sam/Music/My albums"`.
 
 1. Type `brennan fix --apply --backup ` (with a space at the end).
 2. Make a new, empty folder for the backup copies (for example **Before fix** on
    a USB drive or another disk), drag it into the terminal, then type a space.
-   **Not sure?** Use a new folder on another drive. It mustn't be inside your
-   music folder, and it needs room for a copy of every album being changed. Each
-   run gets its own folder inside it, named by the date and time.
+   **Not sure?** Use a new folder on another drive. No other drive? A new folder
+   in your Documents folder will do (for example **Documents/Before fix**), as
+   long as it's not inside your music folder. It needs room for a copy of every
+   album being changed. If you type a folder that isn't there yet, it's made.
+   Each run gets its own folder inside it, named by the date and time.
 3. Drag your music folder in after it, and press **Return** (**Enter** on Windows).
 
 It looks something like this on a Mac, where a drive called Spare is under
@@ -276,11 +352,6 @@ On Windows:
 ```
 brennan fix --apply --backup "E:\Before fix" "C:\Users\sam\Music\My albums"
 ```
-
-The backup is optional, but recommended the first time: you can put a run back
-without it, because Brennan Toolkit keeps a note of every tag it changed. The
-backup is a second safety net, a full copy of each file as it was. To skip it,
-leave out `--backup` and its folder: `brennan fix --apply "/Users/sam/Music/My albums"`.
 
 The list of mistakes comes first, as before. Then each fix starts with the
 album's folder in your music folder, then what it does and changes, and you're
@@ -324,8 +395,8 @@ The originals were copied to /Volumes/Spare/Before fix/2026-12-24 10.15.00 first
 To put them back as they were: brennan fix --undo latest
 ```
 
-Then add those albums to your JB7 again, as
-[above](#read-the-list).
+Then add those albums to your JB7 again (see **Success** under
+[Read the list](#read-the-list)).
 
 Some files can't be changed here, and are said so before you're asked:
 
@@ -384,7 +455,10 @@ brennan fix --runs
 ```
 
 Copy the command after `To put it back:`, from `brennan` to the closing quote,
-and paste it, rather than typing the name. Or use the run's number in the list,
+and paste it, rather than typing the name. To copy, select it, then press
+Command-C on a Mac, Ctrl+Shift+C on Linux, or Enter in Windows Command Prompt
+(Ctrl+C in Windows Terminal); to paste, press Command-V, Ctrl+Shift+V, or
+right-click in Command Prompt. Or use the run's number in the list,
 `brennan fix --undo 1`, but check it first with `--runs`: number 1 is always the
 newest run.
 
@@ -396,7 +470,7 @@ you're happy.
 
 ## If something goes wrong
 
-- **`… is on a JB7 drive, and fix doesn't change the tags there`**: changing a
+- **`… is on a JB7 drive`** (from the app, or `brennan fix --apply`): changing a
   file on the drive would change the order the JB7 plays the album in. Fix the
   tags on your computer, then add the albums again.
 - **`… looks like the Music app's (or iTunes's) own folder`**: fix those tags in
@@ -405,8 +479,9 @@ you're happy.
   [Have the fixes made for you](#have-the-fixes-made-for-you).
 - **`couldn't change …: …`**: the reason follows, for example it has two
   different artist tags and only one can be set, or the new copy failed its check.
-  Fix it in a tag editor. The other files are still changed as you asked, and at
-  the end it says how many couldn't be: that's all the error means.
+  Fix it in a tag editor. The other files are still changed as you asked, and the
+  run ends with `2 files couldn't be changed, and are as they were (see above).`
+  and `Error: 2 files couldn't be changed`: the error only counts those files.
 - **`Left … as it was: can't change its tags: …`**: the file is read-only, is a
   link to another file, or has more than one name (a hard link). Make it
   writable, or change the file the link points to, and run the fix again. This
@@ -428,9 +503,20 @@ you're happy.
   the file in the backup folder (inside the folder named by the run's date and
   time, at the same place as in your music folder), and copy it over the changed
   one. Otherwise set the tags back by hand in a tag editor.
-- **`add --yes to make the proposed changes without being asked`**: there's no
-  keyboard to answer at (a script, or input piped in). Run it in a terminal, or
-  add `--yes` to make every proposed fix.
+- **`add --yes to …`** (with `--apply` or `--undo`): there's no keyboard to
+  answer at (a script, or input piped in). Run it in an ordinary terminal window
+  instead, so you can answer. (`--yes` makes every proposed fix, or puts the run
+  back, without asking: only for scripts, see Advanced.)
+- **`Lookups stopped: MusicBrainz can't be reached (is the computer online?), so
+  12 albums weren't looked up`** (or `… is busy: try again in a few minutes`): the
+  rest of the check carries on without them. Look them up again later.
+- **`looking up on Discogs needs your Discogs personal access token …`**: paste
+  your token into the app, or set `BRENNAN_DISCOGS_TOKEN` in the same terminal
+  window (see [Look albums up online](#look-albums-up-online)).
+- **`the Discogs token in … isn't one`** or **`Discogs didn't accept the token in
+  …`**: copy the token again from **Settings → Developers** on discogs.com, with
+  no quotes or spaces.
+- **`write --lookup=discogs, with an =`**: you typed a space instead of `=`.
 - **The Music app still shows the old details after you fix the files with
   another program**: the Music app keeps its own copy of the tags. Fix them in
   the Music app instead, or select the tracks there and choose **Get Info** so it
@@ -462,38 +548,87 @@ have no disc-number tags, that's what's reported. Tracks that can't be read
 aren't checked; the list ends by saying how many there were, and `brennan scan`
 shows which.
 
-**Look albums up online.** `--lookup` also looks up each album with problems
-on MusicBrainz, a free online music database, and proposes its tags from the
-release that fits: the year, titles, track numbers, cover art and more. A release
-is used only when it's surely the same album: the same title and artist, the same
-number of tracks on each disc, and every track whose length both know (at
-least half of them) the same length to within 3 seconds. Up to 5 releases are
-tried, and the first that fits is used. Otherwise the list says what was found
-and why it wasn't used. Each album takes up to about 7 seconds, as MusicBrainz
-asks for no more than one question a second, so try it first on one album: drag
-in a single album's folder instead of your whole music folder. `--only` limits
-it to some kinds of problem: only albums with those problems are looked up, and
-only their tags are changed (`--only no-year` sets only the year). For example:
+### Look albums up online
+
+Brennan Toolkit can also look up each album with problems online, and propose
+its tags from the [release](GLOSSARY.md) that fits: the year, titles, track
+numbers, cover art and more. It needs an internet connection; only the album's
+details (its title, artist and track lengths) are sent, never your music.
+**Not sure which?** Use MusicBrainz, a free online music database that needs no
+account. Try Discogs, which knows more vinyl pressings, for albums MusicBrainz
+didn't find.
+
+In the app, choose it under **Look albums up online**. On the command line, add
+`--lookup`. This only lists what it found, as `Proposed:` lines: to make the
+changes, run it again with `--apply` added (it looks them up again):
 
 ```
-brennan fix --lookup --only no-year "/Users/sam/Music/My albums"
+brennan fix --lookup --apply --only no-year "/Users/sam/Music/My albums"
 ```
 
-`--lookup=discogs` looks up on Discogs instead, which knows more vinyl
-pressings. It needs your Discogs personal access token: make one in your Discogs
-account under **Settings → Developers**, then set it before running `brennan`:
-`export BRENNAN_DISCOGS_TOKEN=yourtoken` on a Mac or Linux;
-`set BRENNAN_DISCOGS_TOKEN=yourtoken` in Command Prompt on Windows (no quotes);
-or `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"` in PowerShell. If you've pasted
-your token into the app, the command line uses that one when
-`BRENNAN_DISCOGS_TOKEN` isn't set. The token is sent only to Discogs, and never
-shown. On the command line, looked-up cover art is fetched only with
+A release is used only when it's surely the same album: the same title and
+artist, the same number of tracks on each disc, and every track whose length
+both know (at least half of them) the same length to within 3 seconds. Up to 5
+releases are tried, and the first that fits is used. Otherwise the list says
+what was found and why it wasn't used: `Found on MusicBrainz, but not sure it's
+this one, so nothing is proposed: …`, or `Not found on MusicBrainz`. Fix those
+by hand, or try Discogs.
+
+Each album found gets up to two fixes:
+
+- `Fill in what's missing from MusicBrainz's “…”` only fills in empty tags.
+- `Change what differs to MusicBrainz's “…”` changes tags you have to the
+  release's spelling. It can change titles and names you've set yourself, and
+  replace cover art already in the files. Read it before you say yes.
+
+**Not sure?** Say yes only to the "Fill in" ones.
+
+**How long it takes.** Each album takes up to about 7 seconds, as MusicBrainz
+asks for no more than one question a second, so 500 albums can take an hour. It
+says how long at the start:
+
+```
+Looking up 180 albums on MusicBrainz: up to about 21 minutes, as it's asked a question a second.
+```
+
+So try it first on one album: drag in a single album's folder instead of your
+whole music folder. `--only` limits it to some kinds of problem: only albums with
+those problems are looked up, and only their tags are changed (`--only no-year`
+sets only the year).
+
+**Your Discogs token.** Discogs needs your Discogs personal access token, which
+is free with a Discogs account: on discogs.com, go to **Settings → Developers**
+and click to generate a new token, then copy it. Keep it to yourself, like a
+password: Brennan Toolkit sends it only to Discogs and never shows it.
+
+- In the app, choose **On Discogs: needs your Discogs token** and paste it into
+  the box that appears. It's saved in the settings file for next time.
+- On the command line, in the same terminal window you'll run `brennan` in, type
+  one of these, with your token in place of `yourtoken`:
+  - Mac or Linux: `export BRENNAN_DISCOGS_TOKEN=yourtoken`
+  - Windows Command Prompt: `set BRENNAN_DISCOGS_TOKEN=yourtoken` (no quotes)
+  - Windows PowerShell (its lines start with `PS`):
+    `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"`
+
+  It lasts until you close that window, so set it again in a new one. Then use
+  `--lookup=discogs` (with the `=`). If you've saved a token in the app, the
+  command line uses that one when `BRENNAN_DISCOGS_TOKEN` isn't set.
+
+**Cover art.** On the command line, looked-up cover art is fetched only with
 `--apply` (so it's shown only then: not in the list without `--apply`, nor in
-`--json`), and kept in a `Fix covers` folder in the settings folder. A looked-up
-fix can replace cover art already in the files: read it before you say yes. A folder
-picture of the album's own is used before a looked-up one. With `--yes`, a
-looked-up fix only fills in empty tags: one that would change tags already set is
-left out, so you see it first.
+`--json`); the app fetches it when it checks. It's kept in a `Fix covers` folder
+in the [settings folder](GLOSSARY.md#settings-folder). If the album's folder
+already has a picture of the cover (such as `cover.jpg` or `folder.jpg`), that's
+used instead of one found online. With `--yes`, a looked-up fix only fills in
+empty tags: one that would change tags already set is left out, so you see it
+first.
+
+**Two fixes for one tag.** If two fixes you said yes to set the same tag
+differently, it says so (`1 tag set by two of the changes you chose: the later
+one's value is used.`), and the later one's value is used. Looked-up fixes come
+after the others.
+
+### More options
 
 **Without being asked.** `--yes` makes every proposed fix without asking, and
 with `--undo` puts the run back without asking. It's needed when no one is at the
@@ -522,7 +657,8 @@ too: the tags come back byte for byte, the dates don't.
 
 **Where runs are kept.** In a `Fix log` folder inside the settings folder
 (`~/Library/Application Support/Brennan Toolkit` on a Mac, `%AppData%\Brennan
-Toolkit` on Windows, `~/.config/Brennan Toolkit` on Linux, or under `$XDG_CONFIG_HOME` if that's set): one folder per run,
+Toolkit` on Windows, `~/.config/Brennan Toolkit` on Linux, or `$XDG_CONFIG_HOME/Brennan Toolkit` if
+`XDG_CONFIG_HOME` is set): one folder per run,
 named by when it started, holding what each file was before. Backups go into a
 folder of the run's own inside the backup folder, by their place in your music
 folder.

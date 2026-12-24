@@ -337,6 +337,30 @@ func TestFixRefusedFolder(t *testing.T) {
 	}
 }
 
+func TestFixRefusedNoProposals(t *testing.T) {
+	// The Music app's folder, with problems but no fixes proposed: still says why.
+	f, tf := fixFakes(t)
+	for name, i := range tf.infos {
+		i.Tags.Compilation = false
+		tf.infos[name] = i
+	}
+	media := filepath.Join(f.music, "Music", "Media.localized", "Music") //nolint:misspell // macOS's own folder name
+	if err := os.MkdirAll(media, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(f.music, "Dido"), filepath.Join(media, "Dido")); err != nil {
+		t.Fatal(err)
+	}
+	h, m := openFix(t, f)
+	x := h.Fix
+	x.Folder.SetText(media)
+	test.Tap(x.Check)
+	m.until(t, "the check", x.Run.Close.Visible)
+	if out := x.Run.Text(); !strings.Contains(out, "No fixes can be made here: this looks like the Music app's") || x.Review != nil {
+		t.Error(out)
+	}
+}
+
 func TestFixNoAlbums(t *testing.T) {
 	f, _ := fixFakes(t)
 	empty := t.TempDir()

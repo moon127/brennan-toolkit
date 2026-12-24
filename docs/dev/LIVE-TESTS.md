@@ -34,6 +34,24 @@ commands, run `brennan` from the edge download (macOS:
 | L-7 | With a drive holding albums in `hardfi/music`, choose USB Functions → Play USB, and try the remote's USB and HDD+USB buttons | Record what plays, in what order, and which names show (the `id` file's or the file names) |
 | L-4 | On Linux, mount a fresh FAT32 stick **with the default options**, create `hardfi/music/Artist   Album/` with a track, and restore it on the JB7. *(travel)* | Does the JB7 accept it? Linux's default `shortname=mixed` writes long-name entries for lowercase names, unlike macOS and Windows. (`brennan add` warns that the folders carry dates: expected here) |
 
+## On the BB1 (Phase 8, once the `b2` profile is built)
+
+The owner's BB1 has no music on it, and there's no USB CD drive to rip with, so
+these tests import music Brennan Toolkit writes, then export it back to learn the
+player's own layout. Use sticks that hold nothing else, made FAT32 (MBR) by the
+BB1 itself if it offers to. Pick test albums whose track order isn't alphabetical,
+plus one compilation, one two-disc album, one with `_` and accents in its names,
+and tracks in FLAC (16-bit and 24-bit/96 kHz), MP3, AAC and Apple Lossless M4A,
+and WAV.
+
+| # | Steps | Expect |
+|---|---|---|
+| L-B1 | `brennan add ALBUMS --device b2 --to STICK`, then *USB Functions → Import* on the BB1 (and *Browse USB*) | Every album appears with the right artist and album, tracks in number order with their titles, the compilation under `Various Artists` with each track's artist, both discs, `_` and accents shown as written, `cover.jpg` shown (if the BB1 shows art). Every format plays, 24-bit FLAC included. Record anything shown differently, and whether year or genre show at all |
+| L-B2 | On the BB1: *Export to USB* onto a second, empty stick. Then `ls -laR` the stick on the computer (names only) and send it | The real `b2Export` layout, compared with what `add` wrote: folder and file names, `cover.jpg`, any files the BB1 adds (database, `playlist/`, `toc`). This becomes the `b2` layout fixture once the owner OKs it |
+| L-B3 | Run L-B1's `add` again onto the same stick (nothing changed), and Import again. Then change one album's title tag, `add` it, and Import | The first: nothing new on the BB1. The second: a second copy of that album (Import is by name), as the docs say. Delete it on the BB1 and Import again: the renamed one comes in |
+| L-B4 | A stick from `brennan add` with the JB7 profile (the default): on the BB1, look for a JB7 restore (*USB Functions → JB7 Functions → Restore*, or *Restore JB7 Backup*) | Record whether the BB1 can restore a JB7 drive, and how those albums show (names from the `id` files?) |
+| L-B5 | NAS mode: turn it on, then connect from the Mac (Finder → Go → Connect to Server, and the Network sidebar) and from Linux. Record the share's address, protocol, login and folders. Copy one album folder from L-B1's stick into it, at the level that looks right; then see whether the BB1 shows it, with or without *Scan Disk*. Then start copying a large album and turn Wi-Fi off half-way | The details B2-10 needs: where albums go, whether they appear by themselves, and what a cut-off copy leaves on the BB1 (a partial album, a stray file, or nothing) |
+
 ## The edge downloads
 
 | # | Steps | Expect |

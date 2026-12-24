@@ -347,74 +347,102 @@ gives the menus (main menu → **USB Functions**):
 | NF-8 | Homebrew tap; winget or Scoop | Later |
 | NF-9 | Signed and notarised macOS build (see Q3) | Later |
 
-### 2.8 B2, B3 and BB1 (later phase, Phase 8)
+### 2.8 B2, B3, B3+ and BB1 (B2, Phase 8; planned 2026-12-24)
 
-The owner wants the tool to support Brennan's later players too: the **B2**, the
-**B3** and the portable **BB1** (which runs B2 code). All three play **FLAC as well
-as MP3** and use a **different disk layout** from the JB7. The owner has a BB1 to
-test on.
+The owner wants Brennan's later players supported: the **B2**, the **B3**, the
+**B3+** (a B3 with a built-in USB DAC) and the portable **BB1**. They all run
+essentially the same software (owner, 2026-12-24), so for now **one profile fits
+all four**: "Brennan B2, B3, B3+ or BB1" (`b2`), split later only if one is found to
+differ. They play FLAC natively and need no `id` files and no paced copy, so their
+device copies can be lossless without the JB7's four-times-larger WAVs.
 
-What we know so far (Brennan support page, 2026-12-22; still to verify):
+**What we know**, with where it comes from (✔ = Brennan's own pages, which agree
+with the owner; ? = still to confirm on the owner's BB1):
 
-- Drives are FAT32 (one section of the page also allows FAT16), with a 2 TB limit.
-  Don't mix JB7 and B2-style backups on one drive.
-- **Import** reads folders up to seven deep. "The last two are used as the artist
-  and album name": the parent folder becomes the album and the folder above it the
-  artist. With no parent folders, the artist becomes e.g. "USB C".
-- Import is **incremental by name**, so renaming after a backup makes duplicates.
-- The B2's own **export** folder is `b2Export`. Its backup and restore layout is
-  to be read from a real BB1 stick, as Q8 does for the JB7.
-- The `b2Export` layout as the owner found it described (2026-12-23; source not
-  confirmed, to check against a real BB1 export, Q11):
+- ✔ **Import** reads folders up to seven deep, and "the last two are used as the
+  artist and album name" (with no parent folders the artist becomes, say, "USB
+  C"). An optional top folder (`Music`) may hold only artist folders; an artist
+  folder only album folders; an album folder tracks, a `.jpg` picture, and the
+  `toc`/disc-ID files of a rip. Import is **incremental by name**: only what the
+  player hasn't got is copied, so a renamed album comes in a second time, and a
+  changed track under the same name isn't copied at all.
+- ✔ **Track order comes from the names**: "Numbering the Tracks keeps them in the
+  correct playing order – otherwise … alphabetical". The pattern is
+  `NN Title.ext` (`01 Here Comes The Sun.flac`): two digits, a space, the title.
+  This matches the owner's understanding (`01 <track name>`), and supersedes the
+  unconfirmed `01 - Track Name` noted on 2026-12-23. No `id` file.
+- ✔ **Names**: artist, album and track names, each with spaces and extension,
+  "should not exceed 175 characters".
+- ✔ **Formats played**: WAV, FLAC (what they rip to), MP3, and M4A "including AAC
+  and ALAC". **Not** played: AIFF, WMA, Ogg Vorbis, Opus. (This corrects the
+  2026-12-23 note that Apple Lossless isn't played.) ? Hi-res FLAC (24-bit, 96
+  kHz and up), and WAV other than CD format.
+- ✔ **Drives**: FAT32 (one page also allows FAT16; not NTFS), at most 2 TB, and
+  **MBR, not GPT**. Don't mix JB7-style and B2-style backups on one drive.
+- ✔ **Their own backups**: *Export to C* makes `b2Export/` holding `music/`
+  (Artist/Album/tracks) and `playlist/`, read back with *Import USB C*.
+  *Backup to C* makes a JB7-style `hardfi/` instead (read back with *Restore USB
+  C*; "not a Brennan backup" means Restore was used on an Import-style drive).
+  A B2 or B3 can also restore a JB7's own backup (B2: *USB Functions → JB7
+  Functions → Restore USB C*; B3: *USB Functions → Restore JB7 Backup from USB
+  A*), so drives `brennan add` makes today should already work. ? Whether the BB1
+  has the JB7 restore too.
+- ✔ **Tags**: none of Brennan's pages says they're read: the names come from the
+  folders and files. So a compilation's track artists must be in the track
+  names. ? Whether the player reads any tag at all (year, genre, art), and how it
+  shows a compilation.
+- ? **Cover art**: "a .jpg file, when available"; the name it looks for isn't
+  given (`cover.jpg`, `folder.jpg`?), nor whether it uses art embedded in tracks.
+- ? **Network (NAS) mode**: the player can be mounted on the computer over Wi-Fi.
+  Not documented: the protocol (SMB?), the share's name and top folder (probably
+  at `b2Export` or `music` level), whether files written there appear without an
+  import or a *Scan Disk*, and what an interrupted copy leaves.
+- ? **Playlists**: exported to `playlist/`, format unknown. Out of scope at first.
 
-  ```
-  b2Export/
-    music/
-      <Artist Name>/
-        <Album Name>/
-          01 - Track Name.flac   (or .mp3, .wav, .m4a)
-          cover.jpg              (if present)
-          toc / discid files     (from CD rips)
-    playlist/ (or playlists/)
-      <playlist text files>
-  ```
+**The test plan without a CD drive.** The owner's BB1 has no music on it, and
+there's no USB CD drive to rip with, so its own rips can't be exported. But
+importing music *we* write and then exporting it gives a real BB1-made
+`b2Export`, which is the ground truth for everything we write (Q11). What stays
+unknown is only what a rip adds (its own names for CD tracks from Brennan's
+database, and the `toc`/disc-ID files); we don't write those, so nothing waits on
+them. The live tests (LIVE-TESTS, section "On the BB1") go in this order: import a
+stick we made; export it back and read the export; restore a JB7 drive from
+`brennan add`; then NAS mode.
 
-  If it holds: plain `Artist/Album` folders with numbered track names (so order
-  likely comes from names, not directory entries, and no `id` file), cover art as
-  `cover.jpg`, and playlists as text files. To confirm: whether `.m4a` here means
-  AAC and/or ALAC play natively; the playlist file format; the exact track-name
-  pattern and characters allowed; and whether Import needs `b2Export/music` or
-  takes any `Artist/Album` tree (Import reads "the last two" folders, above).
-- **No `id` files and no paced copy** (owner, 2026-12-23, to confirm on the BB1):
-  the B2 family orders tracks by their `01`, `02`… name prefixes, so the B2
-  profile numbers every track and needs neither `id` files (so D55's long-name
-  problem doesn't arise) nor the JB7's one-at-a-time, in-order write. Formats
-  played (owner's understanding): FLAC, MP3 and AAC, so AAC (`.m4a`) could go on
-  as it is, with no conversion. Apple Lossless isn't played (owner's
-  understanding): it becomes FLAC (lossless, so nothing is lost) under Best sound,
-  or MP3 otherwise.
-- **Network (NAS) mode** (owner, 2026-12-23): the BB1, B2 and later have Wi-Fi and
-  a NAS mode, so the player itself can be mounted on the computer as the target.
-  The share is probably at the `b2Export` level, so albums would be copied in from
-  the `Artist` level. Phase 8 supports both targets: a restore drive (USB) and the
-  player over the network (NAS), each tested live when we get there. Things to
-  learn then: the share protocol (SMB?), whether writes over the share are picked
-  up without a restore, and how a failed or interrupted copy shows on the player.
-- These players import JB7 backups too, so drives `add` makes today should already
-  work on them; the B2 profile is still worth having, to put FLAC on as it is
-  (full lossless without four-times-larger WAVs).
-- B2/B3 can restore JB7-style backups: B2 *USB Functions > JB7 Functions >
-  Restore USB C*; B3 *USB Functions > Restore JB7 Backup from USB A*.
+| ID | Requirement | Source | Prio |
+|---|---|---|---|
+| B2-1 | A second device profile, `b2`, "Brennan B2, B3, B3+ or BB1", chosen in the CLI (`--device b2`, default `jb7`) and in the app (asked once, remembered in the settings, changeable). Everything device-specific stays in the profile (D16, D17) | owner | 1 |
+| B2-2 | **Layout**: `b2Export/music/<Artist>/<Album>/NN Title.ext`, so a drive reads back with *Import USB C* like the player's own export. Two folder levels, no three-space join. A compilation's artist folder is `Various Artists` (Q-B2-3) | ✔, owner | 1 |
+| B2-3 | **Track names** `NN Title.ext`, numbered in play order from 01 (three digits for an album of 100 or more). A compilation's tracks are `NN Artist - Title.ext`, as no tags are read (Q-B2-3). Multi-disc albums: Q-B2-4 | ✔ | 1 |
+| B2-4 | **Names**: each name at most 175 characters with its extension, shortened as LY-5 does; characters FAT can't hold replaced (`\ / : * ? " < > \|`), and no trailing dots or spaces. `_` and accents are kept (no JB7 rules) unless the BB1 test says otherwise | ✔ | 1 |
+| B2-5 | **Formats**: FLAC, MP3, WAV and M4A (AAC and ALAC) are copied as they are (a lossless master stays lossless and isn't converted). AIFF, WavPack, APE and other lossless sources become FLAC (lossless, bit for bit); Ogg, Opus and WMA become MP3 (or AAC: Q-B2-2). Hi-res FLAC as it is unless the BB1 can't play it | ✔ | 1 |
+| B2-6 | **Cover art**: the album's picture written beside the tracks as `cover.jpg` (from a folder picture, or the tracks' own), JPEG, at most what the player shows well (Q-B2-5) | ✔ ? | 2 |
+| B2-7 | **Writing**: no `id` files, no pause, no ordered one-at-a-time copy needed, but still one album at a time into a fresh folder, each file written whole and checked (no half-written files), as for the JB7 | ✔ | 1 |
+| B2-8 | **The drive**: FAT32 (or FAT16), MBR, at most 2 TB, checked before writing, with plain advice (and how to make one: the player can format a stick itself). The `b2Export/music` folders are made if missing (unlike the JB7's `hardfi`, D15; Q-B2-1). A drive holding a JB7 backup (`hardfi`) isn't given a `b2Export` too, and the other way round, without saying so | ✔ | 1 |
+| B2-9 | **Incremental by name**: the same tags give the same names every time, so adding again copies nothing new on the player. Changing an album that's already on the player: the docs say to delete it on the player first (the player won't take a changed file with an old name) | ✔ | 1 |
+| B2-10 | **NAS mode**: the player itself as a target, mounted over the network: albums written into its share at the right level, with the same names and checks. After the USB target works, and only once L-B5 shows how it behaves | owner | 2 |
+| B2-11 | **Docs**: "Put music on your B2, B3 or BB1" (task-first, as for the JB7), the device picker, NAS mode, and glossary terms; the JB7 pages keep working unchanged. Shown in the app and docs as **unconfirmed** until the BB1 live tests pass | NF | 1 |
+| B2-12 | Later, not in Phase 8: playlists; reading a `b2Export` as a source to move albums between players (the scan already reads any folder); a separate profile for any one of the four that's found to differ | owner | 3 |
 
-Design consequences now, so Phase 8 doesn't need rework (D17):
+**What changes in the code.** The profile gains: two-level `AlbumPath`; a track
+name rule (always numbered; compilations `Artist - Title`); a name limit (175);
+`MakeMusicDir` (true for `b2`); `ArtFile` (`cover.jpg`); `Paced` (false); the
+formats and conversions above (`Lossless: "flac"`); and the drive rules (FAT, MBR,
+2 TB, no mixing). The writer reads these instead of assuming the JB7. `add`,
+`eject` and the cleanup are otherwise unchanged; `shrink` and `fix` don't depend
+on the device. The `hardfi` rule (D15), `id` files and the paced copy stay
+JB7-only and must not regress (the JB7 tests run as before).
 
-- Everything device-specific lives in the device profile (D16): playable formats,
-  folder layout, naming rules (three spaces, `_`), the `hardfi` rule, pacing,
-  `id` files.
-- The CLI and GUI pick a target device; there's only "JB7" until Phase 8.
-- The paced copy, encoding and library code stay device-neutral.
+**Phase 8 steps.**
 
-Phase 8 requirement IDs get the prefix **B2-** when that phase is planned in detail.
+1. **Skeleton** (no hardware needed): the `b2` profile and its rules, the device
+   picker, the writer and drive checks, tests on a FAT32 disk image as for the
+   JB7, and the docs marked unconfirmed. Edge builds only.
+2. **BB1, USB** (the owner): L-B1 to L-B4. Fix what they show; make the
+   `b2Export` fixture from the real export (names only, owner OKs it).
+3. **BB1, NAS** (the owner): L-B5, then B2-10 built to match.
+4. Docs reviewed (two personas), the unconfirmed marks taken off what was
+   tested, and a release when the owner agrees.
 
 ### 2.9 Fix my music (FX, proposed 2026-12-23)
 
@@ -665,12 +693,37 @@ heading, no decision IDs in user docs, a glossary, and a footer back to the inde
 | 5 | Pipeline + CLI | `pipeline`, `cli`, `settings` | all three old workflows runnable from the CLI |
 | 6 | GUI | Fyne screens and dialogs, generated screenshots | GUI tests; the docs review's newcomer walkthrough passes |
 | 7 | 1.0 | bundled ffmpeg, full docs, Pages site, signing if chosen | LIVE-TESTS signed off; the owner cuts 1.0 |
-| 8 | B2 / B3 / BB1 (after 1.0) | research the layout from a real BB1 stick; B2/B3/BB1 device profiles; FLAC device copies; docs | live test on the owner's BB1 |
+| 8 | B2, B3, B3+ and BB1 (§2.8, planned 2026-12-24; after Fix my music) | the `b2` profile, device picker, writer and drive checks, FLAC device copies, docs (step 1, no hardware); then the BB1 live tests over USB, then NAS mode | B2-* tested on a FAT32 image on 3 OSes; LIVE-TESTS L-B1 to L-B5 pass on the owner's BB1 |
 | 9 | Fix my music (§2.9; the owner wants it next: where it goes against 1.0 is Q-FX1) | `fix` package: checks, lookup, tag writing with its checks, undo log; `brennan fix`; the third home-screen button; docs | FX-* tested on generated fixtures on 3 OSes; the owner's live run on a copy of a library |
 
 Each phase ships its docs. A phase isn't done until its user docs are written.
 
 ## 10. Open questions for the owner
+
+**Open now.** **Phase 8 (B2, B3, B3+ and BB1), asked 2026-12-24:**
+
+- **Q-B2-1 (folders).** Write `b2Export/music/Artist/Album` (read back with
+  *Import USB C*, like the player's own export), or plain `Music/Artist/Album`
+  (Brennan's import guide)? And may the toolkit make those folders, where the JB7
+  rule (D15) is never to? Proposed: `b2Export/music`, made if missing.
+- **Q-B2-2 (formats).** Copy FLAC, MP3, WAV and M4A (AAC and ALAC) as they are,
+  and convert only what the player can't play (lossless → FLAC, lossy → MP3)?
+  Or offer "save space" too (FLAC → MP3 or AAC, for a small BB1 stick)?
+  Proposed: as they are by default; "save space" as an option, MP3 320k as
+  for the JB7.
+- **Q-B2-3 (compilations).** Artist folder `Various Artists`, and track names
+  `01 Artist - Title`? (As no tags are read, the track artist must be in the
+  name.) Proposed: yes, checked on the BB1 in L-B1.
+- **Q-B2-4 (multi-disc).** One folder per disc (`Album (Disc 2)`, numbered from
+  01 each), or one folder with the discs in a row (`01`…`23`)? Proposed: one
+  folder per disc, as the JB7 does; to check how the BB1 shows them.
+- **Q-B2-5 (art).** `cover.jpg` beside the tracks, as the old export shows? Any
+  size limit you know of? Proposed: `cover.jpg`, as it comes, checked in L-B1.
+- **Q-B2-6 (names).** Keep `_`, accents and other characters (the JB7 rules
+  are JB7-only), unless the BB1 shows trouble? Proposed: yes.
+- **Q-B2-7 (when, and 1.0).** Phase 8 after Fix my music, as you said; before or
+  after a 1.0 release? Proposed: step 1 (the skeleton) now, released as
+  "unconfirmed" in edge builds; the BB1 tests when you're back with it.
 
 Answered 2026-12-22:
 
@@ -705,7 +758,8 @@ Open:
   - L-4: is a `hardfi` made on Linux with the default mount accepted?
 - **Q13.** A single-artist album backed up by the JB7, to confirm its track naming.
 - **Q11 (Phase 8).** A backup or export stick from the owner's BB1, listed the same
-  way, to learn the B2-family layout.
+  way, to learn the B2-family layout. (2026-12-24: the BB1 has no music and there's
+  no CD drive, so this comes from L-B2: import what we write, export it back.)
 
 Fix my music (§2.9, Phase 9). Answered 2026-12-23 (owner): the suggestions below
 are agreed, with these changes. **Q-FX3:** Discogs as well as MusicBrainz, enabled
@@ -845,6 +899,7 @@ The questions as first asked:
 | D61 | The app's **Fix my music** screen (FX-4, FX-6, FX-9): the third home button. One screen chooses the folder, whether to look albums up (off by default; MusicBrainz, or Discogs with a token pasted into a password box and kept in the settings, where `brennan fix` also finds it), and a backup folder (none by default; remembered). **Check my music** runs on the run screen and prints the same report as `brennan fix` (both now call the pipeline: `CheckFix`, `RefuseFix`, `FixWritable`, `LookUp`, `FixReport`, `ApplyFixes`, `UndoFixes`, moved out of `cli`); a JB7 or Music app folder is listed but no fixes are offered. **Review**: every fix that can be made, grouped by kind; **nothing is ticked at first** (FX-4: nothing is written without a yes); a kind's box ticks all of that kind; each fix lists its fields, each with its own box, so a field can be left out (per album, per field, per kind). **Make the changes…** says how many files, any tag set twice, and where the backup goes, then asks once more. Failures make "Finished, but some files couldn't be changed" (`ErrNotFixed`). **Put back a run…** lists the runs with something left to put back, newest first, and puts back the chosen one whole. Settings are no longer saved over a settings file that couldn't be read (`settings.ErrDamaged`: only a damaged one is replaced), which would have lost the Discogs token. Not offered in the app (yet): `--only`, undo album by album. **Review** (two agents) changed: a stale review can't overwrite tags changed since the check (`FileChange.Was`: a field that's neither its proposed old value nor the new one leaves the file, "its tags have changed since they were checked"; the CLI gains this too); putting back refuses a run whose folder is now on a JB7 (in `UndoFixes`, for both); the token is saved only when Discogs is chosen, so a box left empty by a failed read doesn't wipe it; a clean library isn't told to fix its tags; each part's changes are a wrapped label beside its box, so the review fits the window; the runs list scrolls, and shortens long folder names, and says if a run's record can't be read; the backup folder is checked at **Make the changes…**, keeping the ticks; no settings folder is said before checking; ticking a kind counts once; **Review the fixes** on the Fix screen goes back to the review; the retry hint differs between CLI and app (`FixRun.RetryHint`); a looked-up cover is named by its source; a stopped check doesn't offer the review. **Docs review** (two personas, twice: the command-line part, then the app part): facts corrected directly; the proposals applied with the owner's +1 (2026-12-24): the backup's default and where to put it, first-timer defaults (one album, which kinds first), what to do on the JB7 after fixing and after putting back (in the app section), what the app remembers (the token as plain text in the settings file), lookups (what's sent, two fixes per album, time, MusicBrainz first), the Discogs token step by step, lookup errors in If something goes wrong, glossary rows (Settings folder, Environment variable), `$XDG_CONFIG_HOME/Brennan Toolkit` exactly, all of `fix`'s exit-1 cases; and a refused folder with no proposals now says why. |
 | D62 | Three of Fix my music's loose ends. **Stopping during lookups** (Ctrl-C, or Stop in the app) still changes nothing, but `LookUp` returns what it found with the error: the report is printed (JSON too) with the rest `Not looked up` and "Lookups stopped: you stopped them, so N albums weren't looked up", then the command exits 130 (no questions, no changes) and the app shows "Stopped. Nothing was changed" (its check has its own notes, not the fix run's). **Looked-up covers** (`Fix covers`) are removed by `fix.PruneCovers` at the start of lookups that fetch covers, once 30 days (`CoverAge`) past their last fetch or reuse (a reuse touches the file); only our own names (`musicbrainz-*`, `discogs-*`, JPEG/PNG, regular files) are removed. **`ffmpeg/smoke-test.sh`**: `art()` checks the width is a number before comparing, and the EXIT trap fails a run that didn't reach its end (the bash 3.2 gotcha); a script test fakes an ffprobe that answers `N/A`. **What the two-agent review changed:** a stop while a cover is fetched now also says the lookups were stopped and marks the rest (the album found keeps its proposal, without the cover); the app's stopped check says just "Stopped. Nothing was changed." (it may have listed nothing yet). Not tested: the smoke test's EXIT-trap sentinel (nothing in the script can now raise an expansion error after the trap; an `08` width only fails its check). |
 | D63 | `tagwrite` writes **M4A** (AAC and Apple Lossless; `.m4a`, `.mp4`, `.m4b`) and **AIFF** (`.aif`, `.aiff`, `.aifc`) tags, with the same rules as FLAC and MP3 (D58): only the tag data changes, every other byte is copied and checked, and each change has an exact undo. The writer now works from a **layout**: where a file keeps its tag data (start to end) and the pieces a new copy is made of (new bytes, or ranges of the original, each copied range hashed and read back). **AIFF**: the tag is an ID3v2 tag in an `ID3 ` (or `id3 `) chunk, wherever it is; a file with none gets one at the end, and loses it again on undo; the `FORM` size follows. Refused: not `FORM`/`AIFF`/`AIFC`, a `FORM` size that isn't the file's, chunks that don't fill the file exactly (cut short, data after), two ID3 chunks, an empty one, data after the tag in its chunk, a pad byte that isn't 0. Other chunks (`NAME`, `AUTH`, `ANNO`) are left as they are: ffprobe, and the Music app, read the ID3 tag over them. **M4A**: iTunes items in `moov/udta/meta/ilst` (`©nam`, `©ART`, `aART`, `©alb`, `©gen`/`gnre`, `©day`, `trkn`, `disk`, `cpil`, `covr`, and free-form `----` items named for a field, such as `ALBUM ARTIST`); every other item and atom kept byte for byte. A `free` atom right after `ilst` is its padding: kept when the tags fit, else 2 KB is added. When the moov changes size, the atoms holding `ilst` change size and every `stco`/`co64` chunk offset past the moov moves by the same amount (a moov before the sound, as with `+faststart`); one pushed past 4 GB is refused. A file with no tags gets them: the missing `ilst`, `meta` (with iTunes' `mdir` handler) or `udta` is made, and on undo taken away again (`NoBlock` marks it, and `Size` says how many were missing). Refused: no moov, two, fragmented (`moof`, `mvex`), atoms that don't fill the file, two `ilst` (or, with none, two places one could go), a damaged item or table, a field stored in an unexpected type (UTF-16 text, say), and an `.m4a` holding other sound (MP3). All M4A pictures are covers (they have no picture types). `Supported` accepts these, and says why others can't be changed. Tested on files made by ffmpeg (moov last and first, AAC and ALAC, covers bigger than the padding, with the decode check) and on hand-made layouts; and on 12 copied M4A files from the owner's library: 11 changed (album artist, year, cover), checked and put back byte for byte, 1 refused as fragmented. No AIFF from the library was tried (none in the sample), only made ones. A `meta` straight under `moov` is refused (a second set would be made). The Music app's own folder stays refused (Q-FX7); the guide also says files it plays from elsewhere are best changed in it (or re-read with Get Info). `gnre` genres are named from ffmpeg's own 191 (read back through ffprobe). **What the two-agent review changed:** an M4A with no tags at all was refused at write time in jargon ("no ilst atom"): its tags are now made (above); the genre table was only the first 80, and an unknown number was shown one less; the Music app caveat covers every kind of file; CLI.md and the guide describe the M4A and AIFF details (what changes, what's refused, M4A pictures all being covers); a test for a moov with its tables after the tags. **Docs review** (two personas): facts corrected (an M4A tag is always written under its standard iTunes name; files the Music app plays from your own folders are changed, so that's a warning, not a refusal; old covers are cleared at the next lookup; no claim about which tag players read first); proposals applied with the owner's +1 (2026-12-24): the Music app's own folder said early, the Music app paragraph split by where the files are, the AIFF `NAME` detail under Advanced, M4A cover wording, Stop during lookups in the app section, and CLI.md's extensions, refusals, Ctrl-C during lookups and padding. Not checked: whether the Music app's Get Info re-reads changed files (the owner to try). | FX-8. One writer for all four kinds keeps the safety rules in one place | Proposed 2026-12-24 (owner: "continue with all the still open") |
+| D64 | Phase 8 planned (§2.8, B2-1 to B2-12): one profile, `b2`, for the B2, B3, B3+ and BB1, as they run the same software (owner, 2026-12-24); USB first (`b2Export/music/Artist/Album/NN Title.ext`, no `id` files, no paced copy, FLAC/MP3/WAV/AAC/ALAC as they are), then NAS mode. Brennan's pages (read 2026-12-24) confirm the `NN Title` naming, the 175-character names, FAT32 and MBR, and that ALAC plays and AIFF, Ogg, Opus and WMA don't (correcting §2.8's earlier note). Without a CD drive, the real export layout is learned by importing what we write and exporting it back (L-B2). Q-B2-1 to Q-B2-7 open | The engine was kept device-neutral for this (D16, D17), so it's a profile and a few rules, not a rework | Proposed 2026-12-24 |
 
 ## 13. Status
 
@@ -1080,7 +1135,8 @@ The questions as first asked:
   lookups keeps what was found; looked-up covers are removed after 30 days unused;
   the ffmpeg smoke test's `art()` and EXIT trap hold under bash 3.2. **M4A and
   AIFF tags** (D63) are written too, completing FX-8 (WAV tags stay out: convert
-  to FLAC).
+  to FLAC). **Phase 8 planned** (D64, §2.8): the B2, B3, B3+ and BB1, one profile;
+  Q-B2-1 to Q-B2-7 waiting on the owner, then step 1 (no hardware) can start.
 - **0.1.0's first tag failed its release**: the macOS tests found a bash-3.2-only
   script bug (D23 amended); its edge macOS job had been cancelled. The owner chose
   to re-tag `v0.1.0` on `main` once the fix is green. `ffmpeg/smoke-test.sh`'s

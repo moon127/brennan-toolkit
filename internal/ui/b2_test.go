@@ -43,7 +43,8 @@ func TestAddForB2(t *testing.T) {
 	}
 	s.As.SetSelected(labelOf(asChoices, transfer.AsMP3))
 	s.Player.SetSelected(labelOf(playerChoices, "b2"))
-	if s.Go.Text != "Add to my player" || !s.PlayerNote.Visible() || s.drvCard.Title != "4. Your player's drive" {
+	if s.Go.Text != "Add to my player" || !s.PlayerNote.Visible() || s.drvCard.Title != "4. Your player's drive" ||
+		s.PlayerNote.Text != "Tested on a BB1. On a B2, B3 or B3+, add one album first, and check it on the player before adding the rest." {
 		t.Errorf("B2: %q %v %q", s.Go.Text, s.PlayerNote.Visible(), s.drvCard.Title)
 	}
 	if pick(s.choices(), s.As.Selected) != transfer.AsBest || len(s.As.Options) != 2 ||
@@ -73,7 +74,7 @@ func TestAddForB2(t *testing.T) {
 	m.until(t, "the question", run.Yes.Visible)
 	test.Tap(run.Yes)
 	m.until(t, "the end", run.Close.Visible)
-	for _, want := range []string{"hasn't been tried on one yet", "Browse USB A"} {
+	for _, want := range []string{"not yet on a B2, B3 or B3+", "Browse USB A"} {
 		if !strings.Contains(run.Text(), want) {
 			t.Errorf("no %q in:\n%s", want, run.Text())
 		}

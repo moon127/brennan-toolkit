@@ -269,9 +269,9 @@ func parents(items []transfer.Item) []string {
 // that needs, and how many of the albums are already on the drive.
 func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, existing drive.Existing, terms Terms) ([]transfer.Item, int64, int) {
 	say("Drive: %s (%s free)\n", d.Root, Size(int64(d.Free))) //nolint:gosec // free space fits
-	if d.Profile.Unconfirmed {
-		say("Note: adding albums for the %s hasn't been tried on one yet: check the first album on the player before adding the rest.\n",
-			d.Profile.Name)
+	if d.Profile.Untried != "" {
+		say("Note: adding albums has been tried on a %s but not yet on a %s: on one of those, check the first album on the player before adding the rest.\n",
+			d.Profile.Tested, d.Profile.Untried)
 	}
 	for _, w := range d.Warnings {
 		say("Warning: %s. If the %s doesn't find the albums, see \"If something goes wrong\" in the guide "+

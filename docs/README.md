@@ -3,7 +3,7 @@
 Brennan Toolkit gets your music onto a Brennan JB7 in the format, folder layout and
 play order the JB7 needs. It works from Apple Music/iTunes, VinylStudio or any
 folder of albums. It can also put music on Brennan's later B2, B3, B3+ and BB1
-players (not yet tried on one of them): see
+players (tested on the BB1): see
 [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md).
 
 Brennan Toolkit is a community project. It isn't made by, endorsed by or
@@ -25,7 +25,7 @@ and fourth guides below, in that order.
 | [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) | Check the drive is FAT32, and let the JB7 create the folders it needs |
 | [Check your music library](CHECK-YOUR-LIBRARY.md) | Optional, from the command line: see what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
 | [Add albums to your JB7](ADD-MUSIC.md) | Use the app (or the command line) to copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |
-| [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md) | Not yet tried on one of these players: use the app (or the command line) to copy albums onto a USB drive in the layout the player imports, try one album first, and change an album already on the player |
+| [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md) | Tested on the BB1: use the app (or the command line) to copy albums onto a USB drive in the layout the player imports, try one album first, and change an album already on the player |
 | [Get the right album details on your JB7](ALBUM-DETAILS.md) | Optional, when adding from Linux: look albums up in MusicBrainz, the free online music database, when their details are missing or wrong (often on vinyl recordings), so the JB7 shows the right names. On a Mac or Windows PC, fix your music's tags instead |
 | [Find and fix mistakes in your music's tags](FIX-MY-MUSIC.md) | Optional: find albums marked as compilations that are one artist's, artists spelt two ways, missing track numbers and other tag mistakes, and fix many of them in FLAC, MP3, M4A and AIFF files, with a way to put them back |
 | [Make your music library take less space](SHRINK-YOUR-LIBRARY.md) | Optional: convert WAVs and other lossless tracks on your computer to FLAC, with every copy checked, or to AAC or MP3 |

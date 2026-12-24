@@ -95,9 +95,10 @@ type Profile struct {
 	// Guide is the title of the docs page for adding albums, named in
 	// warnings.
 	Guide string
-	// Unconfirmed: the profile's rules are from the maker's pages and not yet
-	// tested on a real player, so the app and docs say so.
-	Unconfirmed bool
+	// Tested names the player of the profile its rules were tried on ("BB1"),
+	// and Untried the ones they haven't been yet ("B2, B3 or B3+"), so the app
+	// and add say so; Untried is "" when every player it names was tried.
+	Tested, Untried string
 }
 
 // JB7 is the Brennan JB7, as its own backups show (plan §2.0.1, D19).
@@ -147,7 +148,8 @@ func B2() Profile {
 		// Brennan's "Music Transfer & Backing Up" page; to check on the BB1 (L-B1).
 		Load: "USB Functions > Import USB C (on a B3 or BB1, with the drive in USB A: USB Functions > Browse USB A, " +
 			"choose the drive's b2Export folder, then Next)",
-		Unconfirmed: true,
+		Tested:  "BB1", // D74
+		Untried: "B2, B3 or B3+",
 	}
 }
 

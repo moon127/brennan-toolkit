@@ -45,7 +45,7 @@ var (
 	}
 	playerChoices = []choice[string]{
 		{"Brennan JB7", "jb7"},
-		{"Brennan B2, B3, B3+ or BB1 (not yet tested)", "b2"},
+		{"Brennan B2, B3, B3+ or BB1 (tested on the BB1)", "b2"},
 	}
 	idChoices = []choice[pipeline.IDFiles]{
 		{"From the music's tags (recommended)", pipeline.IDFromTags},
@@ -105,7 +105,7 @@ type Add struct {
 	ffmpegRow  fyne.CanvasObject
 
 	Player     *widget.Select // which Brennan the drive is for
-	PlayerNote *widget.Label  // said when its rules haven't been tried on one
+	PlayerNote *widget.Label  // said when its rules haven't been tried on every player it names
 
 	Source, Drive   *widget.Label
 	DriveInfo       *widget.Label // its free space, once checked
@@ -201,8 +201,7 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	})
 	s.Go = widget.NewButton("", s.start)
 	s.Go.Importance = widget.HighImportance
-	s.PlayerNote = widget.NewLabel("Brennan Toolkit hasn't been tried on one of these players yet: add one album first, " +
-		"and check it on the player before adding the rest.")
+	s.PlayerNote = widget.NewLabel("")
 	s.PlayerNote.Wrapping = fyne.TextWrapWord
 	s.Player = widget.NewSelect(labels(playerChoices), nil)
 	s.Player.SetSelected(labelOf(playerChoices, saved.Add.Device))
@@ -389,7 +388,9 @@ func (s *Add) forPlayer() {
 	}
 	s.advanced.Items = append(s.advanced.Items, widget.NewFormItem("ffmpeg", s.ffmpegRow))
 	s.advanced.Refresh()
-	if p.Unconfirmed {
+	if p.Untried != "" {
+		s.PlayerNote.SetText("Tested on a " + p.Tested + ". On a " + p.Untried + ", add one album first, " +
+			"and check it on the player before adding the rest.")
 		s.PlayerNote.Show()
 	} else {
 		s.PlayerNote.Hide()

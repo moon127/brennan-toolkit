@@ -118,7 +118,7 @@ func newAddCmd() *cobra.Command {
 			"on your computer is never changed.\n\n" +
 			"Add shows what it will do and asks before writing anything. Then use the JB7's\n" +
 			"Restore Music to load the albums.\n\n" +
-			"For a Brennan B2, B3, B3+ or BB1, add --device b2 (not yet tested on one of these players). The\n" +
+			"For a Brennan B2, B3, B3+ or BB1, add --device b2 (tested on the BB1). The\n" +
 			"albums go in b2Export/music/Artist/Album, made on the drive if needed, as \"01 Title\" files; FLAC,\n" +
 			"M4A, MP3 and CD-quality WAV are copied as they are, and other lossless tracks become FLAC. Then\n" +
 			"use the player's import from USB.",
@@ -158,7 +158,7 @@ func newAddCmd() *cobra.Command {
 }
 
 // deviceHelp is --device's help.
-const deviceHelp = "the `PLAYER` the drive is for: jb7, or b2 for a B2, B3, B3+ or BB1 (not yet tested on one)"
+const deviceHelp = "the `PLAYER` the drive is for: jb7, or b2 for a B2, B3, B3+ or BB1 (tested on the BB1)"
 
 // deviceFlag is --device's player: jb7 when empty; b3, b3+ and bb1 are b2's.
 func deviceFlag(s string) (device.Profile, error) {

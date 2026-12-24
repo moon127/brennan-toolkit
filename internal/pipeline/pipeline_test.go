@@ -445,8 +445,8 @@ func TestDriveErrorsForB2(t *testing.T) {
 	}
 }
 
-// The plan says when the player's rules haven't been tried on one.
-func TestAddSaysUnconfirmed(t *testing.T) {
+// The plan says which players the rules haven't been tried on.
+func TestAddSaysUntried(t *testing.T) {
 	root, _ := fakeDrive(t)
 	for _, p := range []device.Profile{device.JB7(), device.B2()} {
 		s, err := Open(root, p, false, nil)
@@ -458,7 +458,7 @@ func TestAddSaysUnconfirmed(t *testing.T) {
 		if err := s.Add(context.Background(), []*library.Album{album(t)}, AddOptions{DryRun: true}, UI{Say: say}); err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.Contains(out.String(), "hasn't been tried on one yet"); got != p.Unconfirmed {
+		if got := strings.Contains(out.String(), "tried on a BB1 but not yet on a B2, B3 or B3+"); got != (p.Untried != "") {
 			t.Errorf("%s: %v\n%s", p.ID, got, out.String())
 		}
 		s.Close()

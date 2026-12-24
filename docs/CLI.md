@@ -313,9 +313,9 @@ up to, so leave some room spare.
 
 ### For a B2, B3, B3+ or BB1
 
-> **Not yet tested on one of these players.** This follows Brennan's own guides
-> to their USB import; until it has been tried on a real player, check the first
-> album you add before adding the rest. `add` says so in its plan too. The app
+> **Tested on the BB1.** The B2, B3 and B3+ run the same software but haven't
+> been tried yet: on one of those, check the first album you add before adding
+> the rest. `add` says so in its plan too. The app
 > does the same when its **Your player** is **Brennan B2, B3, B3+ or BB1**. For step-by-step
 > instructions, see [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md).
 

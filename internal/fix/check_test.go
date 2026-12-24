@@ -189,6 +189,31 @@ func TestCoverArtInTheFolder(t *testing.T) {
 	if folderImage(filepath.Join(dir, "missing")) != "" {
 		t.Error("a missing folder has a picture")
 	}
+	// The usual cover names come first; else the first picture.
+	other := t.TempDir()
+	for _, n := range []string{"back.jpg", "Front.png", "scan.jpg", "CD.jpg"} {
+		if err := os.WriteFile(filepath.Join(other, n), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := folderImage(other); got != "Front.png" {
+		t.Errorf("chose %s", got)
+	}
+	_ = os.Remove(filepath.Join(other, "Front.png"))
+	if got := folderImage(other); got != "scan.jpg" {
+		t.Errorf("chose %s", got)
+	}
+	// Never the back or the disc; never one too big to copy into each track.
+	_ = os.Remove(filepath.Join(other, "scan.jpg"))
+	if got := folderImage(other); got != "" {
+		t.Errorf("chose %s", got)
+	}
+	if err := os.WriteFile(filepath.Join(other, "cover.jpg"), make([]byte, maxFolderImage+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := folderImage(other); got != "" {
+		t.Errorf("chose %s", got)
+	}
 }
 
 func TestUnreadableTracksAreLeftOut(t *testing.T) {

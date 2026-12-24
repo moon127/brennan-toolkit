@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -36,6 +38,9 @@ type Info struct {
 	HasVideo      bool // a video stream that isn't an attached picture: a music video
 	AudioStreams  int  // how many audio streams; only the first is read
 	Tags          Tags
+	// Raw is every tag, from the file and its audio stream (the file's win),
+	// keys in lower case, empty values left out: what a tag writer must keep.
+	Raw map[string]string
 }
 
 // Lossless reports whether the codec keeps everything (so converting it to MP3
@@ -185,6 +190,7 @@ func parse(raw []byte) (Info, error) {
 		info.Duration = seconds(audio.Duration)
 	}
 	info.Tags = readTags(o.Format.Tags, audio.Tags)
+	info.Raw = rawTags(o.Format.Tags, audio.Tags)
 	return info, nil
 }
 
@@ -238,7 +244,7 @@ func readTags(maps ...map[string]string) Tags {
 	if n := atoi(get("tracktotal", "totaltracks")); n > 0 {
 		t.TrackTotal = n
 	}
-	t.Disc, t.DiscTotal = numberOf(get("disc", "discnumber"))
+	t.Disc, t.DiscTotal = numberOf(get("disc", "discnumber", "tpa"))
 	if n := atoi(get("disctotal", "totaldiscs")); n > 0 {
 		t.DiscTotal = n
 	}
@@ -247,6 +253,23 @@ func readTags(maps ...map[string]string) Tags {
 		t.Compilation = true
 	}
 	return t
+}
+
+// rawTags merges tag maps, keys in lower case; earlier maps win.
+func rawTags(tagMaps ...map[string]string) map[string]string {
+	raw := map[string]string{}
+	for _, m := range tagMaps {
+		// Sorted, so of two keys differing only in case the same one always wins
+		// (upper case first).
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			v := m[k]
+			lk := strings.ToLower(k)
+			if _, ok := raw[lk]; !ok && strings.TrimSpace(v) != "" {
+				raw[lk] = v
+			}
+		}
+	}
+	return raw
 }
 
 // numberOf reads "3", "3/12" or "03 of 12".

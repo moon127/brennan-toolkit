@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -46,8 +48,16 @@ func TestParseALAC(t *testing.T) {
 		SampleRate: 44100, Channels: 2, BitsPerSample: 24, HasCover: true,
 		Tags: Tags{Title: "White Flag", Artist: "Dido", AlbumArtist: "Dido", Album: "Life For Rent", Genre: "Pop",
 			Year: 2003, Track: 1, TrackTotal: 11, Disc: 1, DiscTotal: 2}}
-	if info != want {
+	raw := info.Raw
+	info.Raw = nil
+	if !reflect.DeepEqual(info, want) {
 		t.Errorf("got  %+v\nwant %+v", info, want)
+	}
+	// Every tag, keys in lower case, the file's before the stream's.
+	wantRaw := map[string]string{"title": "White Flag", "artist": "Dido", "album_artist": "Dido", "album": "Life For Rent",
+		"track": "1/11", "disc": "1/2", "date": "2003-09-29", "genre": "Pop", "compilation": "0", "handler_name": "SoundHandler"}
+	if !maps.Equal(raw, wantRaw) {
+		t.Errorf("Raw = %v, want %v", raw, wantRaw)
 	}
 	if !info.Lossless() {
 		t.Error("ALAC is lossless")
@@ -89,6 +99,13 @@ func TestTagPriority(t *testing.T) {
 		if tg.Year != 2011 || tg.AlbumArtist != "A" || tg.Track != 3 {
 			t.Fatalf("tags %+v", tg)
 		}
+	}
+}
+
+// An ID3v2.2 tag's disc number reaches ffprobe as "TPA".
+func TestID3v22Disc(t *testing.T) {
+	if tg := readTags(map[string]string{"TPA": "2/3"}); tg.Disc != 2 || tg.DiscTotal != 3 {
+		t.Errorf("tags %+v", tg)
 	}
 }
 
@@ -240,5 +257,14 @@ func TestParseCoverAfterAVideo(t *testing.T) {
 	info, err = Prober{FFprobe: "ffprobe", Runner: &fakeRunner{out: js}}.Probe(context.Background(), "b.m4a")
 	if err != nil || !info.HasCover || info.HasVideo || info.AudioStreams != 2 || info.Codec != "alac" {
 		t.Errorf("%+v %v", info, err)
+	}
+}
+
+func TestRawTags(t *testing.T) {
+	// The file's tags win over the stream's; empty values are left out; keys
+	// that differ only in case are settled the same way every time.
+	got := rawTags(map[string]string{"TITLE": "A", "title": "B", "Empty": " "}, map[string]string{"title": "C", "Lang": "eng"})
+	if want := map[string]string{"title": "A", "lang": "eng"}; !maps.Equal(got, want) {
+		t.Errorf("rawTags = %v, want %v", got, want)
 	}
 }

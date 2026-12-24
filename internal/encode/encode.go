@@ -437,12 +437,18 @@ func (e Encoder) same(ctx context.Context, src, out string) error {
 }
 
 func (e Encoder) audioHash(ctx context.Context, path string) ([]byte, error) {
-	r := e.Runner
+	return AudioHash(ctx, e.Runner, e.FFmpeg, path)
+}
+
+// AudioHash decodes the file's first audio stream to 24-bit PCM and hashes
+// it, so two files with the same hash hold the same sound, sample for sample
+// (for sources up to 24 bits). A nil runner means ffmpeg.Exec.
+func AudioHash(ctx context.Context, r ffmpeg.Runner, ff, path string) ([]byte, error) {
 	if r == nil {
 		r = ffmpeg.Exec{}
 	}
 	w := &pcmHash{h: sha256.New()}
-	err := r.Run(ctx, ffmpeg.Cmd{Name: e.FFmpeg, Stdout: w, Args: []string{"-hide_banner", "-nostdin", "-v", "error",
+	err := r.Run(ctx, ffmpeg.Cmd{Name: ff, Stdout: w, Args: []string{"-hide_banner", "-nostdin", "-v", "error",
 		"-xerror", "-i", "file:" + path, "-map", "0:a:0", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
 		"-c:a", "pcm_s24le", "-f", "wav", "pipe:1"}})
 	if err != nil {

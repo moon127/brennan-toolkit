@@ -377,18 +377,48 @@ func discNumbers(tracks []*library.Track) string {
 	return ""
 }
 
-// folderImage is the name of a picture file in dir, or "".
+// folderImage is the name of a picture file in dir, or "": cover, folder
+// or front if there is one.
 func folderImage(dir string) string {
 	entries, _ := os.ReadDir(dir)
+	var found []string
 	for _, e := range entries {
 		switch strings.ToLower(filepath.Ext(e.Name())) {
 		case ".jpg", ".jpeg", ".png":
-			if !e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-				return e.Name()
+			info, err := e.Info()
+			if e.IsDir() || strings.HasPrefix(e.Name(), ".") || err != nil || info.Size() > maxFolderImage || notFront(e.Name()) {
+				continue
+			}
+			found = append(found, e.Name())
+		}
+	}
+	// The usual names for an album's cover first, then any picture.
+	for _, name := range []string{"cover", "folder", "front"} {
+		for _, f := range found {
+			if strings.EqualFold(strings.TrimSuffix(f, filepath.Ext(f)), name) {
+				return f
 			}
 		}
 	}
+	if len(found) > 0 {
+		return found[0]
+	}
 	return ""
+}
+
+// maxFolderImage is the biggest folder picture put into every track: a
+// bigger one is a scan, too big to copy into each.
+const maxFolderImage = 4 << 20
+
+// notFront: a picture's name says it's another part of the album's art.
+func notFront(name string) bool {
+	n := strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
+	for _, w := range []string{"back", "cd", "disc", "disk", "booklet", "inside", "inlay", "tray", "rear", "label", "spine", "insert"} {
+		if strings.Contains(n, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // spelling is how one artist is spelt across the library.

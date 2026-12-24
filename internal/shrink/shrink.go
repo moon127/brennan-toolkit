@@ -466,6 +466,12 @@ func copyOne(ctx context.Context, j Job) Result {
 	return Result{Size: n}
 }
 
+// CopyChecked copies src to dst, a new file, checks the copy byte for byte
+// and gives it src's date. On an error dst may be left: the caller removes it.
+func CopyChecked(ctx context.Context, src, dst string) (int64, error) {
+	return copyChecked(ctx, src, dst)
+}
+
 // copyChecked copies src to dst (a new file), reading src once, then reads
 // dst back and compares the two by SHA-256.
 func copyChecked(ctx context.Context, src, dst string) (int64, error) {

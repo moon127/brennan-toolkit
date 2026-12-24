@@ -426,10 +426,11 @@ func TestRealMP3(t *testing.T) {
 			"unsync":      {[]byte("ID3\x03\x00\x80\x00\x00\x00\x00"), Change{Title, "C"}, "unsynchronised"},
 			"compressed":  {id3(3, 10, compressed), Change{Title, "C"}, "compressed"},
 			"not MPEG":    {id3(3, 10), Change{Title, "C"}, "doesn't start where its tags end"},
+			"no tag":      {nil, Change{Title, "C"}, "doesn't start with MP3 sound"},
 		} {
 			src := filepath.Join(dir, name+".mp3")
 			mp3(t, ff, src, c.tag)
-			if name == "not MPEG" {
+			if name == "not MPEG" || name == "no tag" {
 				b, _ := os.ReadFile(src)
 				write(t, src, append(b[:len(c.tag)], "ftypM4A junk"...))
 			}

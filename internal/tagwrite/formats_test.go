@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 )
 
@@ -673,5 +674,171 @@ func TestCoverPictureParts(t *testing.T) {
 	fr := id.frame("APIC", append([]byte{1}, "image/jpeg\x00\x03a\x00"...)) // a UTF-16 description that doesn't end
 	if kind, got := id.picData(fr); kind != "" || got != nil {
 		t.Errorf("unended: %s % x", kind, got)
+	}
+}
+
+// id3v1 is an ID3v1 tag: what old MP3s often carry at their end, alone.
+func id3v1(title, artist, album, year, comment string, track, genre byte) []byte {
+	field := func(s string, n int) []byte { return append([]byte(s), make([]byte, n-len(s))...) }
+	b := append([]byte("TAG"), field(title, 30)...)
+	b = append(b, field(artist, 30)...)
+	b = append(b, field(album, 30)...)
+	b = append(b, field(year, 4)...)
+	b = append(b, field(comment, 28)...)
+	return append(b, 0, track, genre) // ID3v1.1: the track number after the comment
+}
+
+// An MP3 tagged only at its end still reads as it did after a change, and is
+// put back byte for byte; one with a damaged frame is checked by what
+// decodes of it.
+func TestOldMP3s(t *testing.T) {
+	ff, fp := realTools(t)
+	dir := t.TempDir()
+	ctx := context.Background()
+	anyway := func(ctx context.Context, path string) ([]byte, error) {
+		return encode.AudioHashAnyway(ctx, nil, ff, path)
+	}
+	w := Writer{Probe: probe.Prober{FFprobe: fp}, Decode: decoder(ff), DecodeAnyway: anyway}
+
+	old := filepath.Join(dir, "old.mp3")
+	mp3(t, ff, old, nil)
+	b, _ := os.ReadFile(old)
+	write(t, old, append(b, id3v1("One Week", "Barenaked Ladies", "Stunt", "1998", "Ripped by EAC", 7, 20)...))
+	orig, _ := os.ReadFile(old)
+	in, _ := w.Probe.Probe(ctx, old)
+	if in.Tags.Title != "One Week" {
+		t.Fatalf("the fixture's end tag isn't read: %+v", in.Tags)
+	}
+	u, got, err := w.Write(ctx, old, in, Edit{Changes: []Change{{AlbumArtist, "Barenaked Ladies"}, {Disc, "1"}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := got.Tags; g.Title != "One Week" || g.Artist != "Barenaked Ladies" || g.Album != "Stunt" || g.Year != 1998 ||
+		g.Genre != "Alternative" || g.AlbumArtist != "Barenaked Ladies" || g.Track != 7 || g.Disc != 1 ||
+		got.Raw["comment"] != "Ripped by EAC" || !u.Comment {
+		t.Errorf("%+v %q %v", g, got.Raw["comment"], u.Comment)
+	}
+	if !hasID3v1(old) {
+		t.Error("the end tag went")
+	}
+	if err := w.Revert(ctx, old, u, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := os.ReadFile(old); !bytes.Equal(after, orig) {
+		t.Error("not put back byte for byte")
+	}
+
+	// Both tags: ffmpeg reads only the ID3v2 one, so nothing of the end tag is
+	// carried; a field the fix sets isn't carried either, nor one the ID3v2
+	// tag has.
+	both := filepath.Join(dir, "both.mp3")
+	mp3(t, ff, both, id3(3, 16, textFrame(3, "TIT2", "Front"), textFrame(3, "TPE1", "Front Artist")))
+	b, _ = os.ReadFile(both)
+	write(t, both, append(b, id3v1("Back", "Back Artist", "Back Album", "1998", "Back comment", 7, 20)...))
+	for _, e := range []Edit{{Changes: []Change{{Title, "New"}}}, {Changes: []Change{{Album, "New Album"}}}} {
+		in, _ = w.Probe.Probe(ctx, both)
+		u, got, err := w.Write(ctx, both, in, e, nil)
+		g := got.Tags
+		if err != nil || g.Artist != "Front Artist" || g.Year != 0 || got.Raw["comment"] != "" || u.Comment ||
+			(g.Title != "New" && g.Album != "New Album") {
+			t.Errorf("%+v: %v %+v %v", e, err, g, got.Raw)
+		}
+	}
+	plain := filepath.Join(dir, "plain.mp3")
+	mp3(t, ff, plain, nil)
+	in, _ = w.Probe.Probe(ctx, plain)
+	if u, _, err := w.Write(ctx, plain, in, Edit{Changes: []Change{{Title, "Only"}}}, nil); err != nil || len(u.Fields) != 1 {
+		t.Errorf("no end tag: %v %v", err, u.Fields)
+	}
+	in, _ = w.Probe.Probe(ctx, old)
+	if _, got, err := w.Write(ctx, old, in, Edit{Changes: []Change{{Title, "Two Weeks"}}}, nil); err != nil || got.Tags.Title != "Two Weeks" {
+		t.Errorf("a field the end tag has, changed: %v %+v", err, got.Tags)
+	}
+
+	// A frame in the middle broken: a strict decode fails; what decodes is
+	// compared instead, and only if that's allowed.
+	broken := filepath.Join(dir, "broken.mp3")
+	mp3(t, ff, broken, nil)
+	b, _ = os.ReadFile(broken)
+	for i := len(b) / 2; i < len(b)-4; i++ {
+		if b[i] == 0xff && b[i+1]&0xe0 == 0xe0 {
+			copy(b[i:], []byte{0xff, 0xff, 0xff, 0xff}) // a frame header that can't be
+			break
+		}
+	}
+	write(t, broken, b)
+	if _, err := encode.AudioHash(ctx, nil, ff, broken); err == nil {
+		t.Skip("this ffmpeg decodes the broken frame without complaint")
+	}
+	in, _ = w.Probe.Probe(ctx, broken)
+	strict := Writer{Probe: w.Probe, Decode: decoder(ff)}
+	if _, _, err := strict.Write(ctx, broken, in, Edit{Changes: []Change{{Title, "Fixed"}}}, nil); err == nil ||
+		!strings.Contains(err.Error(), "can't be decoded to check it") || strings.Contains(err.Error(), "disk") ||
+		strings.Contains(err.Error(), broken) {
+		t.Errorf("strict: %v", err)
+	}
+	if _, got, err := w.Write(ctx, broken, in, Edit{Changes: []Change{{Title, "Fixed"}}}, nil); err != nil || got.Tags.Title != "Fixed" {
+		t.Errorf("anyway: %v %+v", err, got.Tags)
+	}
+	if hasID3v1(filepath.Join(dir, "missing.mp3")) {
+		t.Error("a missing file has an end tag")
+	}
+}
+
+// The fallback decode, with fake decoders: used only when the strict one
+// fails, and the two copies must still match; a failed check doesn't blame
+// the disk.
+func TestDecodeAnyway(t *testing.T) {
+	ff, fp := realTools(t)
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "a.flac")
+	makeFLAC(t, ff, path, []string{"TITLE=Zero"})
+	in, err := probe.Prober{FFprobe: fp}.Probe(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strict := func(context.Context, string) ([]byte, error) { return nil, errors.New("damaged") }
+	calls := 0
+	same := func(context.Context, string) ([]byte, error) { calls++; return []byte("x"), nil }
+	differ := func(_ context.Context, p string) ([]byte, error) { return []byte(p), nil }
+	w := Writer{Probe: probe.Prober{FFprobe: fp}, Decode: strict, DecodeAnyway: same}
+	if _, _, err := w.Write(ctx, path, in, Edit{Changes: []Change{{Title, "One"}}}, nil); err != nil || calls != 2 {
+		t.Errorf("same: %v, %d calls", err, calls)
+	}
+	in, _ = w.Probe.Probe(ctx, path)
+	w.DecodeAnyway = differ
+	_, _, err = w.Write(ctx, path, in, Edit{Changes: []Change{{Title, "Two"}}}, nil)
+	if !errors.Is(err, ErrCheck) || strings.Contains(err.Error(), "disk") || !strings.Contains(err.Error(), "doesn't decode the same") {
+		t.Errorf("differ: %v", err)
+	}
+	cancelled, stop := context.WithCancel(ctx)
+	stop()
+	w.DecodeAnyway = func(context.Context, string) ([]byte, error) { t.Error("no fallback after a cancel"); return nil, nil }
+	if _, _, err := w.Write(cancelled, path, in, Edit{Changes: []Change{{Title, "Three"}}}, nil); err == nil {
+		t.Error("written after a cancel")
+	}
+}
+
+// A comment frame in each ID3v2 version and text encoding.
+func TestAddComment(t *testing.T) {
+	for _, c := range []struct {
+		ver  byte
+		text string
+		want []byte
+	}{
+		{3, "Hi", []byte{0, 'X', 'X', 'X', 0, 'H', 'i'}},
+		{3, "✓", []byte{1, 'X', 'X', 'X', 0xff, 0xfe, 0, 0, 0xff, 0xfe, 0x13, 0x27}},
+		{4, "✓", append([]byte{3, 'X', 'X', 'X', 0}, "✓"...)},
+		{2, "Hi", []byte{0, 'X', 'X', 'X', 0, 'H', 'i'}},
+	} {
+		ts := &id3Tags{ver: c.ver}
+		ts.addComment(c.text)
+		if !ts.hasComment() || !bytes.HasSuffix(ts.frames[0], c.want) || ts.frameID(ts.frames[0]) != ts.comm() {
+			t.Errorf("%d %q: % x", c.ver, c.text, ts.frames)
+		}
+		ts.removeComments()
+		if ts.hasComment() {
+			t.Errorf("%d: still has a comment", c.ver)
+		}
 	}
 }

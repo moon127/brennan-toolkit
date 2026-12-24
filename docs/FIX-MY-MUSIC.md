@@ -672,8 +672,14 @@ MusicBrainz IDs, sort names, lyrics), the other pictures (an M4A file keeps only
 cover pictures, so a new cover replaces the old one), and the sound itself are copied as
 they were. The new copy is checked (the sound byte for byte and played
 back the same, the tags read back) before it replaces the file, so a file is never
-left half-changed. An MP3's old ID3v1 tag, which only very old players read, isn't
-updated. In an AIFF file the tags go in its ID3 tag; an older title kept in the
+left half-changed. An MP3 with an old-style tag at its end (ID3v1, as many MP3s from around 2000
+have) gets a modern tag holding the old tag's title, artist, album, year, track
+number, genre and comment as well as the fix, so nothing you had goes missing. The old tag itself keeps its old values: only very old
+players read it. A file with a small damaged patch in its sound (most often an
+old MP3) isn't harmed either: the fix doesn't touch the sound, and checks that
+the new copy plays exactly like the old one, damage included. A file too damaged
+to check is left as it was, and the report says `its sound can't be decoded to
+check it`. In an AIFF file the tags go in its ID3 tag; an older title kept in the
 file's own `NAME` part is left as it was (ffmpeg, and so your JB7 copies, read
 the ID3 tag over it). On a Mac or Linux, a file with more than one name (a hard link) isn't
 changed, as changing it would part the names. Windows doesn't say, so there it's

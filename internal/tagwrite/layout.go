@@ -169,6 +169,9 @@ func layoutError(msg string) error { return plainError{msg, errLayout} }
 func mpegAt(f *os.File, off int64) error {
 	b := make([]byte, 2)
 	if _, err := f.ReadAt(b, off); err != nil || b[0] != 0xff || b[1]&0xe0 != 0xe0 {
+		if off == 0 {
+			return errors.New("it doesn't start with MP3 sound (it may be another kind of file named .mp3, or have something else at its start)")
+		}
 		return errors.New("its sound doesn't start where its tags end, as an MP3's should")
 	}
 	return nil

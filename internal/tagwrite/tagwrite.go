@@ -225,6 +225,9 @@ type Undo struct {
 	// file's cover must still be it.
 	AddedCover []byte `json:"addedCover,omitempty"`
 	Covers     bool   `json:"covers,omitempty"` // the covers were changed
+	// Comment: an MP3's ID3v1 comment was copied into its ID3v2 tag, which
+	// had none: every comment frame is taken out again.
+	Comment bool `json:"comment,omitempty"`
 	// Size is the tag data's size as it was, padding included.
 	Size int `json:"size"`
 	// NoBlock: a FLAC file had no comment block at all.
@@ -335,8 +338,28 @@ type Prober interface {
 type Writer struct {
 	Probe Prober
 	// Decode, if set, hashes a file's decoded sound (encode.AudioHash): the
-	// new copy's must match the original's, as well as its bytes.
-	Decode func(ctx context.Context, path string) ([]byte, error)
+	// new copy's must match the original's, as well as its bytes. When the
+	// original doesn't decode cleanly (a damaged frame in an old MP3),
+	// DecodeAnyway, if set, hashes what decodes, passing over the damage: the
+	// two must still match.
+	Decode       func(ctx context.Context, path string) ([]byte, error)
+	DecodeAnyway func(ctx context.Context, path string) ([]byte, error)
+}
+
+// hasID3v1: the file ends with an ID3v1 tag ("TAG" 128 bytes from its end).
+func hasID3v1(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	st, err := f.Stat()
+	if err != nil || st.Size() < 128 {
+		return false
+	}
+	b := make([]byte, 3)
+	_, err = f.ReadAt(b, st.Size()-128)
+	return err == nil && string(b) == "TAG"
 }
 
 // Partial is the hidden name a file's new copy is made under, beside it.
@@ -362,7 +385,7 @@ func (e plainError) Unwrap() error { return e.err }
 func plainOS(err error) error {
 	var pe plainError
 	switch {
-	case err == nil || errors.As(err, &pe) || errors.Is(err, ErrUnsupported) || errors.Is(err, context.Canceled):
+	case err == nil || errors.As(err, &pe) || errors.Is(err, ErrUnsupported) || errors.Is(err, ErrCheck) || errors.Is(err, context.Canceled):
 		return err
 	case errors.Is(err, os.ErrNotExist):
 		return plainError{"it's no longer there (moved or deleted?)", err}
@@ -427,6 +450,22 @@ func (w Writer) Write(ctx context.Context, path string, in probe.Info, e Edit, c
 		}
 		u.Fields = append(u.Fields, c.Field)
 		u.Removed = append(u.Removed, ts.remove(c.Field)...)
+	}
+	// An MP3 tagged only at its end (ID3v1) gets its first ID3v2 tag here, and
+	// readers then go by that alone: the end tag's values are carried into it,
+	// so the file still reads as it did, apart from the change.
+	if l.kind == kindMP3 && hasID3v1(path) {
+		for _, f := range Fields() {
+			if v := Of(in.Tags, f); v != "" && !slices.ContainsFunc(e.Changes, func(c Change) bool { return c.Field == f }) &&
+				len(ts.values(f)) == 0 && Valid(f, v) == nil {
+				ts.add(f, v)
+				u.Fields = append(u.Fields, f) // so putting it back takes them out again
+			}
+		}
+		if id, ok := ts.(*id3Tags); ok && in.Raw["comment"] != "" && !id.hasComment() {
+			id.addComment(in.Raw["comment"])
+			u.Comment = true
+		}
 	}
 	if e.Cover != "" || e.RemoveCover {
 		u.Covers = true
@@ -545,6 +584,9 @@ func undoTags(ts tagSet, u Undo, read func(name string) ([]byte, error)) ([]byte
 	}
 	for _, f := range u.Fields {
 		ts.remove(f)
+	}
+	if id, ok := ts.(*id3Tags); ok && u.Comment {
+		id.removeComments()
 	}
 	// Back in their places, the last taken out first.
 	for _, it := range slices.Backward(u.Removed) {
@@ -746,11 +788,16 @@ func (w Writer) make(ctx context.Context, path, tmp string, parts []piece, befor
 		return probe.Info{}, fmt.Errorf("%w: its sound didn't copy exactly", ErrCheck)
 	}
 	if w.Decode != nil {
-		a, err := w.Decode(ctx, path)
-		if err != nil {
-			return probe.Info{}, fmt.Errorf("its sound can't be decoded to check it: %w", err)
+		decode := w.Decode
+		a, err := decode(ctx, path)
+		if err != nil && ctx.Err() == nil && w.DecodeAnyway != nil {
+			decode = w.DecodeAnyway // the original is damaged: what decodes of it must decode the same
+			a, err = decode(ctx, path)
 		}
-		b, err := w.Decode(ctx, tmp)
+		if err != nil {
+			return probe.Info{}, plainError{"its sound can't be decoded to check it: it may be too damaged, or not the kind of file its name says", err}
+		}
+		b, err := decode(ctx, tmp)
 		if err != nil || !bytes.Equal(a, b) {
 			return probe.Info{}, fmt.Errorf("%w: its sound doesn't decode the same", ErrCheck)
 		}

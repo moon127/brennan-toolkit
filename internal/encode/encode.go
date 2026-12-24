@@ -442,15 +442,29 @@ func (e Encoder) audioHash(ctx context.Context, path string) ([]byte, error) {
 
 // AudioHash decodes the file's first audio stream to 24-bit PCM and hashes
 // it, so two files with the same hash hold the same sound, sample for sample
-// (for sources up to 24 bits). A nil runner means ffmpeg.Exec.
+// (for sources up to 24 bits). Any damage in the sound is an error. A nil
+// runner means ffmpeg.Exec.
 func AudioHash(ctx context.Context, r ffmpeg.Runner, ff, path string) ([]byte, error) {
+	return audioHash(ctx, r, ff, path, true)
+}
+
+// AudioHashAnyway is AudioHash passing over damage (a broken frame in an old
+// MP3): what decodes is hashed, the same way each time.
+func AudioHashAnyway(ctx context.Context, r ffmpeg.Runner, ff, path string) ([]byte, error) {
+	return audioHash(ctx, r, ff, path, false)
+}
+
+func audioHash(ctx context.Context, r ffmpeg.Runner, ff, path string, strict bool) ([]byte, error) {
 	if r == nil {
 		r = ffmpeg.Exec{}
 	}
 	w := &pcmHash{h: sha256.New()}
-	err := r.Run(ctx, ffmpeg.Cmd{Name: ff, Stdout: w, Args: []string{"-hide_banner", "-nostdin", "-v", "error",
-		"-xerror", "-i", "file:" + path, "-map", "0:a:0", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
-		"-c:a", "pcm_s24le", "-f", "wav", "pipe:1"}})
+	args := []string{"-hide_banner", "-nostdin", "-v", "error"}
+	if strict {
+		args = append(args, "-xerror")
+	}
+	err := r.Run(ctx, ffmpeg.Cmd{Name: ff, Stdout: w, Args: append(args, "-i", "file:"+path, "-map", "0:a:0", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+		"-c:a", "pcm_s24le", "-f", "wav", "pipe:1")})
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

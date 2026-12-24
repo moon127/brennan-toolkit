@@ -630,6 +630,13 @@ unexpected way. A read-only file, a link, a file with more than one name
 too, and counted (`Left … as it was`). The new copy keeps the permissions, not the
 dates or extended attributes. Each new copy is checked (sound byte for byte and decoded, tags read back
 with ffprobe) and only then renamed over the file, if it hasn't changed meanwhile.
+If the original doesn't decode cleanly (a damaged MP3 frame, say), the original
+and the new copy are both decoded passing over the damage (ffmpeg without
+`-xerror`), and the two must still match; if even that fails, the file is left as
+it isn't changed (`its sound can't be decoded to check it`). An MP3 with an ID3v1 tag gets
+the ID3v1 values the fix doesn't set (its comment too) in its ID3v2 tag as well,
+because ffmpeg reads only the ID3v2 tag once there is one; the ID3v1 tag keeps
+its old values, and putting the run back takes the added values out again.
 Each file's undo is saved before its file is replaced. Runs are kept in `Fix log`
 in the settings folder, one folder per run named by its start time.
 

@@ -52,6 +52,8 @@ func DefaultEnv() Env {
 		FixWriter: func(p library.Prober, ff string) fix.Writer {
 			return tagwrite.Writer{Probe: p, Decode: func(ctx context.Context, path string) ([]byte, error) {
 				return encode.AudioHash(ctx, nil, ff, path)
+			}, DecodeAnyway: func(ctx context.Context, path string) ([]byte, error) {
+				return encode.AudioHashAnyway(ctx, nil, ff, path)
 			}}
 		},
 		Lookup: func(source, token string) fix.Service {

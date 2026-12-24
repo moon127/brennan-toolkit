@@ -272,6 +272,42 @@ func (t *id3Tags) text(s string) []byte {
 }
 
 // frame makes a frame; id is its 2.3 ID, made the 2.2 one for a 2.2 tag.
+// comm is the comment frame's ID.
+func (t *id3Tags) comm() string {
+	if t.ver == 2 {
+		return "COM"
+	}
+	return "COMM"
+}
+
+// hasComment: the tag has a comment frame.
+func (t *id3Tags) hasComment() bool {
+	return slices.ContainsFunc(t.frames, func(fr []byte) bool { return t.frameID(fr) == t.comm() })
+}
+
+// addComment adds a comment frame with no description (what ffmpeg reads as
+// "comment"), before the pictures as add does.
+func (t *id3Tags) addComment(s string) {
+	text := t.text(s)
+	body := append([]byte{text[0]}, "XXX"...) // "unknown": ffmpeg reads any other language as "comment-eng" and so on
+	if text[0] == 1 {
+		body = append(body, 0xff, 0xfe, 0, 0) // an empty UTF-16 description
+	} else {
+		body = append(body, 0)
+	}
+	body = append(body, text[1:]...)
+	at := slices.IndexFunc(t.frames, func(fr []byte) bool { id := t.frameID(fr); return id == "APIC" || id == "PIC" })
+	if at < 0 {
+		at = len(t.frames)
+	}
+	t.frames = slices.Insert(t.frames, at, t.frame(t.comm(), body))
+}
+
+// removeComments takes out every comment frame.
+func (t *id3Tags) removeComments() {
+	t.frames = slices.DeleteFunc(t.frames, func(fr []byte) bool { return t.frameID(fr) == t.comm() })
+}
+
 func (t *id3Tags) frame(id string, body []byte) []byte {
 	n := len(body)
 	switch t.ver {

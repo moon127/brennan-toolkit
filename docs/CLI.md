@@ -288,7 +288,7 @@ chooses where new ones come from.
 | `--numbered` | off | Starts each track name with its number (always so with `--device b2`) |
 | `--suffix TEXT` | none | Adds ` [TEXT]` to the end of each album folder's name (`Artist   Album CD2 [DL]`, after any ` CD2`; text already in square brackets, such as `"[DL] [2024]"`, is kept as it is), cleaned as names are and cut to 64 characters, except for albums whose VinylStudio or JB7 source folder already ends in a `[...]` suffix, which keep theirs. The brackets keep it apart from the album's title and disc number when the drive is read again. Refused if nothing of it can be shown. Only the folder name changes, not the `id` file. An album already on the drive is found with or without a suffix (`Artist   Album` and `Artist   Album [DL]` are the same album, if it holds the same album); two different suffixes are two copies. `--existing replace` keeps the folder's existing name |
 | `--as FORMAT` | `auto` (`best` with `--device b2`) | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `best`: as `auto`, but lossless tracks the JB7 can't play (FLAC, Apple Lossless, AIFF, WavPack, Monkey's Audio, WMA Lossless, and WAV that isn't CD quality) become CD-quality WAV: bit for bit from CD-resolution sources, while higher resolutions are brought down to 16-bit 44.1 kHz with dither. Lossy ones (AAC, Ogg, Opus, WMA) still become MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
-| `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
+| `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav`. When lossy tracks (such as AAC) will be more than 5% bigger as MP3 than they are, the plan says so in a note, with the rate nearest their own that keeps them about the same size |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
 | `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says `Not ejected, because of the error below.` Answering no ejects nothing, and a dry run doesn't eject (it says so). If the eject itself fails, the albums are still complete on the drive, but the exit code is `1` |
@@ -429,6 +429,12 @@ converted); and, listed as left out: copy-protected tracks, unreadable files,
 codecs our ffmpeg can't decode, files with a video stream (other than cover art)
 or more than one audio stream, WavPack with a `.wvc` correction file beside it,
 and for FLAC, floating-point and 32-bit sources, which it can't hold exactly.
+With `--as flac --from all`, AAC tracks are left out too, counted in one line:
+FLAC made from AAC would be bigger, and sound no better. Copy-protected tracks are counted per album folder when
+there are several. Tracks whose copy will be more than 5% (and 64 KB) bigger than
+they are (AAC at 256k made MP3 at 320k) get a note under the total, or a warning
+when the copies take more room than the originals in all, with the `--bitrate`
+nearest their own. Tracks whose length isn't known aren't counted.
 Copy names are compared ignoring case and Unicode normalisation. Two sources that would make the same copy (`01 X.wav` and
 `01 X.aiff`) convert only the first; the second is left out.
 

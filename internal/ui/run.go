@@ -515,4 +515,7 @@ var terms = pipeline.Terms{
 	Delete:   `shrink the folder again with "Delete each original once its copy is checked" ticked`,
 	ReAdd:    `add them again with Add music (your player chosen at the top), choosing "Smallest: everything MP3" and "Replace them with the new copy"`,
 	Details:  "album details file",
+	Bitrate:  `"MP3 quality"`,
+	Quality:  `"Quality"`,
+	Lossless: `"Convert: Lossless ones"`,
 }

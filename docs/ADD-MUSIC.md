@@ -610,7 +610,9 @@ quality; at 320k you're unlikely to hear it, but if you have the CD or a lossles
 copy, add that instead. That's also why an AAC is converted at the
 [bit rate](GLOSSARY.md) you choose (**MP3 quality**), not its own (often 256k or
 less): a higher rate keeps the MP3 closest to it, though the MP3 is then larger
-than the AAC. If space matters more, 256k is close to most AAC.
+than the AAC. If space matters more, 256k is close to most AAC. The list of what
+will be added says so in a **Note** when tracks will be more than a little bigger
+as MP3 than they are now.
 
 `--bitrate` sets the quality of converted MP3s: `128k`, `160k`, `192k`, `224k`,
 `256k` or `320k` (the default, and the best). It can't be used with `--as wav`. A

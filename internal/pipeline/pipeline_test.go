@@ -9,13 +9,16 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/drive"
+	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
 	"github.com/moon127/brennan-toolkit/internal/probe"
 	"github.com/moon127/brennan-toolkit/internal/shrink"
+	"github.com/moon127/brennan-toolkit/internal/transfer"
 )
 
 // fakeDrive is a drive with a JB7-made music folder, and Env faked around it.
@@ -557,5 +560,47 @@ func TestPlayerDrive(t *testing.T) {
 	}
 	if _, err := CheckFix(a.Dir, ""); err == nil || !strings.Contains(err.Error(), "is on a B2, B3, B3+ or BB1 drive") {
 		t.Errorf("%v", err)
+	}
+}
+
+// Lossy tracks made bigger MP3s are noted in the plan, with the rate that
+// keeps them about the size they are; lossless made WAV (bigger by choice) and
+// MP3s that shrink aren't counted. A B2-family player plays AAC, so the note
+// doesn't say it can't.
+func TestAddPlanBigger(t *testing.T) {
+	const mb = 1 << 20
+	secs := 8 * mb * 8 / 256000.0 // 8 MB of 256k AAC
+	long := time.Duration(secs * float64(time.Second))
+	aac := &library.Track{Size: 8 * mb, Info: probe.Info{Codec: "aac", Duration: long}}
+	alac := &library.Track{Size: 8 * mb, Info: probe.Info{Codec: "alac", BitsPerSample: 16, Duration: long}}
+	vorbis := &library.Track{Size: 8 * mb, Info: probe.Info{Codec: "vorbis", Duration: long}}
+	mp3 := encode.Target{Format: encode.MP3, Bitrate: 320}
+	it := transfer.Item{
+		Source: &library.Album{},
+		Album: drive.Album{Dir: "Dido/No Angel", Files: []drive.File{
+			{Name: "01 a.mp3", Size: 10 * mb}, {Name: "02 b.wav", Size: 30 * mb}, {Name: "03 c.mp3", Size: 7 * mb}, {Name: "04 d.mp3", Size: 8*mb + mb/4}}},
+		Convert: []transfer.Convert{{File: 0, Track: aac, Target: mp3}, {File: 1, Track: alac, Target: encode.Target{Format: encode.CDWAV}},
+			{File: 2, Track: vorbis, Target: mp3}, {File: 3, Track: aac, Target: mp3}},
+	}
+	if g, tg := growing([]transfer.Item{it}); g.n != 1 || g.was != 8*mb || g.will != 10*mb || tg != mp3 {
+		t.Errorf("growing: %+v %v", g, tg)
+	}
+	for _, c := range []struct {
+		p     device.Profile
+		terms Terms
+		want  string
+	}{
+		{device.JB7(), Terms{}, "With --bitrate 256k they'd stay"},
+		{device.B2(), Terms{Bitrate: `"MP3 quality"`}, `With "MP3 quality" 256k they'd stay`},
+	} {
+		var out strings.Builder
+		say := func(f string, a ...any) { fmt.Fprintf(&out, f, a...) }
+		d := &drive.Drive{Root: t.TempDir(), Profile: c.p}
+		d.Music = d.Root
+		showPlan(say, d, transfer.Plan{Items: []transfer.Item{it}}, drive.Skip, c.terms)
+		if !strings.Contains(out.String(), "Note: 1 lossy track will be bigger as MP3 320k than they are, and sound no better: 8.4 MB now, about 10.5 MB. "+c.want) ||
+			strings.Contains(out.String(), "can't play") {
+			t.Errorf("%s: %s", c.p.ID, out.String())
+		}
 	}
 }

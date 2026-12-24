@@ -101,6 +101,20 @@ func ejectDrive(ctx context.Context, say func(string, ...any), d *drive.Drive) e
 	return nil
 }
 
+// growing sums the lossy tracks whose MP3 will be bigger than they are (AAC at
+// 256k made MP3 at 320k), and the target they're made.
+// Lossless made WAV or FLAC is left out: bigger by choice, for the sound.
+func growing(items []transfer.Item) (g growth, t encode.Target) {
+	for _, it := range items {
+		for _, c := range it.Convert {
+			if c.Target.Format == encode.MP3 && !c.Track.Info.Lossless() && g.add(c.Track.Info, c.Track.Size, it.Album.Files[c.File].Size) {
+				t = c.Target
+			}
+		}
+	}
+	return g, t
+}
+
 // convertNote says what an item converts: "converted to MP3 320k" when every
 // track is, else "2 tracks converted to MP3 320k, 1 to CD-quality WAV".
 func convertNote(it transfer.Item) string {
@@ -344,6 +358,14 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 				note = "  (" + strings.Join(notes, "; ") + ")"
 			}
 			say("  %s  (%s)%s\n", it.Album.Dir, Plural(len(it.Album.Files), "track"), note)
+		}
+		if g, t := growing(todo); g.n > 0 {
+			advice := ""
+			if r := g.rate(t); r > 0 {
+				advice = fmt.Sprintf(" With %s %dk they'd stay about the size they are now.", terms.bitrate(), r)
+			}
+			say("Note: %s will be bigger as %s than they are, and sound no better: %s now, about %s.%s\n",
+				Plural(g.n, "lossy track"), t, Size(g.was), Size(g.will), advice)
 		}
 	}
 	if len(there) > 0 {

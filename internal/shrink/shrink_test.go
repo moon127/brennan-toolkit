@@ -80,8 +80,8 @@ func TestMakeChoosesTracks(t *testing.T) {
 		{FromLossless, encode.Target{Format: encode.AAC}, "1.wav>1.m4a 5.flac>5.m4a 6.wav>6.m4a", 3},
 		{FromAAC, encode.Target{Format: encode.MP3}, "3.m4a>3.mp3", 2},
 		{FromAll, encode.Target{Format: encode.MP3}, "1.wav>1.mp3 2.m4a>2.mp3 3.m4a>3.mp3 5.flac>5.mp3 6.wav>6.mp3", 2},
-		// FLAC never from AAC.
-		{FromAll, encode.Target{Format: encode.FLAC}, "1.wav>1.flac 2.m4a>2.flac", 3},
+		// FLAC never from AAC: said so, as left out.
+		{FromAll, encode.Target{Format: encode.FLAC}, "1.wav>1.flac 2.m4a>2.flac", 4},
 	} {
 		p := Make([]*library.Album{a}, Options{From: c.from, Target: c.tg, Root: root})
 		if got := names(p.Jobs); got != c.jobs {
@@ -89,6 +89,22 @@ func TestMakeChoosesTracks(t *testing.T) {
 		}
 		if len(p.Left) != c.left {
 			t.Errorf("%s to %s: left out %+v", c.from, c.tg, p.Left)
+		}
+	}
+	// Kinds, for listing together.
+	p := Make([]*library.Album{a}, Options{From: FromAll, Target: encode.Target{Format: encode.FLAC}, Root: root})
+	kinds := map[string]LeftKind{}
+	for _, l := range p.Left {
+		kinds[filepath.Base(l.Path)] = l.Kind
+	}
+	if kinds["3.m4a"] != LeftAACToFLAC || kinds["8.m4p"] != LeftProtected || kinds["9.m4a"] != LeftOther {
+		t.Errorf("kinds %v", kinds)
+	}
+	// Copying the rest, AAC is copied, not listed as left out too.
+	p = Make([]*library.Album{a}, Options{From: FromAll, Target: encode.Target{Format: encode.FLAC}, Root: root, CopyRest: true, Out: t.TempDir()})
+	for _, l := range p.Left {
+		if l.Kind == LeftAACToFLAC {
+			t.Errorf("left out and copied: %v", l)
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/probe"
 	"github.com/moon127/brennan-toolkit/internal/shrink"
 )
 
@@ -102,6 +103,109 @@ func JB7Albums(albums []*library.Album, advice string) error {
 	return nil
 }
 
+// biggerWarning says when copies will be bigger than their originals (AAC at
+// 256k made MP3 at 320k, say): shrinking them would only take more room.
+func biggerWarning(say func(string, ...any), g growth, was, will int64, t encode.Target, terms Terms) {
+	if g.n == 0 {
+		return
+	}
+	advice := ""
+	if r := g.rate(t); r > 0 {
+		advice = fmt.Sprintf(" With %s %dk they'd stay about the size they are now; or use %s.", terms.quality(), r, terms.lossless())
+	} else if t.Format == encode.MP3 {
+		advice = fmt.Sprintf(" To keep them as they are, use %s.", terms.lossless())
+	}
+	if will > was {
+		say("Warning: the copies will take more room than the originals (about %s, now %s): %s will get bigger "+
+			"as %s, and sound no better.%s\n", Size(will), Size(was), Plural(g.n, "track"), t, advice)
+		return
+	}
+	say("Note: %s will get bigger as %s, and sound no better.%s\n", Plural(g.n, "track"), t, advice)
+}
+
+// growth sums the tracks whose copies will be bigger than they are.
+type growth struct {
+	n         int
+	was, will int64
+	secs      float64
+}
+
+// add counts a track, when its copy grows: by more than 5% and 64 KB (so the
+// estimate's allowance for tags and art doesn't decide it for a short track),
+// by an estimate from its known length (not the space check's generous guess
+// for a track whose length isn't known).
+func (g *growth) add(in probe.Info, size, estimate int64) bool {
+	if in.Duration <= 0 || encode.LengthGuessed(in) || estimate <= size+max(size/20, 64<<10) {
+		return false
+	}
+	g.n++
+	g.was += size
+	g.will += estimate
+	g.secs += in.Duration.Seconds()
+	return true
+}
+
+// rate is the MP3 bit rate offered that's nearest at or above the growing
+// tracks' own, when it's below t's: what keeps them about the size they are.
+// 0 when t isn't MP3, or there's none lower to suggest.
+func (g growth) rate(t encode.Target) int {
+	if t.Format != encode.MP3 || g.secs <= 0 {
+		return 0
+	}
+	own := float64(g.was) * 8 / g.secs / 1000 // kbit/s
+	for _, r := range encode.Bitrates {
+		if float64(r) >= own*0.97 { // a 256k AAC reads a touch under 256k
+			if r < cmp.Or(t.Bitrate, encode.DefaultBitrate) {
+				return r
+			}
+			return 0
+		}
+	}
+	return 0
+}
+
+// showLeft lists the tracks left out: copy-protected ones counted per album
+// folder, AAC when making FLAC counted in all, the rest one by one.
+func showLeft(say func(string, ...any), left []shrink.LeftOut, root string, terms Terms) {
+	var aac []string
+	protected := map[string][]string{} // folder → tracks
+	var folders []string
+	for _, l := range left {
+		switch l.Kind {
+		case shrink.LeftAACToFLAC:
+			aac = append(aac, l.Path)
+		case shrink.LeftProtected:
+			dir := filepath.Dir(l.Path)
+			if protected[dir] == nil {
+				folders = append(folders, dir)
+			}
+			protected[dir] = append(protected[dir], l.Path)
+		default:
+			reason := l.Reason
+			if reason == shrink.SameName {
+				reason += fmt.Sprintf(": use %s, or %s to replace it", terms.out(), terms.deleting())
+			}
+			say("  %s: %s\n", rel(root, l.Path), reason)
+		}
+	}
+	for _, dir := range folders {
+		if ts := protected[dir]; len(ts) == 1 || dir == filepath.Clean(root) { // at the top: named one by one
+			for _, t := range ts {
+				say("  %s: copy-protected, so it can't be converted\n", rel(root, t))
+			}
+		} else {
+			say("  %s: %s, which can't be converted\n", rel(root, dir), Plural(len(ts), "copy-protected track"))
+		}
+	}
+	switch {
+	case len(aac) == 1:
+		say("  %s: AAC, and FLAC made from AAC would be bigger, and sound no better\n", rel(root, aac[0]))
+	case len(aac) > 1:
+		say("  %s: FLAC made from AAC would be bigger, and sound no better (AAC is small already: "+
+			"they stay as they are)\n", Plural(len(aac), "AAC track"))
+	}
+}
+
 // converting counts the jobs that convert (not those checking or copying).
 func converting(p shrink.Plan) int {
 	n := 0
@@ -183,6 +287,7 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 	byAlbum := map[*library.Album]*row{}
 	var was, will int64
 	var sizes []int64
+	var grow growth // tracks whose copy will be bigger than the original
 	for _, j := range p.Jobs {
 		if j.Copy {
 			continue // listed below, in one line
@@ -203,6 +308,7 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 		}
 		r.was += j.Track.Size
 		r.will += j.Estimate
+		grow.add(j.Track.Info, j.Track.Size, j.Estimate)
 		was += j.Track.Size
 		will += j.Estimate
 		sizes = append(sizes, j.Estimate)
@@ -226,6 +332,7 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 		if n := converting(p); n > 0 {
 			say("Total: %s, %s now, about %s as %s.\n", Plural(n, "track"), Size(was), Size(will), o.Target)
 		}
+		biggerWarning(say, grow, was, will, o.Target, terms)
 	}
 	if tracks, others, size := copying(p); tracks+others > 0 {
 		say("\nTo copy as they are, each checked byte for byte: %s, %s.\n", filesNamed(tracks, others), Size(size))
@@ -240,13 +347,7 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 	}
 	if len(p.Left) > 0 {
 		say("\nLeft out:\n")
-		for _, l := range p.Left {
-			reason := l.Reason
-			if reason == shrink.SameName {
-				reason += fmt.Sprintf(": use %s, or %s to replace it", terms.out(), terms.deleting())
-			}
-			say("  %s: %s\n", rel(o.Root, l.Path), reason)
-		}
+		showLeft(say, p.Left, o.Root, terms)
 	}
 	if !o.Delete {
 		return will

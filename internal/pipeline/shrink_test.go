@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
@@ -418,5 +419,105 @@ func TestSayList(t *testing.T) {
 	sayList(say, items)
 	if got := out.String(); strings.Count(got, "\n") != 51 || !strings.HasSuffix(got, "  track 49\n  and 3 more (above)\n") {
 		t.Errorf("%q", got)
+	}
+}
+
+// Left-out tracks: copy-protected ones counted per album folder, AAC when
+// making FLAC counted in all, the rest one by one.
+func TestShowLeftGrouped(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "A", "One"), filepath.Join(root, "B", "Two")
+	left := []shrink.LeftOut{
+		{Path: filepath.Join(a, "1.m4p"), Reason: "copy-protected, so it can't be converted", Kind: shrink.LeftProtected},
+		{Path: filepath.Join(a, "2.m4a"), Reason: shrink.AACToFLAC, Kind: shrink.LeftAACToFLAC},
+		{Path: filepath.Join(a, "3.m4p"), Reason: "copy-protected, so it can't be converted", Kind: shrink.LeftProtected},
+		{Path: filepath.Join(b, "1.m4p"), Reason: "copy-protected, so it can't be converted", Kind: shrink.LeftProtected},
+		{Path: filepath.Join(b, "2.m4a"), Reason: shrink.AACToFLAC, Kind: shrink.LeftAACToFLAC},
+		{Path: filepath.Join(b, "3.wav"), Reason: "floating-point or 32-bit audio, which FLAC can't keep exactly"},
+	}
+	var o strings.Builder
+	showLeft(func(f string, x ...any) { o.WriteString(fmtS(f, x...)) }, left, root, Terms{})
+	want := "  " + filepath.Join("B", "Two", "3.wav") + ": floating-point or 32-bit audio, which FLAC can't keep exactly\n" +
+		"  " + filepath.Join("A", "One") + ": 2 copy-protected tracks, which can't be converted\n" +
+		"  " + filepath.Join("B", "Two", "1.m4p") + ": copy-protected, so it can't be converted\n" +
+		"  2 AAC tracks: FLAC made from AAC would be bigger, and sound no better (AAC is small already: they stay as they are)\n"
+	if o.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", o.String(), want)
+	}
+	// At the top of the folder shrunk, protected tracks are named one by one,
+	// not as "."; one AAC track is named.
+	o.Reset()
+	showLeft(func(f string, x ...any) { o.WriteString(fmtS(f, x...)) }, []shrink.LeftOut{
+		{Path: filepath.Join(root, "1.m4p"), Kind: shrink.LeftProtected}, {Path: filepath.Join(root, "2.m4p"), Kind: shrink.LeftProtected},
+		{Path: filepath.Join(root, "3.m4a"), Kind: shrink.LeftAACToFLAC}}, root+string(filepath.Separator), Terms{})
+	if want := "  1.m4p: copy-protected, so it can't be converted\n  2.m4p: copy-protected, so it can't be converted\n" +
+		"  3.m4a: AAC, and FLAC made from AAC would be bigger, and sound no better\n"; o.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", o.String(), want)
+	}
+}
+
+// Copies that would be bigger than their originals are warned of, with the
+// bit rate that keeps them about the size they are, in the caller's terms.
+func TestBiggerWarning(t *testing.T) {
+	mp3 := func(r int) encode.Target { return encode.Target{Format: encode.MP3, Bitrate: r} }
+	aac := func(kbps int, secs float64) (probe.Info, int64) { // a track of that rate and length
+		return probe.Info{Codec: "aac", Duration: time.Duration(secs * float64(time.Second))}, int64(float64(kbps) * 1000 / 8 * secs)
+	}
+	app := Terms{Quality: `"Quality"`, Lossless: `"Convert: Lossless ones"`}
+	for _, c := range []struct {
+		name      string
+		kbps      int
+		target    encode.Target
+		terms     Terms
+		est       float64 // the estimate, as a multiple of the size
+		want, not string
+	}{
+		{"256k to 320k", 256, mp3(320), Terms{}, 1.25, "Warning: the copies will take more room than the originals", ""},
+		{"256k to 320k, advice", 256, mp3(320), Terms{}, 1.25, "With --bitrate 256k they'd stay about the size they are now; or use --from lossless.", ""},
+		{"app terms", 256, mp3(320), app, 1.25, `With "Quality" 256k they'd stay about the size they are now; or use "Convert: Lossless ones".`, "--"},
+		{"128k to 320k", 128, mp3(320), Terms{}, 2.5, "With --bitrate 128k", "256k"},
+		{"128k at 256k", 128, mp3(256), Terms{}, 2, "With --bitrate 128k", ""},
+		{"at the lowest", 128, mp3(128), Terms{}, 1.1, "To keep them as they are, use --from lossless.", "With"},
+		{"not MP3", 256, encode.Target{Format: encode.FLAC}, Terms{}, 1.1, "as FLAC, and sound no better.\n", "With"},
+		{"under 5%", 256, mp3(320), Terms{}, 1.04, "", "bigger"},
+	} {
+		var g growth
+		in, size := aac(c.kbps, 200)
+		g.add(in, size, int64(float64(size)*c.est))
+		var o strings.Builder
+		biggerWarning(func(f string, x ...any) { o.WriteString(fmtS(f, x...)) }, g, g.was, g.will, c.target, c.terms)
+		if c.want != "" && !strings.Contains(o.String(), c.want) || c.not != "" && strings.Contains(o.String(), c.not) {
+			t.Errorf("%s: %q", c.name, o.String())
+		}
+	}
+	// A short track's estimate allowance, a length guessed or unknown: not counted.
+	var g growth
+	in, size := aac(256, 2)
+	in2, size2 := aac(256, 200)
+	in2.Format = "aac"
+	if g.add(in, size, size+60<<10) || g.add(in2, size2, 3*size2) || g.add(probe.Info{Codec: "aac"}, size2, 3*size2) || g.n != 0 {
+		t.Errorf("counted: %+v", g)
+	}
+	if !encode.LengthGuessed(in2) {
+		t.Error("a raw .aac's length should read as guessed")
+	}
+}
+
+// The plan counts the tracks whose copy grows: AAC at 256k to MP3 at 320k.
+func TestShrinkPlanBigger(t *testing.T) {
+	root := t.TempDir()
+	album := &library.Album{Dir: filepath.Join(root, "A")}
+	job := func(name string, size, est int64) shrink.Job {
+		return shrink.Job{Track: &library.Track{Path: filepath.Join(album.Dir, name), Name: name, Size: size,
+			Info: probe.Info{Codec: "aac", Duration: time.Duration(size*8/256) * time.Millisecond}},
+			Album: album, Out: filepath.Join(album.Dir, name+".mp3"), Estimate: est}
+	}
+	const mb = 1 << 20
+	p := shrink.Plan{Jobs: []shrink.Job{job("1.m4a", 8*mb, 10*mb), job("2.m4a", 8*mb, 8*mb+mb/4), job("3.m4a", 8*mb, 10*mb)}}
+	var o strings.Builder
+	showShrinkPlan(func(f string, x ...any) { o.WriteString(fmtS(f, x...)) }, p,
+		shrink.Options{Root: root, From: shrink.FromAAC, Target: encode.Target{Format: encode.MP3, Bitrate: 320}}, Terms{})
+	if !strings.Contains(o.String(), "Warning: the copies will take more room than the originals (about 29.6 MB, now 25.2 MB): 2 tracks will get bigger as MP3 320k, and sound no better. With --bitrate 256k") {
+		t.Errorf("%s", o.String())
 	}
 }

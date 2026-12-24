@@ -76,7 +76,20 @@ type Job struct {
 // LeftOut is a track that won't be converted, and why.
 type LeftOut struct {
 	Path, Reason string
+	Kind         LeftKind // for listing many of one kind together
 }
+
+// LeftKind sorts left-out tracks that are listed together, not one by one.
+type LeftKind int
+
+const (
+	LeftOther     LeftKind = iota // listed one by one
+	LeftProtected                 // copy-protected: counted per album
+	LeftAACToFLAC                 // AAC when making FLAC: counted in all
+)
+
+// AACToFLAC is the reason AAC is left out when making FLAC.
+const AACToFLAC = "AAC, and FLAC made from AAC would be bigger, and sound no better"
 
 // Plan is what a run would do.
 type Plan struct {
@@ -128,15 +141,18 @@ func Make(albums []*library.Album, o Options) Plan {
 		for _, t := range a.Tracks {
 			if t.Protected {
 				if o.CopyRest || t.Info.Codec == "aac" || t.Info.Lossless() || strings.EqualFold(filepath.Ext(t.Name), ".m4p") {
-					p.Left = append(p.Left, LeftOut{t.Path, "copy-protected, so it can't be converted"})
+					p.Left = append(p.Left, LeftOut{t.Path, "copy-protected, so it can't be converted", LeftProtected})
 				}
 				continue
 			}
 			if t.Err != nil && !strings.EqualFold(filepath.Ext(t.Name), ".mp3") {
-				p.Left = append(p.Left, LeftOut{t.Path, "couldn't be read, so it can't be converted"})
+				p.Left = append(p.Left, LeftOut{Path: t.Path, Reason: "couldn't be read, so it can't be converted"})
 				continue
 			}
 			if !wanted(t, o) {
+				if t.Info.Codec == "aac" && o.Target.Format == encode.FLAC && o.From != FromLossless && !o.CopyRest {
+					p.Left = append(p.Left, LeftOut{t.Path, AACToFLAC, LeftAACToFLAC}) // said, not silently passed over
+				}
 				if o.CopyRest {
 					p.copy(t, a, false, o, outs)
 				}
@@ -147,7 +163,7 @@ func Make(albums []*library.Album, o Options) Plan {
 					p.copy(t, a, false, o, outs) // kept exactly as it is, which is better
 					continue
 				}
-				p.Left = append(p.Left, LeftOut{t.Path, reason})
+				p.Left = append(p.Left, LeftOut{Path: t.Path, Reason: reason})
 				continue
 			}
 			out := OutPath(t.Path, o)
@@ -155,14 +171,14 @@ func Make(albums []*library.Album, o Options) Plan {
 			// (macOS's disks treat both as the same name), are one copy.
 			key := strings.ToLower(norm.NFC.String(out))
 			if other, ok := outs[key]; ok {
-				p.Left = append(p.Left, LeftOut{t.Path, fmt.Sprintf("its copy would have the same name as %s's", filepath.Base(other))})
+				p.Left = append(p.Left, LeftOut{Path: t.Path, Reason: fmt.Sprintf("its copy would have the same name as %s's", filepath.Base(other))})
 				continue
 			}
 			outs[key] = t.Path
 			j := Job{Track: t, Album: a, Out: out, Estimate: encode.Estimate(t.Info, t.Size, o.Target)}
 			if strings.EqualFold(out, t.Path) {
 				if !o.Delete {
-					p.Left = append(p.Left, LeftOut{t.Path, SameName})
+					p.Left = append(p.Left, LeftOut{Path: t.Path, Reason: SameName})
 					continue
 				}
 				j.Replace = true
@@ -206,12 +222,12 @@ func (p *Plan) copy(t *library.Track, a *library.Album, other bool, o Options, o
 	out := filepath.Join(filepath.Dir(OutPath(t.Path, o)), filepath.Base(t.Path))
 	key := strings.ToLower(norm.NFC.String(out))
 	if first, ok := outs[key]; ok {
-		p.Left = append(p.Left, LeftOut{t.Path, fmt.Sprintf("its copy would have the same name as %s's", filepath.Base(first))})
+		p.Left = append(p.Left, LeftOut{Path: t.Path, Reason: fmt.Sprintf("its copy would have the same name as %s's", filepath.Base(first))})
 		return
 	}
 	outs[key] = t.Path
 	if st, err := os.Lstat(out); err == nil && st.Size() != t.Size {
-		p.Left = append(p.Left, LeftOut{t.Path, "a different file with its name is already in " + o.Out})
+		p.Left = append(p.Left, LeftOut{Path: t.Path, Reason: "a different file with its name is already in " + o.Out})
 		return
 	}
 	switch {
@@ -236,7 +252,7 @@ func (p *Plan) others(dir string, a *library.Album, music map[string]bool, track
 	err := filepath.WalkDir(dir, func(path string, e fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
-			p.Left = append(p.Left, LeftOut{path, "couldn't be read, so the files in it aren't copied"})
+			p.Left = append(p.Left, LeftOut{Path: path, Reason: "couldn't be read, so the files in it aren't copied"})
 			return nil
 		case path == dir:
 			return nil

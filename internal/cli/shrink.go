@@ -41,7 +41,7 @@ func newShrinkCmd() *cobra.Command {
 			"With --out and --copy-the-rest, the tracks not converted (such as AAC and MP3) and the album\n" +
 			"folders' other files (such as cover pictures) are copied there as they are, each checked byte\n" +
 			"for byte: a complete new copy of the library, the originals left as they were.\n\n" +
-			"Shrink is for your music library, not a JB7 drive: to change albums on a drive, add them again.",
+			"Shrink is for your music library, not a player's drive: to change albums on a drive, add them again.",
 		Example: "  brennan shrink ~/Music/VinylStudio --dry-run\n" +
 			"  brennan shrink ~/Music/VinylStudio --delete-originals\n" +
 			"  brennan shrink ~/Music/Music/Media/Music --from all --as aac --out ~/Music/Small\n" +

@@ -109,7 +109,7 @@ func newAddCmd() *cobra.Command {
 	var f addFlags
 	cmd := &cobra.Command{
 		Use:   "add FOLDER... --to DRIVE",
-		Short: "Add albums to a JB7 drive, in play order",
+		Short: "Add albums to a JB7 drive in play order, or to a B2, B3, B3+ or BB1 drive",
 		Long: "Add copies the albums in each FOLDER onto a JB7 drive: a USB drive the JB7 has backed up to,\n" +
 			"so it already holds the JB7's own hardfi/music folder. Each album is written whole, one track\n" +
 			"at a time in play order, because the JB7 plays tracks in the order they were written.\n\n" +
@@ -123,6 +123,7 @@ func newAddCmd() *cobra.Command {
 			"M4A, MP3 and CD-quality WAV are copied as they are, and other lossless tracks become FLAC. Then\n" +
 			"use the player's import from USB.",
 		Example: "  brennan add ~/Music/VinylStudio --to /Volumes/JB7STICK --dry-run\n" +
+			"  brennan add ~/Music/iTunes --to /Volumes/B2STICK --device b2\n" +
 			"  brennan add ~/Music/VinylStudio/\"Dido   No Angel\" --to /Volumes/JB7STICK\n" +
 			"      (Windows: brennan add \"C:\\Users\\sam\\Music\\Dido   No Angel\" --to E:\\)",
 		Args: cobra.MinimumNArgs(1),

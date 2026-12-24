@@ -23,7 +23,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
 | `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album, and with `--apply` fixes them (FLAC, MP3, M4A and AIFF), with an undo |
-| `brennan eject DRIVE` | Tidies up a JB7 drive and ejects it, ready to unplug |
+| `brennan eject DRIVE` | Tidies up a JB7 drive (or, with `--device b2`, a B2, B3, B3+ or BB1 drive) and ejects it, ready to unplug |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
 ## `brennan scan FOLDER`
@@ -692,8 +692,8 @@ year).
 
 ## `brennan eject DRIVE`
 
-Removes the hidden files computers leave on a JB7 drive, then ejects it so it can
-be unplugged. `add` does the same tidying once it has started writing, even if
+Removes the hidden files computers leave on a JB7 drive (or, with `--device b2`, a
+B2, B3, B3+ or BB1 drive), then ejects it so it can be unplugged. `add` does the same tidying once it has started writing, even if
 writing then failed or was stopped with Ctrl-C (and, with `--eject`, when there
 was nothing to add), and with `--eject` the same eject. A dry run, or a run that
 stops before writing, leaves the drive alone.

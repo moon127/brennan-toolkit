@@ -83,7 +83,8 @@ func newRoot(launchGUI func() error) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "brennan",
 		Short: "Get your music onto Brennan music players",
-		Long: "Brennan Toolkit prepares music for Brennan players: the JB7 now, the B2, B3 and BB1 later.\n" +
+		Long: "Brennan Toolkit prepares music for Brennan players: the JB7, and (not yet tested\n" +
+			"on one) the B2, B3, B3+ and BB1.\n" +
 			"Run it with no arguments to open the app, or use a command below.\n\n" +
 			version.Disclaimer,
 		Version:       version.String(),

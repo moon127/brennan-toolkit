@@ -69,6 +69,15 @@ func TestHelpListsCommands(t *testing.T) {
 	if strings.Contains(out, "completion") {
 		t.Errorf("help should not list cobra's completion command:\n%s", out)
 	}
+	// The B2 family is supported now, not "later", by add and eject alike.
+	if strings.Contains(out, "later") || strings.Count(out, "BB1") != 2 || !strings.Contains(out, "player's drive") {
+		t.Errorf("help should name the B2 family as supported:\n%s", out)
+	}
+	for _, c := range []string{"eject", "add"} {
+		if _, out, _ := run(t, []string{c, "--help"}, nil); !strings.Contains(out, "--device b2") {
+			t.Errorf("%s --help doesn't mention --device b2:\n%s", c, out)
+		}
+	}
 }
 
 // Started from Explorer, the app build must open normally (no mousetrap), while a

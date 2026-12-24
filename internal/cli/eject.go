@@ -14,10 +14,11 @@ func newEjectCmd() *cobra.Command {
 	var player string
 	cmd := &cobra.Command{
 		Use:   "eject DRIVE",
-		Short: "Tidy up a JB7 drive and eject it, ready to unplug",
-		Long: "Eject removes the hidden files computers leave on a JB7 drive (such as .DS_Store and ._ files),\n" +
-			"then ejects it, so it can be unplugged safely. It never removes music, or anything outside the\n" +
-			"hidden files and folders a computer makes.",
+		Short: "Tidy up a player's drive and eject it, ready to unplug",
+		Long: "Eject removes the hidden files computers leave on a player's drive (such as .DS_Store and\n" +
+			"._ files), then ejects it, so it can be unplugged safely. It never removes music, or anything\n" +
+			"outside the hidden files and folders a computer makes. For a B2, B3, B3+ or BB1 drive, add\n" +
+			"--device b2.",
 		Example: "  brennan eject /Volumes/JB7STICK\n      (Windows: brennan eject E:\\)",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {

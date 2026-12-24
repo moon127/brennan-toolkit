@@ -87,7 +87,7 @@ func TestEjectCmd(t *testing.T) {
 	appleDouble(t, filepath.Join(drv, "hardfi", "music", "Dido   No Angel", "._Hunter.mp3"))
 	got := ejects(t, nil)
 	var out bytes.Buffer
-	if err := runEject(context.Background(), drv, &out, io.Discard); err != nil || len(*got) != 1 ||
+	if err := runEject(context.Background(), drv, "", &out, io.Discard); err != nil || len(*got) != 1 ||
 		!strings.Contains(out.String(), "removed 1 hidden item") || !strings.Contains(out.String(), "Ejected") {
 		t.Errorf("%v %q\n%s", err, *got, out.String())
 	}
@@ -96,7 +96,7 @@ func TestEjectCmd(t *testing.T) {
 	}
 	// Not a JB7 drive: refused, as for add.
 	pipeline.Env.OpenDrive = func(string, device.Profile) (*drive.Drive, error) { return nil, drive.ErrNoMusicDir }
-	if err := runEject(context.Background(), drv, &out, io.Discard); err == nil || len(*got) != 1 {
+	if err := runEject(context.Background(), drv, "", &out, io.Discard); err == nil || len(*got) != 1 {
 		t.Errorf("%v %q", err, *got)
 	}
 	// Through the command line.
@@ -157,7 +157,7 @@ func TestDriveBusy(t *testing.T) {
 	if out, err := addRun(t, []string{lib}, addFlags{to: drv, dryRun: true}, ""); err != nil {
 		t.Errorf("a dry run needs no lock: %v\n%s", err, out)
 	}
-	if err := runEject(context.Background(), drv, io.Discard, io.Discard); !errors.Is(err, drive.ErrBusy) || len(*got) != 0 {
+	if err := runEject(context.Background(), drv, "", io.Discard, io.Discard); !errors.Is(err, drive.ErrBusy) || len(*got) != 0 {
 		t.Errorf("eject: %v", err)
 	}
 	if entries, _ := os.ReadDir(filepath.Join(drv, "hardfi", "music")); len(entries) != 0 {
@@ -197,7 +197,7 @@ func TestLockFreed(t *testing.T) {
 	if _, err := addRun(t, []string{lib}, addFlags{to: drv, yes: true, eject: true}, ""); err != nil { // nothing to add
 		t.Fatal(err)
 	}
-	if err := runEject(context.Background(), drv, io.Discard, io.Discard); err != nil {
+	if err := runEject(context.Background(), drv, "", io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	if l.taken != 3 || l.freed != 3 || strings.Join(order, "|") != "eject (freed 0)|eject (freed 1)|eject (freed 2)" {
@@ -219,7 +219,7 @@ func TestLockFails(t *testing.T) {
 		t.Errorf("%v\n%s\n%s", err, out.String(), errOut.String())
 	}
 	errOut.Reset()
-	if err := runEject(context.Background(), drv, io.Discard, &errOut); err != nil || len(*got) != 1 || !strings.Contains(errOut.String(), "Warning") {
+	if err := runEject(context.Background(), drv, "", io.Discard, &errOut); err != nil || len(*got) != 1 || !strings.Contains(errOut.String(), "Warning") {
 		t.Errorf("%v %q %s", err, *got, errOut.String())
 	}
 }

@@ -414,3 +414,53 @@ func TestAddNoIDFilesInTheAppsWords(t *testing.T) {
 		t.Error(out.String())
 	}
 }
+
+// What each drive error says to do, for the B2 family and a JB7 user given
+// a B2-family drive.
+func TestDriveErrorsForB2(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "b2Export"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b2, jb7 := device.B2(), device.JB7()
+	for _, c := range []struct {
+		p    device.Profile
+		err  error
+		want string
+	}{
+		{jb7, drive.ErrNoMusicDir, "add --device b2"},
+		{b2, drive.ErrNoMusicDir, "not a link to another drive"},
+		{b2, drive.ErrNotTop, "/media/you/STICK on Linux"},
+		{b2, drive.ErrOtherPlayer, "use another drive"},
+		{b2, drive.ErrInTheWay, "Rename or move that file"},
+	} {
+		if got := driveError(root, c.p, fmt.Errorf("x: %w", c.err)); !errors.Is(got, c.err) && !errors.Is(c.err, drive.ErrNoMusicDir) ||
+			!strings.Contains(got.Error(), c.want) {
+			t.Errorf("%s, %v: %v", c.p.ID, c.err, got)
+		}
+	}
+	// A JB7 drive without b2Export gets the JB7's advice.
+	if got := driveError(t.TempDir(), jb7, drive.ErrNoMusicDir); !strings.Contains(got.Error(), "Backup Music") {
+		t.Errorf("%v", got)
+	}
+}
+
+// The plan says when the player's rules haven't been tried on one.
+func TestAddSaysUnconfirmed(t *testing.T) {
+	root, _ := fakeDrive(t)
+	for _, p := range []device.Profile{device.JB7(), device.B2()} {
+		s, err := Open(root, p, false, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out strings.Builder
+		say := func(f string, a ...any) { fmt.Fprintf(&out, f, a...) }
+		if err := s.Add(context.Background(), []*library.Album{album(t)}, AddOptions{DryRun: true}, UI{Say: say}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), "hasn't been tried on one yet"); got != p.Unconfirmed {
+			t.Errorf("%s: %v\n%s", p.ID, got, out.String())
+		}
+		s.Close()
+	}
+}

@@ -15,11 +15,12 @@ Terms used in these docs, in a line each.
 | **Apple Music** | Both Apple's music app on a Mac (which replaced iTunes) and Apple's music subscription. Songs downloaded with the subscription are copy-protected. |
 | **Apple silicon** | The chips in Macs made since late 2020 (M1, M2 and later). Older Macs have Intel chips. The Mac download works on both. |
 | **ARM** | A kind of processor used in Raspberry Pis, phones and Apple silicon Macs; `arm64` is its 64-bit version. |
+| **`b2Export`** | The folder a B2, B3, B3+ or BB1 makes on a USB drive when it exports its music (`b2Export/music/Artist/Album`), and reads back with its USB import. `brennan add --device b2` writes the same layout. |
 | **Back up (on the JB7)** | The JB7 copies music from its internal disk to a USB drive. Nothing on the JB7 is deleted. |
 | **Backup folder (for fixes)** | A folder where Brennan Toolkit copies each file before changing its tags (chosen under **Backup** in the app's Fix my music screen, or with `brennan fix --apply --backup`), so you have the original whatever happens. Put it outside your music folder, ideally on another drive. |
 | **Bit depth** | How finely each sample of the sound is measured: 16-bit for a CD, often 24-bit for vinyl recordings. |
 | **Bit rate** | How much data a second of a lossy file uses, e.g. 320k (kilobits a second). Higher means better quality and bigger files. |
-| **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
+| **Brennan B2, B3, B3+, BB1** | Brennan's later players, which run the same software. They play FLAC and M4A as well as MP3 and WAV, read albums from Artist and Album folders, and take track order from numbered names. `brennan add --device b2` writes for them; it hasn't been tried on one yet. |
 | **Brennan's CD database (`MYDB`)** | Brennan's file of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. (Not the same as the online CDDB service.) |
 | **CBR** | Constant bit rate: every second of an MP3 uses the same amount of data. Brennan Toolkit makes CBR MP3s. |
 | **CD quality** | 16-bit, 44.1 kHz stereo: the sound of an audio CD. The JB7 plays WAV only at CD quality; other WAVs (for example 24-bit or 96 kHz vinyl recordings, or mono) are converted when they're added: to MP3, or to CD-quality WAV if you choose. |

@@ -55,7 +55,7 @@ var Env = struct {
 	Workers:   encode.Workers,
 	OpenDrive: drive.Open,
 	Lock:      (*drive.Drive).Lock,
-	DriveFree: func(d *drive.Drive) (uint64, error) { return drive.FreeSpace(d.Music) },
+	DriveFree: func(d *drive.Drive) (uint64, error) { return drive.FreeSpace(d.Anchor()) },
 	Eject:     drive.Ejector{}.Eject,
 	Converter: func(ff string, p library.Prober) Converter { return encode.Encoder{FFmpeg: ff, Probe: p} },
 	Staging:   newStaging,
@@ -317,13 +317,17 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 			return err
 		}
 	}
-	n, err := write(ctx, say, ui.progress(), d, todo, o.Existing, o.Pause, conv, ui.Terms)
+	pause := o.Pause
+	if !d.Profile.Paced { // the player orders tracks by name, not by when they were written
+		pause = 0
+	}
+	n, err := write(ctx, say, ui.progress(), d, todo, o.Existing, pause, conv, ui.Terms)
 	var skipped notConverted
 	eject := o.Eject && (err == nil || errors.As(err, &skipped)) // the drive is complete
 	tidy(say, d, eject)
 	restore := func() {
 		if n > 0 {
-			say("Then, on the %s: USB Functions > Restore Music.\n", d.Profile.Name)
+			say("Then, on the %s: %s.\n", d.Profile.Name, d.Profile.Load)
 		}
 	}
 	switch {

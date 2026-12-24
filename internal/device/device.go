@@ -5,6 +5,7 @@
 package device
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -57,6 +58,33 @@ type Profile struct {
 	IDFile string
 	// LineEnd ends every line of the IDFile.
 	LineEnd string
+
+	// Nested: albums go in an artist folder, "Artist/Album", not one
+	// "Artist   Album" folder.
+	Nested bool
+	// TrackSeparator goes between artist and title in a compilation's track
+	// names; "" means AlbumSeparator.
+	TrackSeparator string
+	// Numbered: the player plays tracks in the order of their names, so every
+	// track name starts with its number ("01 Title").
+	Numbered bool
+	// DiscFormat names one disc of several, after the album's title (a
+	// fmt verb for the number).
+	DiscFormat string
+	// MaxName is the longest name the player takes, in UTF-16 units (FAT's
+	// own limit, layout.MaxNameUnits, when 0).
+	MaxName int
+	// MakeMusicDir: the toolkit may make the MusicDir folders when they're
+	// missing (never for the JB7, D15).
+	MakeMusicDir bool
+	// Paced: the player plays in the order files were written, so they're
+	// written one at a time, in order, with an optional pause (the JB7).
+	Paced bool
+	// Load is the player's menu that reads the drive's new albums in.
+	Load string
+	// Unconfirmed: the profile's rules are from the maker's pages and not yet
+	// tested on a real player, so the app and docs say so.
+	Unconfirmed bool
 }
 
 // JB7 is the Brennan JB7, as its own backups show (plan §2.0.1, D19).
@@ -74,11 +102,36 @@ func JB7() Profile {
 		ASCIIOnly:      true,
 		IDFile:         "id",
 		LineEnd:        "\r\r\n", // CR CR LF, as the JB7 writes (ID-1)
+		DiscFormat:     " CD%d",
+		Paced:          true,
+		Load:           "USB Functions > Restore Music",
+	}
+}
+
+// B2 is the Brennan B2, B3, B3+ and BB1, which run the same software (plan
+// §2.8, D64): albums in b2Export/music/Artist/Album, as their own exports,
+// tracks named "01 Title", no id files, and FLAC and M4A played as they are.
+func B2() Profile {
+	return Profile{
+		ID:             "b2",
+		Name:           "Brennan B2, B3, B3+ or BB1",
+		MusicDir:       []string{"b2Export", "music"},
+		Formats:        []string{"flac", "mp3", "wav", "m4a"},
+		Lossless:       "flac",
+		VariousArtists: "Various Artists",
+		TrackSeparator: " - ",
+		Nested:         true,
+		Numbered:       true,
+		DiscFormat:     " (Disc %d)",
+		MaxName:        175, // Brennan: names "should not exceed 175 characters"
+		MakeMusicDir:   true,
+		Load:           "USB Functions > Import USB C", // Brennan's B2 guide; to check on the BB1 (L-B1)
+		Unconfirmed:    true,
 	}
 }
 
 // Profiles lists every supported player.
-func Profiles() []Profile { return []Profile{JB7()} }
+func Profiles() []Profile { return []Profile{JB7(), B2()} }
 
 // ByID returns the profile with this ID.
 func ByID(id string) (Profile, bool) {
@@ -128,8 +181,8 @@ const maxSuffixUnits = 64
 
 // budget is the room for a name's variable parts, after its fixed parts and
 // the room Taken may need for a " (2)" mark.
-func budget(fixed ...string) int {
-	return layout.MaxNameUnits - layout.MarkRoom - layout.Units(strings.Join(fixed, ""))
+func (p Profile) budget(fixed ...string) int {
+	return cmp.Or(p.MaxName, layout.MaxNameUnits) - layout.MarkRoom - layout.Units(strings.Join(fixed, ""))
 }
 
 // fit shortens s to n units; if that leaves only dots or spaces, it's the
@@ -161,9 +214,43 @@ type Album struct {
 	Suffix      string // optional, e.g. "[DL]" (LY-4)
 }
 
-// AlbumPath is the album's folder under MusicDir, as path segments (one for the
-// JB7). A player with nested Artist/Album folders returns two.
-func (p Profile) AlbumPath(a Album) []string { return []string{p.AlbumDir(a)} }
+// AlbumPath is the album's folder under MusicDir, as path segments: one for the
+// JB7 ("Artist   Album"), two for a Nested player ("Artist", "Album").
+func (p Profile) AlbumPath(a Album) []string {
+	if !p.Nested {
+		return []string{p.AlbumDir(a)}
+	}
+	return []string{p.ArtistDir(a), p.titleDir(a)}
+}
+
+// ArtistDir is a Nested player's artist folder for the album: its artist, or
+// VariousArtists for a compilation.
+func (p Profile) ArtistDir(a Album) string {
+	if a.Compilation {
+		return p.VariousArtists
+	}
+	// No room for a " (2)" mark: an artist's albums share its folder.
+	return layout.Finish(fit(p.part(a.Artist, UnknownArtist), p.budget()+layout.MarkRoom, UnknownArtist), "")
+}
+
+// titleDir is a Nested player's album folder: the title, the disc and suffix.
+func (p Profile) titleDir(a Album) string {
+	tail := p.tail(a)
+	return layout.Finish(fit(p.part(a.Title, UnknownAlbum), p.budget(tail), UnknownAlbum)+tail, "")
+}
+
+// tail is what follows an album's title in its folder name: the disc, then the
+// suffix.
+func (p Profile) tail(a Album) string {
+	tail := ""
+	if a.Disc > 0 {
+		tail = fmt.Sprintf(cmp.Or(p.DiscFormat, " CD%d"), a.Disc)
+	}
+	if s := layout.Fit(p.part(a.Suffix, ""), maxSuffixUnits); s != "" {
+		tail += " " + s
+	}
+	return tail
+}
 
 // AlbumDir is the album's folder name: "Artist   Album", "Various   Album" for a
 // compilation, plus " CD<n>" for one disc of several and an optional suffix
@@ -176,14 +263,8 @@ func (p Profile) AlbumDir(a Album) string {
 		artist = p.VariousArtists
 	}
 	title := p.part(a.Title, UnknownAlbum)
-	tail := ""
-	if a.Disc > 0 {
-		tail = fmt.Sprintf(" CD%d", a.Disc)
-	}
-	if s := layout.Fit(p.part(a.Suffix, ""), maxSuffixUnits); s != "" {
-		tail += " " + s
-	}
-	artist, title = fitPair(artist, title, budget(p.AlbumSeparator, tail), UnknownArtist, UnknownAlbum)
+	tail := p.tail(a)
+	artist, title = fitPair(artist, title, p.budget(p.AlbumSeparator, tail), UnknownArtist, UnknownAlbum)
 	return layout.Finish(artist+p.AlbumSeparator+title+tail, "")
 }
 
@@ -195,6 +276,7 @@ type Track struct {
 	Compilation bool
 	Numbered    bool   // "NN Title" (the old tools' style) instead of the JB7's own
 	Ext         string // e.g. "mp3", with or without the dot
+	Total       int    // the tracks in its folder: 100 or more gives three-digit numbers
 }
 
 // TrackFile is the track's file name, the JB7's own style by default (LY-10):
@@ -203,6 +285,9 @@ type Track struct {
 // repeat ("Intro"), so claim the result among the album's other names with
 // layout.Taken.ClaimFile.
 func (p Profile) TrackFile(t Track) string {
+	if p.Numbered {
+		t.Numbered, t.Number = true, max(t.Number, 1)
+	}
 	name := p.trackFile(t)
 	if p.LongNamesOnly && layout.ShortNameOnly(name) {
 		t.Numbered = true
@@ -216,7 +301,7 @@ func (p Profile) trackFile(t Track) string {
 	title := p.part(t.Title, UnknownTrack)
 	head := ""
 	if t.Numbered && t.Number > 0 {
-		head = fmt.Sprintf("%02d ", t.Number)
+		head = fmt.Sprintf("%0*d ", map[bool]int{true: 3, false: 2}[p.Numbered && t.Total >= 100], t.Number)
 	}
 	ext := p.part(strings.ToLower(strings.TrimPrefix(t.Ext, ".")), "")
 	dot := ""
@@ -225,10 +310,11 @@ func (p Profile) trackFile(t Track) string {
 	}
 	var name string
 	if artist := p.part(t.Artist, ""); t.Compilation && artist != "" {
-		artist, title = fitPair(artist, title, budget(head, p.AlbumSeparator, dot), UnknownArtist, UnknownTrack)
-		name = artist + p.AlbumSeparator + title
+		sep := cmp.Or(p.TrackSeparator, p.AlbumSeparator)
+		artist, title = fitPair(artist, title, p.budget(head, sep, dot), UnknownArtist, UnknownTrack)
+		name = artist + sep + title
 	} else {
-		name = fit(title, budget(head, dot), UnknownTrack)
+		name = fit(title, p.budget(head, dot), UnknownTrack)
 	}
 	return layout.Finish(head+name, ext)
 }

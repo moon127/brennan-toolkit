@@ -38,8 +38,9 @@ type addFlags struct {
 	idFiles  string
 	eject    bool
 	suffix   string
-	// bitrateSet: --bitrate was given, not left at its default.
-	bitrateSet bool
+	device   string
+	// bitrateSet: --bitrate was given, not left at its default; and so on.
+	bitrateSet, asSet, pauseSet, idFilesSet bool
 }
 
 // addEnv is what add touches outside the process (besides pipeline.Env),
@@ -116,18 +117,24 @@ func newAddCmd() *cobra.Command {
 			"others) is converted on the way, to MP3 320k unless --as or --bitrate say otherwise. The music\n" +
 			"on your computer is never changed.\n\n" +
 			"Add shows what it will do and asks before writing anything. Then use the JB7's\n" +
-			"Restore Music to load the albums.",
+			"Restore Music to load the albums.\n\n" +
+			"For a Brennan B2, B3, B3+ or BB1, add --device b2 (not yet tested on one of these players). The\n" +
+			"albums go in b2Export/music/Artist/Album, made on the drive if needed, as \"01 Title\" files; FLAC,\n" +
+			"M4A, MP3 and CD-quality WAV are copied as they are, and other lossless tracks become FLAC. Then\n" +
+			"use the player's import from USB.",
 		Example: "  brennan add ~/Music/VinylStudio --to /Volumes/JB7STICK --dry-run\n" +
 			"  brennan add ~/Music/VinylStudio/\"Dido   No Angel\" --to /Volumes/JB7STICK\n" +
 			"      (Windows: brennan add \"C:\\Users\\sam\\Music\\Dido   No Angel\" --to E:\\)",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			f.bitrateSet = cmd.Flags().Changed("bitrate")
+			fl := cmd.Flags()
+			f.bitrateSet, f.asSet, f.pauseSet, f.idFilesSet = fl.Changed("bitrate"), fl.Changed("as"), fl.Changed("pause"), fl.Changed("id-files")
 			return runAdd(cmd.Context(), args, f, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&f.to, "to", "", "the JB7 `DRIVE` (its top folder, or its hardfi or hardfi/music folder)")
+	fl.StringVar(&f.to, "to", "", "the player's `DRIVE` (its top folder; for a JB7, or its hardfi or hardfi/music folder)")
+	fl.StringVar(&f.device, "device", "jb7", deviceHelp)
 	fl.BoolVar(&f.dryRun, "dry-run", false, "show what would be added, and change nothing")
 	fl.BoolVarP(&f.yes, "yes", "y", false, "don't ask before writing")
 	fl.StringVar(&f.existing, "existing", "skip", "for an album already on the drive: `WHAT` = skip, replace (write it again, then put it in the old copy's place) or stop (write nothing)")
@@ -138,7 +145,8 @@ func newAddCmd() *cobra.Command {
 	fl.StringVar(&f.ffmpeg, "ffmpeg", "", "use the ffmpeg and ffprobe at `LOCATION` (their folder, or the ffmpeg program)")
 	fl.StringVar(&f.as, "as", "auto", "what tracks become: `FORMAT` = auto (MP3s and CD-quality WAVs as they are, tagged WAVs rewritten, "+
 		"the rest MP3), best (as auto, but lossless tracks such as FLAC become CD-quality WAV), "+
-		"mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV)")
+		"mp3 (everything MP3) or wav (MP3s and CD-quality WAVs as they are, the rest CD-quality WAV). "+
+		"With --device b2 the default is best, and FLAC and M4A are kept as they are too, with other lossless tracks becoming FLAC")
 	fl.StringVar(&f.bitrate, "bitrate", "320k", "the `RATE` of converted MP3s: "+bitrateNames())
 	fl.StringVar(&f.suffix, "suffix", "", "add `TEXT` in square brackets to the end of each album folder's name, such as "+
 		"\"[DL]\" for downloads (albums whose source folder name already ends in [...] keep theirs)")
@@ -148,9 +156,38 @@ func newAddCmd() *cobra.Command {
 	return cmd
 }
 
+// deviceHelp is --device's help.
+const deviceHelp = "the `PLAYER` the drive is for: jb7, or b2 for a B2, B3, B3+ or BB1 (not yet tested on one)"
+
+// deviceFlag is --device's player: jb7 when empty; b3, b3+ and bb1 are b2's.
+func deviceFlag(s string) (device.Profile, error) {
+	switch id := strings.ToLower(strings.TrimSpace(cmp.Or(s, "jb7"))); id {
+	case "b3", "b3+", "bb1":
+		return device.B2(), nil
+	default:
+		if p, ok := device.ByID(id); ok {
+			return p, nil
+		}
+	}
+	return device.Profile{}, fmt.Errorf("--device %q: use jb7, or b2 for a B2, B3, B3+ or BB1", s)
+}
+
 func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, stdout, stderr io.Writer) error {
 	if f.to == "" {
 		return errors.New("say which drive to add to, with --to (for example --to /Volumes/JB7STICK, or --to E:\\ on Windows)")
+	}
+	p, err := deviceFlag(f.device)
+	if err != nil {
+		return err
+	}
+	if !p.Paced && f.pauseSet {
+		return fmt.Errorf("--pause is for the JB7: the %s plays tracks in the order of their names, so none is needed", p.Name)
+	}
+	if p.IDFile == "" && f.idFilesSet {
+		return fmt.Errorf("--id-files is for the JB7: the %s takes its names from the folders and files", p.Name)
+	}
+	if p.Lossless == "flac" && !f.asSet { // a player that plays FLAC: keep lossless tracks lossless
+		f.as = "best"
 	}
 	f.existing = cmp.Or(f.existing, "skip")
 	f.kind = cmp.Or(f.kind, string(library.KindAuto))
@@ -182,7 +219,6 @@ func runAdd(ctx context.Context, sources []string, f addFlags, stdin io.Reader, 
 	if f.bitrateSet && as == transfer.AsWAV {
 		return errors.New("--bitrate is for MP3s: with --as wav, tracks are converted to CD-quality WAV")
 	}
-	p := device.JB7()
 	suffix, err := folderSuffix(p, f.suffix)
 	if err != nil {
 		return err

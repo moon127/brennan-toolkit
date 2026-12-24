@@ -2,7 +2,9 @@
 
 Brennan Toolkit gets your music onto a Brennan JB7 in the format, folder layout and
 play order the JB7 needs. It works from Apple Music/iTunes, VinylStudio or any
-folder of albums. Support for Brennan's later B2, B3 and BB1 players is planned.
+folder of albums. For Brennan's later B2, B3, B3+ and BB1 players, `brennan add
+--device b2` already writes their layout from the command line (not yet tried on
+one of them; see [For a B2, B3, B3+ or BB1](CLI.md#for-a-b2-b3-b3-or-bb1)).
 
 Brennan Toolkit is a community project. It isn't made by, endorsed by or
 affiliated with Brennan.

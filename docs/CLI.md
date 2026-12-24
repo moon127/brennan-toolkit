@@ -19,7 +19,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 |---|---|
 | `brennan` | Opens the app |
 | `brennan scan FOLDER` | Reports what's in a music folder. Changes nothing |
-| `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
+| `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order (or, with `--device b2`, a B2, B3, B3+ or BB1 drive) |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
 | `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album, and with `--apply` fixes them (FLAC, MP3, M4A and AIFF), with an undo |
@@ -153,7 +153,8 @@ brennan scan --json ~/Music | jq -r '.albums[] | select(.order_unknown) | "\(.ar
 
 Scans each `FOLDER` (as `brennan scan` does), then copies its albums into the
 JB7 drive's `hardfi/music` folder. It prints what it will do, checks there's room,
-and asks before writing anything.
+and asks before writing anything. For a B2, B3, B3+ or BB1, add `--device b2`:
+what changes is under [For a B2, B3, B3+ or BB1](#for-a-b2-b3-b3-or-bb1).
 
 `DRIVE` is the drive's top folder (`/Volumes/NAME`, `E:\`, `/media/USER/NAME`), or
 its `hardfi` or `hardfi/music` folder, in any case. The drive must be FAT32 (or
@@ -278,19 +279,20 @@ chooses where new ones come from.
 
 | Option | Default | What it does |
 |---|---|---|
-| `--to DRIVE` | required | The JB7 drive |
+| `--to DRIVE` | required | The player's drive |
+| `--device PLAYER` | `jb7` | The player the drive is for: `jb7`, or `b2` (`b3`, `b3+` and `bb1` mean the same) for a Brennan B2, B3, B3+ or BB1 (see [For a B2, B3, B3+ or BB1](#for-a-b2-b3-b3-or-bb1) below) |
 | `--dry-run` | off | Shows what would be added, and writes nothing |
 | `--yes`, `-y` | off | Doesn't ask before writing, or anything else (with `--id-files musicbrainz`, albums without a clear match get their tags). Without it, `add` asks on the terminal, and fails with exit code 1 when standard input isn't a terminal (piping `y` in doesn't work: use `--yes`) |
 | `--existing WHAT` | `skip` | For an album already on the drive: `skip` leaves it, `replace` writes the album again whole and puts it in the old copy's place, `stop` writes nothing at all (exit code 1) if any album is already there |
-| `--pause DURATION` | `0.5s` | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
-| `--numbered` | off | Starts each track name with its number |
+| `--pause DURATION` | `0.5s` (refused with `--device b2`) | Waits between tracks (`0`, `250ms`, `1s`, or a number of seconds such as `0.5`) |
+| `--numbered` | off | Starts each track name with its number (always so with `--device b2`) |
 | `--suffix TEXT` | none | Adds ` [TEXT]` to the end of each album folder's name (`Artist   Album CD2 [DL]`, after any ` CD2`; text already in square brackets, such as `"[DL] [2024]"`, is kept as it is), cleaned as names are and cut to 64 characters, except for albums whose VinylStudio or JB7 source folder already ends in a `[...]` suffix, which keep theirs. The brackets keep it apart from the album's title and disc number when the drive is read again. Refused if nothing of it can be shown. Only the folder name changes, not the `id` file. An album already on the drive is found with or without a suffix (`Artist   Album` and `Artist   Album [DL]` are the same album, if it holds the same album); two different suffixes are two copies. `--existing replace` keeps the folder's existing name |
-| `--as FORMAT` | `auto` | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `best`: as `auto`, but lossless tracks the JB7 can't play (FLAC, Apple Lossless, AIFF, WavPack, Monkey's Audio, WMA Lossless, and WAV that isn't CD quality) become CD-quality WAV: bit for bit from CD-resolution sources, while higher resolutions are brought down to 16-bit 44.1 kHz with dither. Lossy ones (AAC, Ogg, Opus, WMA) still become MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
+| `--as FORMAT` | `auto` (`best` with `--device b2`) | What tracks become. `auto`: MP3s and CD-quality WAVs are copied (tagged WAVs rewritten plain, see *What goes*), the rest converted to MP3. `mp3`: MP3s are copied, everything else (CD-quality WAVs too) converted to MP3. `best`: as `auto`, but lossless tracks the JB7 can't play (FLAC, Apple Lossless, AIFF, WavPack, Monkey's Audio, WMA Lossless, and WAV that isn't CD quality) become CD-quality WAV: bit for bit from CD-resolution sources, while higher resolutions are brought down to 16-bit 44.1 kHz with dither. Lossy ones (AAC, Ogg, Opus, WMA) still become MP3. `wav`: MP3s and CD-quality WAVs are copied, the rest converted to CD-quality WAV |
 | `--bitrate RATE` | `320k` | The bit rate of converted MP3s: `128k`, `160k`, `192k`, `224k`, `256k` or `320k` (`k` optional). Refused with `--as wav` |
 | `--kind KIND` | `auto` | The folder layout, as for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan`. When there's anything to convert, `add` checks this ffmpeg can do it, on a dry run too |
 | `--eject` | off | Ejects the drive at the end, when the run had no error, or its only error was albums that couldn't be converted (the drive is complete without them), or there was nothing to add. After any other error it says `Not ejected, because of the error below.` Answering no ejects nothing, and a dry run doesn't eject (it says so). If the eject itself fails, the albums are still complete on the drive, but the exit code is `1` |
-| `--id-files SOURCE` | `tags` | On Linux only: from macOS or Windows no `id` file is written (the JB7 can't read one made there; the summary says so once), and this changes nothing. Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
+| `--id-files SOURCE` | `tags` | JB7 only (refused with `--device b2`), and on Linux only: from macOS or Windows no `id` file is written (the JB7 can't read one made there; the summary says so once), and this changes nothing. Where each album's `id` file comes from: `tags`, `musicbrainz` or `none` (no `id` file). With `tags` or `musicbrainz`, an `id` file already in the album's folder is used, as above. With `musicbrainz`, albums are looked up after you say yes and before anything is written, as `idfile` does but without the question about the tags; an album that can't be looked up, or with no release chosen, gets the tags. If MusicBrainz can't be reached or stays busy, it isn't asked again: the rest get their tags. The details go onto the drive only, not into the album's folder. A dry run doesn't look anything up |
 
 From when it starts until it ends, including while it waits for your yes or a
 MusicBrainz choice (not on a dry run), `add` keeps other Brennan Toolkit commands
@@ -308,6 +310,61 @@ The free space check counts the albums to be written, including those that repla
 a copy on the drive (both copies are there until the new one is complete). It runs
 with `--dry-run` too. It adds up file sizes, not the space FAT32 rounds each file
 up to, so leave some room spare.
+
+### For a B2, B3, B3+ or BB1
+
+> **Not yet tested on one of these players.** This follows Brennan's own guides
+> to their USB import; until it has been tried on a real player, check the first
+> album you add before adding the rest. It's in the command line only: the app
+> still adds to a JB7. `add` says so in its plan too.
+
+With `--device b2`, `add` writes albums the way these players' own *Export*
+writes them, so the player reads them back with its USB import:
+
+```
+b2Export/music/Dido/No Angel/01 Here With Me.flac
+b2Export/music/Various Artists/Now 1/01 Dido - White Flag.mp3
+b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
+```
+
+What's different from the JB7:
+
+- **Folders.** One folder for the artist (`Various Artists` for a compilation),
+  and one inside it for the album, with ` (Disc n)` after the title for each disc
+  of a multi-disc album. `add` makes `b2Export/music` itself, when it writes the
+  first album, so `DRIVE` must be the drive's top folder (or its `b2Export` or
+  `b2Export/music` folder once they're there). The drive must still be FAT32 (or
+  FAT16). A drive holding a JB7 backup (a `hardfi` folder) and no `b2Export/music`
+  folder is refused: Brennan advise against mixing the two on one drive.
+- **Names.** Every track name starts with its number in play order (`01`, or
+  `001` for an album of 100 tracks or more), as these players play tracks in name
+  order and read no tags: a compilation's tracks carry their artist
+  (`01 Dido - White Flag.mp3`). Each name is at most 175 characters, Brennan's
+  limit. Characters FAT can't hold are left out, as for the JB7, but `_`, accents
+  and other letters are kept. There are no `id` files, so `--id-files` is refused.
+- **What goes.** FLAC, MP3, CD-quality WAV and M4A (`.m4a` files holding AAC or
+  Apple Lossless; `.mp4` and `.m4b` are converted) are copied as they are,
+  whatever their resolution. `--as` is `best` unless you give it: other lossless
+  tracks (AIFF, WavPack, Monkey's Audio, WMA Lossless, WAV that isn't CD quality)
+  become FLAC, bit for bit, except 32-bit and floating-point audio, which FLAC
+  can't hold exactly: that becomes CD-quality WAV. Lossy ones (Ogg, Opus, WMA)
+  become MP3. `--as auto` and `--as wav` also keep FLAC and M4A as they are, and
+  make the rest MP3 (`auto`) or CD-quality WAV (`wav`); `--as mp3` makes
+  everything MP3 except MP3s.
+- **Writing.** Each album is still written whole into a fresh folder,
+  `b2Export/Brennan Toolkit unfinished album` (beside `music`, so the player's
+  import never sees a half-written album), and then put in place, with no pause
+  between tracks (`--pause` is refused): the order comes from the names. If the
+  first album fails, the `b2Export/music` folders made for it are removed again. An album already there is found as for the JB7 by its
+  track names, in any format, so adding a FLAC album again as MP3 with
+  `--existing replace` replaces it.
+- **Afterwards**, on the player: *USB Functions > Import USB C* (the menu on a B2;
+  it may differ on the other players). The import copies only what the player
+  hasn't got, by name: to change an album that's already on the player, delete it
+  there first. A `--suffix` is part of the album's folder name, so the player
+  shows it in the album's name.
+- **Ejecting.** `brennan eject DRIVE --device b2` tidies and ejects the drive, as
+  `--eject` does.
 
 ## `brennan shrink FOLDER`
 
@@ -620,6 +677,9 @@ Ejected: you can unplug the drive.
 ```
 
 The exit code is `0` once it's ejected.
+
+For a B2, B3, B3+ or BB1 drive, add `--device b2`: the same tidying is done in
+`b2Export/music` and everything in it, `b2Export` and the drive's top folder.
 
 What's removed, and nothing else:
 

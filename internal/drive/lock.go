@@ -38,7 +38,7 @@ var lockName = func(id string) string {
 // on without it, since it's a guard, not what keeps the drive's albums whole.
 // It covers runs by the same user on this computer only.
 func (d *Drive) Lock() (unlock func(), err error) {
-	id, err := volumeOf(d.Music)
+	id, err := volumeOf(d.Anchor())
 	if err != nil {
 		return nil, fmt.Errorf("%s: can't read the drive: %w", d.Root, err)
 	}

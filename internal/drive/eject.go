@@ -64,7 +64,7 @@ func (e Ejector) Eject(ctx context.Context, d *Drive) error {
 		if mount == nil {
 			mount = volumeOf
 		}
-		at, err := mount(d.Music)
+		at, err := mount(d.Anchor())
 		if err != nil {
 			return err
 		}

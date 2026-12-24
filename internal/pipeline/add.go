@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -168,6 +169,11 @@ func about(items []transfer.Item) string {
 func driveError(path string, p device.Profile, err error) error {
 	music := strings.Join(p.MusicDir, "/")
 	switch {
+	case errors.Is(err, drive.ErrNoMusicDir) && p.MakeMusicDir:
+		return fmt.Errorf("%w.\nGive the drive itself, as a folder on the USB drive (not a link to another drive)", err)
+	case errors.Is(err, drive.ErrNoMusicDir) && hasFolder(path, "b2Export"):
+		return fmt.Errorf("%s has no %s folder, but holds a b2Export folder: it's a drive for a Brennan B2, B3, B3+ or BB1.\n"+
+			"To add albums for one of those, add --device b2. For the %s, use another drive", path, music, p.Name)
 	case errors.Is(err, drive.ErrNoMusicDir):
 		return fmt.Errorf("%s has no %s folder made by the %s.\n"+
 			"The %s must make that folder itself: it can't use one a computer made. To get one, plug the\n"+
@@ -180,10 +186,24 @@ func driveError(path string, p device.Profile, err error) error {
 			"Run Brennan Toolkit on the computer the drive is plugged into", err)
 	case errors.Is(err, drive.ErrInsideMusic):
 		return err
+	case errors.Is(err, drive.ErrNotTop):
+		return fmt.Errorf("%w.\nGive the drive itself, such as /Volumes/STICK on a Mac, E:\\ on Windows or "+
+			"/media/you/STICK on Linux: the %s looks for its %s folder at the top of the drive", err, p.Name, music)
+	case errors.Is(err, drive.ErrInTheWay):
+		return fmt.Errorf("%w.\nRename or move that file, then try again", err)
+	case errors.Is(err, drive.ErrOtherPlayer):
+		return fmt.Errorf("%w.\nBrennan advise against mixing JB7 backups and %s music on one drive: "+
+			"use another drive, or one the %s has formatted", err, p.Name, p.Name)
 	case errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf("can't find %s: is the drive plugged in? (On a Mac, drives are in /Volumes; on Windows, use its letter, such as E:\\)", path)
 	}
 	return fmt.Errorf("can't use %s: %w", path, err)
+}
+
+// hasFolder: dir holds a folder of this name.
+func hasFolder(dir, name string) bool {
+	st, err := os.Stat(filepath.Join(dir, name))
+	return err == nil && st.IsDir()
 }
 
 // Within: path is dir or inside it (ignoring case, as FAT does).
@@ -208,9 +228,13 @@ func Within(path, dir string) bool {
 // skipped as there already nor written over the other.
 func placeOnDrive(d *drive.Drive, items []transfer.Item) {
 	taken := make(layout.Taken)
-	if entries, err := os.ReadDir(d.Music); err == nil {
-		for _, e := range entries {
-			taken.Add(e.Name())
+	read := map[string]bool{}
+	for _, up := range append([]string{""}, parents(items)...) { // a Nested player's artist folders too
+		if entries, err := os.ReadDir(filepath.Join(d.Music, up)); err == nil && !read[up] {
+			read[up] = true
+			for _, e := range entries {
+				taken.Add(path.Join(up, e.Name()))
+			}
 		}
 	}
 	for _, it := range items {
@@ -226,10 +250,25 @@ func placeOnDrive(d *drive.Drive, items []transfer.Item) {
 	}
 }
 
+// parents lists the artist folders of the items' "Artist/Album" folders.
+func parents(items []transfer.Item) []string {
+	var up []string
+	for _, it := range items {
+		if i := strings.LastIndex(it.Album.Dir, "/"); i > 0 {
+			up = append(up, it.Album.Dir[:i])
+		}
+	}
+	return up
+}
+
 // showPlan prints what add will do, and returns what it will write, the bytes
 // that needs, and how many of the albums are already on the drive.
 func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, existing drive.Existing, terms Terms) ([]transfer.Item, int64, int) {
 	say("Drive: %s (%s free)\n", d.Root, Size(int64(d.Free))) //nolint:gosec // free space fits
+	if d.Profile.Unconfirmed {
+		say("Note: adding albums for the %s hasn't been tried on one yet: check the first album on the player before adding the rest.\n",
+			d.Profile.Name)
+	}
 	for _, w := range d.Warnings {
 		say("Warning: %s. If the %s doesn't find the albums, see \"If something goes wrong\" in the guide "+
 			"\"Add albums to your JB7\".\n", w, d.Profile.Name)
@@ -281,7 +320,7 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 		old := false // an id file the player can't read, from an older version
 		for _, dir := range there {
 			note := ""
-			if _, err := os.Lstat(filepath.Join(d.Music, dir, d.Profile.IDFile)); err == nil && !IDFilesReadable(d) {
+			if _, err := os.Lstat(filepath.Join(d.Music, dir, d.Profile.IDFile)); err == nil && d.Profile.IDFile != "" && !IDFilesReadable(d) {
 				note, old = "  (has an "+terms.details(d.Profile.IDFile)+")", true
 			}
 			say("  %s%s\n", dir, note)

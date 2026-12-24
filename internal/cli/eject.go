@@ -7,12 +7,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/moon127/brennan-toolkit/internal/device"
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
 )
 
 func newEjectCmd() *cobra.Command {
-	return &cobra.Command{
+	var player string
+	cmd := &cobra.Command{
 		Use:   "eject DRIVE",
 		Short: "Tidy up a JB7 drive and eject it, ready to unplug",
 		Long: "Eject removes the hidden files computers leave on a JB7 drive (such as .DS_Store and ._ files),\n" +
@@ -21,14 +21,20 @@ func newEjectCmd() *cobra.Command {
 		Example: "  brennan eject /Volumes/JB7STICK\n      (Windows: brennan eject E:\\)",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runEject(cmd.Context(), args[0], cmd.OutOrStdout(), cmd.ErrOrStderr())
+			return runEject(cmd.Context(), args[0], player, cmd.OutOrStdout(), cmd.ErrOrStderr())
 		},
 	}
+	cmd.Flags().StringVar(&player, "device", "jb7", deviceHelp)
+	return cmd
 }
 
-func runEject(ctx context.Context, path string, stdout, stderr io.Writer) error {
+func runEject(ctx context.Context, path, player string, stdout, stderr io.Writer) error {
+	p, err := deviceFlag(player)
+	if err != nil {
+		return err
+	}
 	warn := func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, format, a...) }
-	session, err := pipeline.Open(path, device.JB7(), true, warn)
+	session, err := pipeline.Open(path, p, true, warn)
 	if err != nil {
 		return err
 	}

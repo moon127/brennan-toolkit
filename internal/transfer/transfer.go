@@ -88,7 +88,8 @@ func (o Options) target(t *library.Track, p device.Profile) (tg encode.Target, c
 	// Judged by what's inside, not only the name: an ".mp3" holding AAC is converted.
 	plays := p.Plays(ext) && map[string]bool{".mp3": t.Info.Codec == "mp3",
 		".wav":  cdWAV(t.Info.Codec, t.Info.SampleRate, t.Info.Channels),
-		".flac": t.Info.Codec == "flac"}[ext] // for a player that plays FLAC (D53)
+		".flac": t.Info.Codec == "flac", // for a player that plays FLAC (D53)
+		".m4a":  t.Info.Codec == "aac" || t.Info.Codec == "alac"}[ext]
 	mp3 := encode.Target{Format: encode.MP3, Bitrate: o.Bitrate}
 	cd := encode.Target{Format: encode.CDWAV}
 	switch {
@@ -105,6 +106,9 @@ func (o Options) target(t *library.Track, p device.Profile) (tg encode.Target, c
 	case o.As == AsAuto:
 		return mp3, true, true
 	case o.As == AsWAV:
+		return cd, true, true
+	case o.As == AsBest && t.Info.Lossless() && p.Lossless == string(encode.FLAC) && !encode.KeepsExactly(t.Info):
+		// Floating-point or 32-bit audio, which FLAC can't hold exactly: CD-quality WAV, dithered.
 		return cd, true, true
 	case o.As == AsBest && t.Info.Lossless() && p.Lossless != "":
 		return encode.Target{Format: encode.Format(p.Lossless)}, true, true
@@ -185,8 +189,8 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 		}
 		parts := kept.Parts()
 		for i, part := range parts {
-			dir := dirs.ClaimDir(p.AlbumDir(device.Album{Artist: a.Artist, Title: a.Title,
-				Compilation: a.Compilation, Disc: part.Disc, Suffix: cmp.Or(a.Suffix, opt.Suffix)}))
+			dir := dirs.ClaimDir(strings.Join(p.AlbumPath(device.Album{Artist: a.Artist, Title: a.Title,
+				Compilation: a.Compilation, Disc: part.Disc, Suffix: cmp.Or(a.Suffix, opt.Suffix)}), "/"))
 			fs, conv := files(a, part, p, opt)
 			in, kept := info(a, part, len(parts), p, opt)
 			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir, Info: in, Files: fs}, Convert: conv,
@@ -339,7 +343,7 @@ func files(a *library.Album, part library.Part, p device.Profile, opt Options) (
 			conv = append(conv, Convert{File: i, Track: t, Target: tg})
 		}
 		name := taken.ClaimFile(p.TrackFile(device.Track{Title: t.Title(), Artist: t.Artist(), Number: i + 1,
-			Compilation: a.Compilation, Numbered: opt.Numbered, Ext: ext}))
+			Compilation: a.Compilation, Numbered: opt.Numbered, Ext: ext, Total: len(part.Tracks)}))
 		out = append(out, drive.File{Source: t.Path, Name: name, Size: outSize(t, tg, convert)})
 	}
 	return out, conv

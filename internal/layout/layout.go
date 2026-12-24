@@ -171,8 +171,14 @@ func (t Taken) ClaimDir(dir string) string { return t.Claim(dir, "") }
 // Claim returns name+"."+ext (or name, when ext is empty) if it's free, or else
 // the first free "name (2).ext", "name (3).ext", ..., and records it. So two
 // tracks called "Intro" never overwrite each other. name is finished first
-// (see Finish), so the result is always a usable name.
+// (see Finish), so the result is always a usable name. A name with "/" in it
+// ("Artist/Album", a Nested player's folders) is claimed in its last part:
+// only that is finished, cut to fit and marked.
 func (t Taken) Claim(name, ext string) string {
+	up := ""
+	if i := strings.LastIndexByte(name, '/'); i >= 0 {
+		up, name = name[:i+1], name[i+1:]
+	}
 	name = Finish(name, "")
 	dot := ""
 	if ext != "" {
@@ -183,7 +189,7 @@ func (t Taken) Claim(name, ext string) string {
 		if n > 1 {
 			mark = " (" + strconv.Itoa(n) + ")"
 		}
-		candidate := Fit(name, MaxNameUnits-Units(mark+dot)) + mark + dot
+		candidate := up + Fit(name, MaxNameUnits-Units(mark+dot)) + mark + dot
 		if !t[key(candidate)] {
 			t[key(candidate)] = true
 			return candidate

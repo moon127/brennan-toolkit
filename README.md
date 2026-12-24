@@ -3,8 +3,9 @@
 # Brennan Toolkit
 
 Get your music onto a **Brennan JB7** in the right format, folder layout and play
-order: from Apple Music/iTunes, VinylStudio or any folder of albums. Support for
-Brennan's later **B2, B3 and BB1** players is planned. One download for Windows,
+order: from Apple Music/iTunes, VinylStudio or any folder of albums. For Brennan's
+later **B2, B3, B3+ and BB1** players, the command line can already write their
+layout, though it hasn't been tried on one yet. One download for Windows,
 macOS or Linux, with nothing else to install.
 
 Pick your albums in the app (or from the command line), plug in a USB drive, and
@@ -38,7 +39,7 @@ for Mac, Windows or Linux, and see [how to install it](docs/INSTALL.md). Then
 - [Building from source](docs/dev/DEVELOPMENT.md), and the [project plan](plan.md) for contributors
 
 **Unofficial.** Brennan Toolkit is a community project. It isn't made by, endorsed
-by or affiliated with Brennan. "Brennan", "JB7", "B2", "B3" and "BB1" are used
+by or affiliated with Brennan. "Brennan", "JB7", "B2", "B3", "B3+" and "BB1" are used
 only to say which players it works with.
 
 ## Licence

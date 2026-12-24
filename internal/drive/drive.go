@@ -42,6 +42,14 @@ var (
 	ErrUnknownFormat = errors.New("can't tell how the drive is formatted")
 	// ErrInsideMusic: the path given is inside the music folder, not the drive.
 	ErrInsideMusic = errors.New("that's inside the drive's music folder")
+	// ErrNotTop: the player's music folder isn't there yet, so the toolkit will
+	// make it, but the path given isn't the drive itself.
+	ErrNotTop = errors.New("that's a folder on the drive, not the drive itself")
+	// ErrOtherPlayer: the drive holds another kind of Brennan backup (a JB7's
+	// hardfi), and the two shouldn't be mixed on one drive.
+	ErrOtherPlayer = errors.New("the drive holds a JB7 backup (a hardfi folder)")
+	// ErrInTheWay: a file has the name of a folder the toolkit would make.
+	ErrInTheWay = errors.New("a file is in the way")
 	// ErrExists: the album is already on the drive, and Options.Existing is Stop.
 	ErrExists = errors.New("album already on the drive")
 )
@@ -69,6 +77,10 @@ type Drive struct {
 	// a FAT long-name entry, which a LongNamesOnly player needs to find it
 	// (plan §2.0). From ShortNamesGetLongEntries.
 	ShortNamesLong bool
+	// MakeMusic: the music folder isn't there yet, and the profile lets the
+	// toolkit make it (device.Profile.MakeMusicDir); the first album written
+	// makes it. Nothing is made before then (a dry run makes nothing).
+	MakeMusic bool
 	// Warnings are worth showing before writing, but don't stop it: for
 	// example, the player's folders look as if a computer made them.
 	Warnings []string
@@ -102,15 +114,26 @@ func Open(path string, p device.Profile) (*Drive, error) {
 		root = rootOf(abs, p.MusicDir) // given a folder of the music path, not the drive
 	}
 	music := p.MusicPath(root)
+	makeMusic := false
 	if st, err := os.Stat(music); err != nil || !st.IsDir() {
 		for dir := filepath.Dir(abs); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 			if st, err := os.Stat(p.MusicPath(dir)); err == nil && st.IsDir() && strings.HasPrefix(abs, p.MusicPath(dir)) {
 				return nil, fmt.Errorf("%s: %w; give the drive itself (%s)", path, ErrInsideMusic, dir)
 			}
 		}
-		return nil, fmt.Errorf("%s: %w (%s)", root, ErrNoMusicDir, filepath.Join(p.MusicDir...))
+		if !p.MakeMusicDir {
+			return nil, fmt.Errorf("%s: %w (%s)", root, ErrNoMusicDir, filepath.Join(p.MusicDir...))
+		}
+		if err := canMakeMusic(root, music, p); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		makeMusic = true
 	}
-	format, free, err := volume(music)
+	at := music
+	if makeMusic {
+		at = root
+	}
+	format, free, err := volume(at)
 	if err != nil {
 		return nil, fmt.Errorf("%s: can't read the drive's format: %w", root, err)
 	}
@@ -125,12 +148,46 @@ func Open(path string, p device.Profile) (*Drive, error) {
 	// (A music folder that's a link to another drive isn't the player's.)
 	if a, err := volumeOf(root); err != nil {
 		return nil, fmt.Errorf("%s: can't read the drive: %w", root, err)
-	} else if b, err := volumeOf(music); err != nil || a != b {
+	} else if b, err := volumeOf(at); err != nil || a != b {
 		return nil, fmt.Errorf("%s: %w (%s is on another drive)", root, ErrNoMusicDir, filepath.Join(p.MusicDir...))
 	}
-	d := &Drive{Root: root, Music: music, Format: format, Free: free, Profile: p, ShortNamesLong: shortNamesLongAt(music)}
-	d.Warnings = madeByComputer(root, p.MusicDir)
+	d := &Drive{Root: root, Music: music, Format: format, Free: free, Profile: p, ShortNamesLong: shortNamesLongAt(at),
+		MakeMusic: makeMusic}
+	if !p.MakeMusicDir {
+		d.Warnings = madeByComputer(root, p.MusicDir)
+	}
 	return d, nil
+}
+
+// canMakeMusic says whether the toolkit may make the profile's music folder at
+// root: root must be the drive itself (a folder on it would get a music folder
+// the player never looks in), no file may be in the way, and the drive mustn't
+// already hold a JB7 backup (Brennan: don't mix the two on one drive).
+func canMakeMusic(root, music string, p device.Profile) error {
+	if up := filepath.Dir(root); up != root {
+		a, errA := volumeOf(root)
+		b, errB := volumeOf(up)
+		if errA != nil {
+			return errA
+		}
+		if errB == nil && a == b {
+			return ErrNotTop
+		}
+	}
+	if st, err := os.Stat(filepath.Join(root, "hardfi")); err == nil && st.IsDir() {
+		return ErrOtherPlayer
+	}
+	dir := root
+	for _, part := range p.MusicDir {
+		dir = filepath.Join(dir, part)
+		if st, err := os.Stat(dir); err == nil && !st.IsDir() {
+			return fmt.Errorf("%w: %s, where the %s's folder %s goes", ErrInTheWay, dir, p.Name, filepath.Join(p.MusicDir...))
+		}
+	}
+	if music != dir {
+		return fmt.Errorf("drive: the music path %s isn't %s", music, dir)
+	}
+	return nil
 }
 
 // rootOf: the drive root, when abs is a folder of the music path (matched from
@@ -270,10 +327,11 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	if err := checkName(a.Dir); err != nil {
+	parts, err := d.dirParts(a.Dir)
+	if err != nil {
 		return 0, err
 	}
-	dir := filepath.Join(d.Music, a.Dir)
+	dir := filepath.Join(d.Music, filepath.Join(parts...))
 	result := Written
 	if st, err := os.Lstat(dir); err == nil {
 		switch {
@@ -288,18 +346,60 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return 0, err
 	}
-	tmp := filepath.Join(d.Music, Unfinished)
+	var madeMusic []string // the music path's folders made for this album, deepest first
+	if d.MakeMusic {
+		at := d.Root
+		for _, part := range d.Profile.MusicDir {
+			at = filepath.Join(at, part)
+			if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
+				madeMusic = append([]string{at}, madeMusic...)
+			}
+		}
+		if err := os.MkdirAll(d.Music, 0o755); err != nil {
+			return 0, fmt.Errorf("can't make the %s's folder %s: %w", d.Profile.Name, d.Music, err)
+		}
+		d.MakeMusic = false
+	}
+	parent, made := filepath.Dir(dir), false // a Nested player's artist folder
+	if parent != d.Music {
+		if _, err := os.Lstat(parent); errors.Is(err, fs.ErrNotExist) {
+			if err := os.Mkdir(parent, 0o755); err != nil {
+				return 0, err
+			}
+			made = true
+		}
+	}
+	// Folders made for this album go again if it fails (only while empty).
+	unmake := func(err error) error {
+		var dirs []string
+		if made {
+			dirs = append(dirs, parent)
+		}
+		for i, dir := range append(dirs, madeMusic...) {
+			if rmErr := os.Remove(dir); rmErr != nil && !errors.Is(rmErr, fs.ErrNotExist) {
+				if i == 0 && made {
+					err = fmt.Errorf("%w (and the empty folder %s couldn't be removed: %w)", err, dir, rmErr)
+				}
+				break
+			}
+			if dir == d.Music {
+				d.MakeMusic = true
+			}
+		}
+		return err
+	}
+	tmp := filepath.Join(d.work(), Unfinished)
 	if err := os.RemoveAll(tmp); err != nil {
-		return 0, fmt.Errorf("can't remove %s, left by an earlier run: %w", tmp, err)
+		return 0, unmake(fmt.Errorf("can't remove %s, left by an earlier run: %w", tmp, err))
 	}
 	if err := os.Mkdir(tmp, 0o755); err != nil {
-		return 0, err
+		return 0, unmake(err)
 	}
 	if err := d.write(ctx, tmp, a, opt); err != nil {
 		if rmErr := os.RemoveAll(tmp); rmErr != nil {
-			err = fmt.Errorf("%w (and the unfinished copy in %s couldn't be removed: %w)", err, tmp, rmErr)
+			return 0, fmt.Errorf("%w (and the unfinished copy in %s couldn't be removed: %w)", err, tmp, rmErr)
 		}
-		return 0, err
+		return 0, unmake(err)
 	}
 	if result == Replaced {
 		if err := os.RemoveAll(dir); err != nil {
@@ -312,19 +412,62 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 		if result == Replaced {
 			old = " (the old copy was already removed)"
 		}
-		return 0, fmt.Errorf("%w: the new copy is complete in %s, but couldn't be renamed to %s%s: %w",
-			ErrSwap, tmp, a.Dir, old, err)
+		return 0, unmake(fmt.Errorf("%w: the new copy is complete in %s, but couldn't be renamed to %s%s: %w",
+			ErrSwap, tmp, a.Dir, old, err))
 	}
-	for _, name := range []string{Unfinished, a.Dir} {
-		if err := removeDouble(d.Music, name); err != nil {
+	if err := removeDouble(d.work(), Unfinished); err != nil {
+		return 0, err
+	}
+	at := d.Music
+	for _, name := range parts {
+		if err := removeDouble(at, name); err != nil {
 			return 0, err
 		}
+		at = filepath.Join(at, name)
 	}
 	return result, nil
 }
 
+// Anchor is a folder on the drive that's there now: the music folder, or the
+// drive's top while the music folder is still to be made (MakeMusic). Locks,
+// free space and ejecting go by it.
+func (d *Drive) Anchor() string {
+	if d.MakeMusic {
+		return d.Root
+	}
+	return d.Music
+}
+
+// work is the folder the Unfinished folder goes in: the music folder, or for
+// a Nested player the folder above it (b2Export), so the player's import, which
+// reads music's folders as artists, never sees an album half written.
+func (d *Drive) work() string {
+	if d.Profile.Nested && len(d.Profile.MusicDir) > 1 {
+		return filepath.Dir(d.Music)
+	}
+	return d.Music
+}
+
+// dirParts splits an album's folder ("Artist   Album", or "Artist/Album" for a
+// Nested player) into its names, each checked.
+func (d *Drive) dirParts(dir string) ([]string, error) {
+	parts := []string{dir}
+	if d.Profile.Nested {
+		parts = strings.Split(dir, "/")
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("drive: bad album folder %q: give Artist/Album", dir)
+		}
+	}
+	for _, name := range parts {
+		if err := checkName(name); err != nil {
+			return nil, err
+		}
+	}
+	return parts, nil
+}
+
 func (d *Drive) write(ctx context.Context, dir string, a Album, opt Options) error {
-	if err := removeDouble(d.Music, Unfinished); err != nil {
+	if err := removeDouble(d.work(), Unfinished); err != nil {
 		return err
 	}
 	want := map[string]bool{}
@@ -396,11 +539,15 @@ func tidy(dir string, want map[string]bool) error {
 // Two different suffixes ("[CD]" and "[DL]") are told apart: they're kept as
 // different copies of an album.
 func (d *Drive) Find(a Album) string {
-	entries, err := os.ReadDir(d.Music)
+	up, own := "", a.Dir // a Nested player's album is looked for in its artist folder
+	if i := strings.LastIndex(a.Dir, "/"); i >= 0 && d.Profile.Nested {
+		up, own = a.Dir[:i+1], a.Dir[i+1:]
+	}
+	entries, err := os.ReadDir(filepath.Join(d.Music, up))
 	if err != nil {
 		return ""
 	}
-	base, suffix := splitName(a.Dir)
+	base, suffix := splitName(own)
 	for _, e := range entries {
 		name := e.Name()
 		if !e.IsDir() {
@@ -410,8 +557,8 @@ func (d *Drive) Find(a Album) string {
 		// own, as in "Live (1999)").
 		for _, n := range []string{name, numberMark.ReplaceAllString(name, "")} {
 			if b, s := splitName(n); strings.EqualFold(b, base) && (s == "" || suffix == "" || strings.EqualFold(s, suffix)) {
-				if d.Holds(name, a) {
-					return name
+				if d.Holds(up+name, a) {
+					return up + name
 				}
 				break
 			}
@@ -449,9 +596,23 @@ func (d *Drive) Holds(dir string, a Album) bool {
 			return true
 		}
 	}
+	// With no info files, a track there in another format counts too ("01
+	// Hunter.flac" for "01 Hunter.mp3"): the album was added before as
+	// something else.
+	stems := map[string]bool{}
+	if d.Profile.IDFile == "" {
+		if entries, err := os.ReadDir(path); err == nil {
+			for _, e := range entries {
+				if e.Type().IsRegular() {
+					stems[strings.ToLower(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))] = true
+				}
+			}
+		}
+	}
 	there := 0
 	for _, f := range a.Files {
-		if st, err := os.Lstat(filepath.Join(path, f.Name)); err == nil && st.Mode().IsRegular() {
+		if st, err := os.Lstat(filepath.Join(path, f.Name)); (err == nil && st.Mode().IsRegular()) ||
+			stems[strings.ToLower(strings.TrimSuffix(f.Name, filepath.Ext(f.Name)))] {
 			there++
 		}
 	}

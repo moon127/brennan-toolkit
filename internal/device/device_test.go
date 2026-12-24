@@ -283,3 +283,58 @@ func TestInfoLine(t *testing.T) {
 		}
 	}
 }
+
+func TestB2Names(t *testing.T) {
+	p := B2()
+	if got, ok := ByID("b2"); !ok || got.Name != p.Name || !p.Plays(".FLAC") || !p.Plays("m4a") || p.Plays("aiff") || p.IDFile != "" || p.Paced {
+		t.Fatalf("profile %+v", got)
+	}
+	for _, c := range []struct {
+		a    Album
+		want []string
+	}{
+		{Album{Artist: "Dido", Title: "No Angel"}, []string{"Dido", "No Angel"}},
+		{Album{Artist: "Dido", Title: "Life for Rent", Compilation: true}, []string{"Various Artists", "Life for Rent"}},
+		{Album{Artist: "The Beatles", Title: "The Beatles", Disc: 2}, []string{"The Beatles", "The Beatles (Disc 2)"}},
+		{Album{Artist: "Sigur Rós", Title: "Ágætis byrjun_", Suffix: "[DL]"}, []string{"Sigur Rós", "Ágætis byrjun_ [DL]"}},
+		{Album{Artist: "AC/DC", Title: "Back in Black?"}, []string{"ACDC", "Back in Black"}},
+		{Album{}, []string{UnknownArtist, UnknownAlbum}},
+	} {
+		if got := p.AlbumPath(c.a); strings.Join(got, "|") != strings.Join(c.want, "|") {
+			t.Errorf("AlbumPath(%+v) = %q, want %q", c.a, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		tr   Track
+		want string
+	}{
+		{Track{Title: "Here With Me", Number: 1, Ext: "flac"}, "01 Here With Me.flac"},
+		{Track{Title: "intro", Ext: ".m4a"}, "01 intro.m4a"},
+		{Track{Title: "White Flag", Artist: "Dido", Number: 3, Compilation: true, Ext: "mp3"}, "03 Dido - White Flag.mp3"},
+		{Track{Title: "Last", Number: 100, Total: 100, Ext: "wav"}, "100 Last.wav"},
+		{Track{Title: "First", Number: 1, Total: 120, Ext: "wav"}, "001 First.wav"},
+	} {
+		if got := p.TrackFile(c.tr); got != c.want {
+			t.Errorf("TrackFile(%+v) = %q, want %q", c.tr, got, c.want)
+		}
+	}
+	// Names fit in 175 characters, with room for a " (2)" mark.
+	long := strings.Repeat("Long Title ", 40)
+	// (An artist folder needs no room for one: its albums share it.)
+	path := p.AlbumPath(Album{Artist: long, Title: long, Disc: 3})
+	if n := layout.Units(path[0]); n > 175 || n < 170 {
+		t.Errorf("artist folder: %d units: %q", n, path[0])
+	}
+	for _, name := range []string{path[1], p.TrackFile(Track{Title: long, Artist: long, Compilation: true, Number: 7, Ext: "flac"})} {
+		if n := layout.Units(name); n > 175-layout.MarkRoom {
+			t.Errorf("%d units: %q", n, name)
+		}
+	}
+	// The JB7 keeps two-digit numbers on a long album.
+	if got := JB7().TrackFile(Track{Title: "A", Number: 5, Total: 120, Numbered: true, Ext: "mp3"}); got != "05 A.mp3" {
+		t.Errorf("JB7: %q", got)
+	}
+	if d := p.AlbumPath(Album{Artist: "A", Title: long, Disc: 3})[1]; !strings.HasSuffix(d, " (Disc 3)") {
+		t.Errorf("the disc was cut: %q", d)
+	}
+}

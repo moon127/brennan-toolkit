@@ -250,3 +250,24 @@ func TestASCII(t *testing.T) {
 		t.Errorf("ASCII with no stand-in = %q", got)
 	}
 }
+
+// A Nested player's "Artist/Album" is claimed in its album part only.
+func TestClaimPath(t *testing.T) {
+	taken := make(Taken)
+	long := strings.Repeat("a", 250)
+	if got := taken.ClaimDir("Dido/No Angel"); got != "Dido/No Angel" {
+		t.Errorf("%q", got)
+	}
+	if got := taken.ClaimDir("dido/no angel"); got != "dido/no angel (2)" {
+		t.Errorf("%q", got)
+	}
+	if got := taken.ClaimDir("Cher/No Angel"); got != "Cher/No Angel" {
+		t.Errorf("another artist: %q", got)
+	}
+	if got := taken.ClaimDir(long + "/" + long); got != long+"/"+long {
+		t.Errorf("each part is a name of its own: %q", got)
+	}
+	if got := taken.ClaimDir("Dido/.."); got != "Dido/Unknown" && !strings.HasPrefix(got, "Dido/") {
+		t.Errorf("%q", got)
+	}
+}

@@ -316,7 +316,8 @@ up to, so leave some room spare.
 > **Not yet tested on one of these players.** This follows Brennan's own guides
 > to their USB import; until it has been tried on a real player, check the first
 > album you add before adding the rest. It's in the command line only: the app
-> still adds to a JB7. `add` says so in its plan too.
+> still adds to a JB7. `add` says so in its plan too. For step-by-step
+> instructions, see [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md).
 
 With `--device b2`, `add` writes albums the way these players' own *Export*
 writes them, so the player reads them back with its USB import:

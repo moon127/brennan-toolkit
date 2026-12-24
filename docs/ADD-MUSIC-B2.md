@@ -14,7 +14,8 @@ the player.
 > [try one album first](#try-one-album-first) before adding the rest.
 
 Adding only reads the music on your computer: it never changes, moves or deletes
-it. Everything it writes goes onto the USB drive.
+it. Everything it writes goes onto the USB drive (or, if you add over your
+network, onto the player).
 
 These players play **FLAC**, **MP3**, **WAV** and **M4A** (the Music app's and
 iTunes' AAC and Apple Lossless files). Brennan Toolkit handles the rest:
@@ -38,7 +39,8 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)). To use
   the command line instead of the app, set up the `brennan` command too
   ([how](INSTALL.md#use-the-brennan-command-in-a-terminal)).
-- **A USB drive of 2 TB or less, formatted as FAT32**, with room for your
+- **A USB drive of 2 TB or less, formatted as FAT32** (not needed if you
+  [add over your network](#add-albums-over-your-network)), with room for your
   albums. An empty one is best. Not sure? Let your player format it, or see
   [Check the drive is FAT32](PREPARE-A-DRIVE.md#1-check-the-drive-is-fat32) (the
   rest of that page is for the JB7). More about drives is under
@@ -138,37 +140,39 @@ player you have. It helps everyone with one.
 > yet been run against a real player like this. Add one album first, and check it
 > on the player before adding the rest.
 
-Your player can share its music folder on your home network, so Brennan Toolkit
-can write albums straight onto it, with no USB drive and no import. Copying
+Your player can share its music folder on your home network (Brennan call this
+[NAS mode](GLOSSARY.md)), so your computer can open it like a drive, and Brennan
+Toolkit can write albums straight onto it, with no USB drive and no import. Copying
 over a home network can be slow, and the player's screen responds slowly while
 albums are being copied.
 
 **Before you start:**
 
-- the player and your computer on the same network (the player on Wi-Fi or a
-  network cable);
+- the player connected to your home Wi-Fi, like your computer (a guest Wi-Fi
+  network may keep them apart);
 - the player's network address, a number such as `192.168.1.50`. A BB1 shows
   it at the bottom left of its display. On another player, your router's list of
   connected devices shows it.
 
 1. **Turn on the player's NAS mode**: on the player, choose **Settings & Tools >
    Maintenance > Start NAS** (on a B2, **Settings > Maintenance > Start NAS**).
-   It says `NAS mode started`. You only need to do it once: NAS mode stays on
-   until you turn it off in the same menu (Brennan say a B2 or B3 restarts to
-   turn it on).
+   It says `NAS mode started`. It stays on until you turn it off, even if the
+   player is switched off (Brennan say a B2 or B3 restarts when you turn it on).
 2. **Connect to it from your computer.**
    - On a Mac: in Finder, choose **Go > Connect to Server**, type `smb://`, the
      player's address and `/music` (such as `smb://192.168.1.50/music`), and
-     click **Connect**. Choose **Registered User**, with the name `root` and the
-     password `brennan` (Brennan give these for the B2 and B3, and the BB1 uses
-     them too).
+     click **Connect**. Your Mac asks how to connect: choose **Registered User**
+     (not **Guest**, which the player refuses), type `root` for **Name** and
+     `brennan` for **Password**, and click **Connect**. Brennan give these for the
+     B2 and B3, and the BB1 uses them too. Tick **Remember this password in my
+     keychain** if you'd rather not type it next time.
    - On Windows: in File Explorer's address bar, type `\\`, the address and
      `\music` (such as `\\192.168.1.50\music`), and press Enter. Or click
      **Network** on the left and wait for the player to appear (as
-     `BRENNANB2` or `BRENNANB3`, for example), then open it. Give the same name
-     and password.
+     `BRENNANB2` or `BRENNANB3`, for example), then open it. When Windows asks,
+     type `root` and `brennan`, and tick **Remember my credentials**.
    - On Linux: in Files, choose **Other Locations** and connect to
-     `smb://192.168.1.50/music` the same way.
+     `smb://192.168.1.50/music`, with the same name and password.
 
    You'll see a folder for each artist on the player, and an empty one called
    `My Albums`.
@@ -176,7 +180,12 @@ albums are being copied.
    with two differences: for **Your player**, choose **Brennan B2, B3, B3+ or
    BB1: over the network (new, not yet tested)**; and for **4. Your player's
    network share**, click **Choose…** and pick the `music` share (on a Mac, it's
-   under **Locations**, as `music`). There's nothing to eject.
+   under **Locations**, as `music`). On Windows, type `\\192.168.1.50\music`
+   (your player's address) in the Choose… window's address bar and press Enter,
+   then choose that folder; or first map the share to a drive letter (in File
+   Explorer, right-click `music` and choose **Map network drive**) and choose the
+   letter. The first time, tick just one album, and
+   check it on the player after step 4 before adding the rest.
 
    ![The Add music screen with a B2, B3, B3+ or BB1 over the network chosen as the player](images/app-add-b2-share.png)
 
@@ -186,25 +195,39 @@ albums are being copied.
    brennan add "/Users/sam/Music/Dido/No Angel" --to /Volumes/music --device b2-share
    ```
 
-   On Windows, give the share as `\\192.168.1.50\music`, or as the letter it was
-   given if you mapped it to one.
-4. **On the player, choose Settings & Tools > Maintenance > Scan Disk** (on a
-   B2, **Scan Disk** is under **Settings**). The albums appear
-   only after the scan. Don't start one while albums are still being added.
+   On a Mac, the share is `/Volumes/music` once you've connected in Finder (or
+   `/Volumes/music-1`, if something else already took that name: `ls /Volumes`
+   shows it). On Windows, give the share as `\\192.168.1.50\music`, or as the
+   letter it was given if you mapped it to one. On Linux, give the folder you
+   mounted it on (see [Advanced](#advanced)).
+4. **When the app says** `Then, on the Brennan B2, B3, B3+ or BB1: Scan Disk…`,
+   every album is there. Now, on the player, choose **Settings & Tools >
+   Maintenance > Scan Disk** (on a B2, **Scan Disk** is under **Settings**), and
+   wait for it to finish. The albums appear only after the scan. Don't start one
+   while albums are still being added. (If nothing was added, because every
+   album was already there, the app says so instead, and there's nothing to
+   scan.)
 
 **It worked if** the album appears on the player under its artist after the
-scan, with its cover and tracks in order. Brennan Toolkit writes each album into
-a hidden folder first, and moves it into place only once it's whole, so if your
-network drops part-way, the player gets no half album: add again to finish. (The
-hidden folder may be left on the player until then: the next add removes it.)
+scan, with its cover and tracks in order. If your network drops part-way, the
+player never gets half an album: just add again, and it carries on (how, under
+[Advanced](#advanced)).
+
+**When you've finished:** on Windows, there's nothing to do; on a Mac, click the
+eject button beside `music` in Finder's sidebar. Then, if you won't add more for
+a while, turn NAS mode off: on a BB1, choose **Start NAS** again (the same item
+turns it off); on a B2 or B3, choose **Stop NAS**. While NAS mode is on,
+anyone on your home network who knows the standard name and password can change
+the player's music.
 
 The player also lists its empty `My Albums` folder as an artist, `My Albums [0]`,
 after a scan. That's the player's own folder: leave it.
 
 To change an album already on the player, add it again with **Albums already
-there** set to **Replace them with the new copy**, then restart the player and
-scan again (Brennan's advice after music on the player is deleted or renamed,
-which replacing does): there's no need to delete it on the player first. Take care: this deletes the player's own
+there** set to **Replace them with the new copy**. You don't need to delete it
+on the player first. Then restart the player and run **Scan Disk** (Brennan
+advise a restart whenever music on the player is deleted or renamed, which
+replacing does). Take care: this deletes the player's own
 copy of the album, even one it copied from a CD itself, and writes yours in its
 place. The list of what will be added says `deletes the player's own copy` beside
 each one.
@@ -219,9 +242,20 @@ each one.
   such as one on another computer or a NAS. Choose the player's share, which is
   called `music`.
 - **"Not connected" or "is the … music share connected?"** The player's share
-  isn't connected now: after the player or your computer has been switched off
-  or asleep, turn on NAS mode again and connect to it again (steps 1 and 2 of
+  isn't connected now, often after the player or your computer has been switched
+  off or asleep. Check NAS mode is on, and connect to it again (steps 1 and 2 of
   [Add albums over your network](#add-albums-over-your-network)).
+- **Your computer can't connect to the player** ("There was a problem
+  connecting to the server", or Windows "can't access"). Check that NAS mode is
+  on, that the address is the one the player shows now, that `/music` is at the
+  end, and that the computer and the player are on the same network (not a guest
+  Wi-Fi).
+- **It asks for the password again, or says it's wrong.** Choose **Registered
+  User**, not Guest, and type the name `root` and the password `brennan` in
+  lower case.
+- **The albums don't show on the player after adding over the network.** Run
+  **Scan Disk** again, once the app has finished (after replacing an album,
+  restart the player first).
 - **"That's a folder on the share, not the share itself".** Choose the `music`
   share itself, not an artist's folder in it: the player lists the folders at the
   top of the share as artists.
@@ -280,9 +314,12 @@ each one.
   The album it was writing isn't in `b2Export/music` yet, so the player won't
   import half of it. Add the same albums again (in the app, click **Add to my
   player** again; on the command line, run the same command): it carries on with
-  the albums that aren't there.
-- **Something's wrong with everything you added.** Nothing on the player changes
-  until you import. If the drive was empty before, plug it into your computer
+  the albums that aren't there. Over the network, the player gets no half album
+  either: add again to finish.
+- **Something's wrong with everything you added.** Over the network, there's no
+  import: the albums are already on the player, so delete the ones you added on
+  the player, then run **Scan Disk**. With a USB drive, nothing on the player
+  changes until you import. If the drive was empty before, plug it into your computer
   and delete the `b2Export` folder on it, and the drive is as it was. If it held an export from your
   player, delete only the album folders you added, inside `b2Export/music`, so
   you keep the player's own.
@@ -304,6 +341,27 @@ In the app, set **Albums already there** back to **Leave them as they are**
 afterwards: it remembers the choice.
 
 ## Advanced
+
+**Adding over the network: how a dropped connection is handled.** Each album is
+written into a folder at the top of the share,
+`.Brennan Toolkit unfinished album` and a code (hidden from the player and a
+Mac; Windows still shows it), and moved into place only once it's whole. If the
+network drops, that folder may be left on the player;
+a later add removes it once it's a day old. Two computers can add at once.
+
+**Adding over the network from Linux's command line.** Mount the share with
+your own user as its owner, so the files can be written (this needs the
+`cifs-utils` package), for example:
+
+```
+sudo mkdir -p /mnt/player
+sudo mount -t cifs //192.168.1.50/music /mnt/player -o username=root,password=brennan,uid=$(id -u),gid=$(id -g)
+brennan add "$HOME/Music/Dido/No Angel" --to /mnt/player --device b2-share
+```
+
+A share opened in Files works too, at
+`/run/user/1000/gvfs/smb-share:server=192.168.1.50,share=music` (`1000` being
+your user number, from `id -u`).
 
 **The drive.** It must be FAT32 (FAT16 works too), 2 TB or less, with the
 Master Boot Record (MBR) scheme. (On a Mac, Disk Utility asks for the scheme

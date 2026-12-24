@@ -179,13 +179,16 @@ albums are being copied.
 3. **Add albums with the app**, as in [step 2 above](#2-add-one-album-with-the-app),
    with two differences: for **Your player**, choose **Brennan B2, B3, B3+ or
    BB1: over the network (new, not yet tested)**; and for **4. Your player's
-   network share**, click **Choose…** and pick the `music` share (on a Mac, it's
-   under **Locations**, as `music`). On Windows, type `\\192.168.1.50\music`
-   (your player's address) in the Choose… window's address bar and press Enter,
-   then choose that folder; or first map the share to a drive letter (in File
-   Explorer, right-click `music` and choose **Map network drive**) and choose the
-   letter. The first time, tick just one album, and
-   check it on the player after step 4 before adding the rest.
+   network share**, click **Choose…** and pick the `music` share:
+   - on a Mac, it's under **Locations**, as `music`;
+   - on Windows, type `\\192.168.1.50\music` (your player's address) in the
+     Choose… window's address bar and press Enter, then choose that folder. Or
+     first map the share to a drive letter (in File Explorer, right-click `music`
+     and choose **Map network drive**), and choose the letter.
+
+   There's no **Eject the drive when done** box: wait for the Scan Disk message
+   in step 4 instead. The first time, tick just one album, and check it on the
+   player after step 4 before adding the rest.
 
    ![The Add music screen with a B2, B3, B3+ or BB1 over the network chosen as the player](images/app-add-b2-share.png)
 
@@ -195,11 +198,8 @@ albums are being copied.
    brennan add "/Users/sam/Music/Dido/No Angel" --to /Volumes/music --device b2-share
    ```
 
-   On a Mac, the share is `/Volumes/music` once you've connected in Finder (or
-   `/Volumes/music-1`, if something else already took that name: `ls /Volumes`
-   shows it). On Windows, give the share as `\\192.168.1.50\music`, or as the
-   letter it was given if you mapped it to one. On Linux, give the folder you
-   mounted it on (see [Advanced](#advanced)).
+   On Windows, give `\\192.168.1.50\music` or its drive letter. More about the
+   command line, and Linux, is under [Advanced](#advanced).
 4. **When the app says** `Then, on the Brennan B2, B3, B3+ or BB1: Scan Disk…`,
    every album is there. Now, on the player, choose **Settings & Tools >
    Maintenance > Scan Disk** (on a B2, **Scan Disk** is under **Settings**), and
@@ -234,6 +234,8 @@ each one.
 
 ## If something goes wrong
 
+### Over the network
+
 - **"That isn't a network share".** You chose the "over the network" player, but
   a folder on your computer or a USB drive. Connect to the player first (see
   [Add albums over your network](#add-albums-over-your-network)), then choose its
@@ -252,15 +254,20 @@ each one.
   Wi-Fi).
 - **It asks for the password again, or says it's wrong.** Choose **Registered
   User**, not Guest, and type the name `root` and the password `brennan` in
-  lower case.
+  lower case. On Windows, an old password saved for that address can cause this:
+  remove it in **Credential Manager** (search for it in the Start menu), under
+  **Windows Credentials**, then connect again.
 - **The albums don't show on the player after adding over the network.** Run
   **Scan Disk** again, once the app has finished (after replacing an album,
   restart the player first).
 - **"That's a folder on the share, not the share itself".** Choose the `music`
   share itself, not an artist's folder in it: the player lists the folders at the
   top of the share as artists.
+### With a USB drive
+
 - **"That's a network share, not a USB drive".** You chose the "USB drive"
   player, but the player's network share: choose the "over the network" player.
+
 - **The player lists `.Spotlight-V100` or `.fseventsd` beside `b2Export`.** A
   Mac makes these hidden folders on every drive it uses, and won't let them be
   removed while the drive is plugged into it. They're harmless: turn the knob
@@ -268,19 +275,10 @@ each one.
 - **An album shows twice on the player while the drive is plugged into it.**
   It's on the player and on the drive, and the player lists both. Unplug the
   drive and it shows once: the import copied the music onto the player.
-- **An artist called *My Albums* with no albums appears.** It may show after a
-  **Scan Disk**: it's an empty folder the player makes itself, not something
-  Brennan Toolkit added. You can ignore it.
-- **The album doesn't appear on the player.** Check the drive is FAT32, and that
+- **After an import, the album doesn't appear on the player.** Check the drive is FAT32, and that
   it has a `b2Export` folder at its top with `music` inside it. If it does,
   please [tell us](https://github.com/moon127/brennan-toolkit/issues), with your
   player's name.
-- **An album shows no cover.** When the album was added, the progress said why
-  (`no cover: …`). Put the album's cover in its folder on your computer as a
-  JPEG named `cover.jpg`: open the picture (in Preview on a Mac, or Paint on
-  Windows), choose **Export** or **Save As**, pick JPEG, and name it `cover`.
-  Then follow
-  [Change an album that's already on the player](#change-an-album-thats-already-on-the-player).
 - **Brennan Toolkit warns that the drive is over 2 TB, or set up with the
   GUID (GPT) scheme.** These players read drives of 2 TB or less, set up with
   the Master Boot Record (MBR) scheme. The albums are still added: if your
@@ -307,10 +305,25 @@ each one.
   add it again with **Tracks become** set to **Smallest: everything MP3** and
   **Albums already there** set to **Replace them with the new copy** (on the
   command line, `--as mp3 --existing replace`), then delete the album on the
-  player and import again. In the app, set those two back afterwards (**Best
+  player and import again (over the network, restart the player and run **Scan
+  Disk** instead). In the app, set those two back afterwards (**Best
   sound** and **Leave them as they are**): it remembers them.
-- **Adding stopped part-way** (you clicked **Stop** or pressed Ctrl-C, or the drive
-  was unplugged).
+
+### Either way
+
+- **An album shows no cover.** When the album was added, the progress said why
+  (`no cover: …`). Put the album's cover in its folder on your computer as a
+  JPEG named `cover.jpg`: open the picture (in Preview on a Mac, or Paint on
+  Windows), choose **Export** or **Save As**, pick JPEG, and name it `cover`.
+  Then follow
+  [Change an album that's already on the player](#change-an-album-thats-already-on-the-player)
+  (over the network, add it again with **Replace them with the new copy**, then
+  restart the player and run **Scan Disk**).
+- **An artist called *My Albums* with no albums appears.** It may show after a
+  **Scan Disk**: it's an empty folder the player makes itself, not something
+  Brennan Toolkit added. You can ignore it.
+- **Adding stopped part-way** (you clicked **Stop** or pressed Ctrl-C, the drive
+  was unplugged, or the network dropped).
   The album it was writing isn't in `b2Export/music` yet, so the player won't
   import half of it. Add the same albums again (in the app, click **Add to my
   player** again; on the command line, run the same command): it carries on with
@@ -349,6 +362,10 @@ Mac; Windows still shows it), and moved into place only once it's whole. If the
 network drops, that folder may be left on the player;
 a later add removes it once it's a day old. Two computers can add at once.
 
+**Adding over the network from the command line.** On a Mac, the share is
+`/Volumes/music` once you've connected in Finder, or `/Volumes/music-1` if
+something else already took that name (`ls /Volumes` shows it).
+
 **Adding over the network from Linux's command line.** Mount the share with
 your own user as its owner, so the files can be written (this needs the
 `cifs-utils` package), for example:
@@ -358,6 +375,12 @@ sudo mkdir -p /mnt/player
 sudo mount -t cifs //192.168.1.50/music /mnt/player -o username=root,password=brennan,uid=$(id -u),gid=$(id -g)
 brennan add "$HOME/Music/Dido/No Angel" --to /mnt/player --device b2-share
 ```
+
+If the mount fails with `Operation not supported` (error 95), add `,vers=2.0`
+after `gid=$(id -g)`. To mount the share each time the computer starts (in
+`/etc/fstab`), keep the name and password in a file of their own rather than in
+that line: see `man mount.cifs`, under `credentials`. There, give `uid=` and
+`gid=` as the numbers `id -u` and `id -g` print: `/etc/fstab` doesn't run commands.
 
 A share opened in Files works too, at
 `/run/user/1000/gvfs/smb-share:server=192.168.1.50,share=music` (`1000` being

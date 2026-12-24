@@ -589,14 +589,14 @@ func TestWriteAlbumStrayEntry(t *testing.T) {
 			}
 		}
 	}})
-	if err == nil || !strings.Contains(err.Error(), `unexpected "stray.txt"`) || d.Has(a.Dir) {
+	if err == nil || !strings.Contains(err.Error(), `wasn't written to it, "stray.txt"`) || strings.Contains(err.Error(), Unfinished) || d.Has(a.Dir) {
 		t.Errorf("err = %v", err)
 	}
 	if err := tidy(filepath.Join(d.Music, "nope"), nil); err == nil {
 		t.Error("tidy of a missing folder")
 	}
 	dir := t.TempDir()
-	if err := tidy(dir, map[string]bool{"x": true}); err == nil || !strings.Contains(err.Error(), "0 of 1") {
+	if err := tidy(dir, map[string]bool{"x": true}); err == nil || !strings.Contains(err.Error(), "only 0 of the 1 files") {
 		t.Errorf("missing file: %v", err)
 	}
 }

@@ -28,6 +28,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/moon127/brennan-toolkit/internal/device"
 )
 
@@ -517,7 +519,9 @@ func (d *Drive) write(ctx context.Context, dir string, a Album, opt Options) err
 	return tidy(dir, want)
 }
 
-// tidy checks the album folder holds exactly the files written: a "._" file
+// tidy checks the album folder holds exactly the files written (by name in
+// either Unicode form: macOS may give back an accented name written composed,
+// "é", decomposed, "e" and an accent): a "._" file
 // macOS made late (after its file was closed) is removed, as it would be a
 // stray entry (it lands after the tracks: each freed slot was reused), and
 // anything else unexpected fails the album.
@@ -526,21 +530,25 @@ func tidy(dir string, want map[string]bool) error {
 	if err != nil {
 		return err
 	}
-	found := 0
+	wanted := map[string]bool{}
+	for name := range want {
+		wanted[norm.NFC.String(name)] = true
+	}
+	found := map[string]bool{}
 	for _, e := range entries {
 		switch name := e.Name(); {
-		case want[name]:
-			found++
+		case wanted[norm.NFC.String(name)] && !found[norm.NFC.String(name)]:
+			found[norm.NFC.String(name)] = true
 		case strings.HasPrefix(name, "._") && !e.IsDir():
 			if err := os.Remove(filepath.Join(dir, name)); err != nil {
 				return fmt.Errorf("can't remove the macOS ._ file: %w", err)
 			}
 		default:
-			return fmt.Errorf("%s: unexpected %q in the album folder", dir, name)
+			return fmt.Errorf("the new album folder holds a file that wasn't written to it, %q", name)
 		}
 	}
-	if found != len(want) {
-		return fmt.Errorf("%s: %d of %d files are there", dir, found, len(want))
+	if len(found) != len(wanted) {
+		return fmt.Errorf("only %d of the %d files written are in the new album folder", len(found), len(wanted))
 	}
 	return nil
 }
@@ -569,7 +577,7 @@ func (d *Drive) Find(a Album) string {
 		// The name as it is, and without a " (n)" (which may be the album's
 		// own, as in "Live (1999)").
 		for _, n := range []string{name, numberMark.ReplaceAllString(name, "")} {
-			if b, s := splitName(n); strings.EqualFold(b, base) && (s == "" || suffix == "" || strings.EqualFold(s, suffix)) {
+			if b, s := splitName(n); sameName(b, base) && (s == "" || suffix == "" || sameName(s, suffix)) {
 				if d.Holds(up+name, a) {
 					return up + name
 				}
@@ -617,20 +625,29 @@ func (d *Drive) Holds(dir string, a Album) bool {
 		if entries, err := os.ReadDir(path); err == nil {
 			for _, e := range entries {
 				if e.Type().IsRegular() {
-					stems[strings.ToLower(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))] = true
+					stems[stem(e.Name())] = true
 				}
 			}
 		}
 	}
 	there := 0
 	for _, f := range a.Files {
-		if st, err := os.Lstat(filepath.Join(path, f.Name)); (err == nil && st.Mode().IsRegular()) ||
-			stems[strings.ToLower(strings.TrimSuffix(f.Name, filepath.Ext(f.Name)))] {
+		if st, err := os.Lstat(filepath.Join(path, f.Name)); (err == nil && st.Mode().IsRegular()) || stems[stem(f.Name)] {
 			there++
 		}
 	}
 	return there > 0 && there*2 >= len(a.Files)
 }
+
+// stem is a file's name without its extension, to compare: lower case, in
+// one Unicode form.
+func stem(name string) string {
+	return strings.ToLower(norm.NFC.String(strings.TrimSuffix(name, filepath.Ext(name))))
+}
+
+// sameName: two names are the same but for case and Unicode form (an accent
+// composed or not: macOS may give either back for a name on a FAT drive).
+func sameName(a, b string) bool { return strings.EqualFold(norm.NFC.String(a), norm.NFC.String(b)) }
 
 func firstLine(b []byte) string {
 	line, _, _ := strings.Cut(string(b), "\n")

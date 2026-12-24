@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/moon127/brennan-toolkit/internal/device"
 )
 
@@ -411,5 +413,44 @@ func TestPlistAndSchemes(t *testing.T) {
 		if got := macScheme(content); got != want {
 			t.Errorf("%s: %q", content, got)
 		}
+	}
+}
+
+// An accented name written composed ("é") may be read back decomposed ("e"
+// and an accent), as macOS can on a FAT drive: it's still the file written,
+// and an album already there is still found.
+func TestAccentsEitherWay(t *testing.T) {
+	composed, decomposed := "05 Sleepy Joe's Caf\u00e9.flac", "05 Sleepy Joe's Cafe\u0301.flac"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, decomposed), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := tidy(dir, map[string]bool{composed: true}); err != nil {
+		t.Errorf("tidy: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "05 Sleepy Joe's Cafe.flac"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := tidy(dir, map[string]bool{composed: true}); err == nil || !strings.Contains(err.Error(), "wasn't written") {
+		t.Errorf("a different name beside it: %v", err)
+	}
+
+	fakeFAT(t, "msdos", nil)
+	root := t.TempDir()
+	onOwnVolume(t, root)
+	d, err := Open(root, device.B2())
+	if err != nil {
+		t.Fatal(err)
+	}
+	album := filepath.Join(root, "b2Export", "music", "Bjo\u0308rk", "Debut [Cafe\u0301]")
+	if err := os.MkdirAll(album, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(album, "01 Human Behavio\u0301ur.mp3"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := Album{Dir: "Bj\u00f6rk/Debut [Caf\u00e9]", Files: []File{{Name: "01 Human Behavi\u00f3ur.flac"}}}
+	if got := d.Find(a); norm.NFC.String(got) != a.Dir {
+		t.Errorf("Find = %q", got)
 	}
 }

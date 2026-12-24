@@ -173,7 +173,8 @@ func driveError(path string, p device.Profile, err error) error {
 		return fmt.Errorf("%w.\nGive the drive itself, as a folder on the USB drive (not a link to another drive)", err)
 	case errors.Is(err, drive.ErrNoMusicDir) && hasFolder(path, "b2Export"):
 		return fmt.Errorf("%s has no %s folder, but holds a b2Export folder: it's a drive for a Brennan B2, B3, B3+ or BB1.\n"+
-			"To add albums for one of those, add --device b2. For the %s, use another drive", path, music, p.Name)
+			"To add albums for one of those, choose it as Your player in the app, or add --device b2 on the command line.\n"+
+			"For the %s, use another drive", path, music, p.Name)
 	case errors.Is(err, drive.ErrNoMusicDir):
 		return fmt.Errorf("%s has no %s folder made by the %s.\n"+
 			"The %s must make that folder itself: it can't use one a computer made. To get one, plug the\n"+

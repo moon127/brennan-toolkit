@@ -62,8 +62,10 @@ Applications). If your computer warns that it was downloaded from the internet
 and won't open it: on a Mac, open **System Settings → Privacy & Security** and
 click **Open Anyway**; on Windows, click **More info**, then **Run anyway**.
 
-Click **Add music to my JB7**. The screen has four parts, with the albums on the
-right:
+Click **Add music to my JB7**. At the top, **Your player** is **Brennan JB7**
+(for a B2, B3, B3+ or BB1, see
+[Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md) instead). The screen has
+four parts, with the albums on the right:
 
 ![The Add music screen: your music and its albums, the options, and your JB7 drive](images/app-add.png)
 

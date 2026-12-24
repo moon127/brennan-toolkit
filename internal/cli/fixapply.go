@@ -306,8 +306,8 @@ func undoRun(ctx context.Context, which string, yes bool, ffmpeg string, stdin i
 		say("The run of %s in %s has been put back already.\n", runTime(l), l.Root)
 		return nil
 	}
-	if pipeline.OnJB7(l.Root) {
-		return fmt.Errorf("%s is on a JB7 drive, and fix doesn't change the tags there", l.Root)
+	if d := pipeline.PlayerDrive(l.Root); d != "" {
+		return fmt.Errorf("%s is on %s, and fix doesn't change the tags there", l.Root, d)
 	}
 	files := 0
 	for _, f := range l.Files {

@@ -54,6 +54,12 @@ func TestScreenshots(t *testing.T) {
 	s.DriveInfo.SetText("14.2 GB free")
 	h.Window.Resize(fyne.NewSize(1100, 720))
 	shot(h.Window, "app-add.png")
+	s.Player.OnChanged = nil // no drive check: the drive here is made up
+	s.Player.SetSelected(labelOf(playerChoices, "b2"))
+	s.forPlayer()
+	s.Drive.SetText("/Volumes/STICK")
+	h.Window.Resize(fyne.NewSize(1100, 800)) // to show the drive's card whole
+	shot(h.Window, "app-add-b2.png")
 
 	test.Tap(button(s.Content, "Back"))
 	test.Tap(h.ShrinkButton)

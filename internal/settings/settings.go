@@ -45,10 +45,12 @@ type Fix struct {
 
 // Add is what the "Add music" task remembers (brennan add's options).
 type Add struct {
+	Device   string `json:"device,omitempty"`   // the player: jb7 (when empty) or b2
 	Library  string `json:"library,omitempty"`  // the music folder added from last
 	Drive    string `json:"drive,omitempty"`    // the drive used last: check it again before using it
 	Kind     string `json:"kind,omitempty"`     // library.Kind
-	As       string `json:"as,omitempty"`       // auto, best, mp3 or wav
+	As       string `json:"as,omitempty"`       // auto, best, mp3 or wav: for the JB7
+	B2As     string `json:"b2As,omitempty"`     // best or mp3: for a B2-family player
 	Bitrate  string `json:"bitrate,omitempty"`  // MP3 bit rate, such as "320k"
 	IDFiles  string `json:"idFiles,omitempty"`  // tags, musicbrainz or none
 	Existing string `json:"existing,omitempty"` // skip, replace or stop
@@ -88,8 +90,10 @@ func (s *Settings) clean() {
 		v  *string
 		ok []string
 	}{
+		{&s.Add.Device, []string{"jb7", "b2"}},
 		{&s.Add.Kind, kinds},
 		{&s.Add.As, []string{"auto", "best", "mp3", "wav"}},
+		{&s.Add.B2As, []string{"best", "mp3"}},
 		{&s.Add.Bitrate, bitrates},
 		{&s.Add.IDFiles, []string{"tags", "musicbrainz", "none"}},
 		{&s.Add.Existing, []string{"skip", "replace", "stop"}},

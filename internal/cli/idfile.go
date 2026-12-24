@@ -83,8 +83,8 @@ func runIDFile(ctx context.Context, dirs []string, f idfileFlags, stdin io.Reade
 		if abs, err := filepath.Abs(dir); err == nil {
 			dirs[i] = abs
 		}
-		if pipeline.OnJB7(dirs[i]) {
-			return fmt.Errorf("%s is on a JB7 drive: make id files in your music library on the computer, and add the albums from there", dir)
+		if d := pipeline.PlayerDrive(dirs[i]); d != "" {
+			return fmt.Errorf("%s is on %s: make id files in your music library on the computer, and add the albums from there", dir, d)
 		}
 	}
 	prober, _, err := startProber(ctx, f.ffmpeg)

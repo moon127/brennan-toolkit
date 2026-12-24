@@ -37,6 +37,16 @@ var (
 		{"Best sound: lossless as WAV", transfer.AsBest},
 		{"Smallest: everything MP3", transfer.AsMP3},
 	}
+	// b2AsChoices are a B2-family player's: it plays FLAC, so Best sound,
+	// keeping lossless music lossless, is the default.
+	b2AsChoices = []choice[transfer.As]{
+		{"Best sound: keep lossless as it is (recommended)", transfer.AsBest},
+		{"Smallest: everything MP3", transfer.AsMP3},
+	}
+	playerChoices = []choice[string]{
+		{"Brennan JB7", "jb7"},
+		{"Brennan B2, B3, B3+ or BB1 (not yet tested)", "b2"},
+	}
 	idChoices = []choice[pipeline.IDFiles]{
 		{"From the music's tags (recommended)", pipeline.IDFromTags},
 		{"Look them up on MusicBrainz", pipeline.IDFromMusicBrainz},
@@ -84,10 +94,18 @@ func labelOf[T comparable](cs []choice[T], v T) string {
 // defaultPause is the pause between tracks when none is chosen (as brennan add).
 const defaultPause = 500 * time.Millisecond
 
-// Add is the "Add music to my JB7" screen.
+// Add is the "Add music to my JB7" screen (or a B2-family player's).
 type Add struct {
-	asItem *widget.FormItem // Tracks become, whose hint follows the choice
-	form   *widget.Form     // the options, refreshed when that hint changes
+	asItem     *widget.FormItem // Tracks become, whose hint follows the choice
+	form       *widget.Form     // the options, refreshed when that hint changes
+	advanced   *widget.Form     // the Advanced options
+	drvCard    *widget.Card     // the drive's card, named for the player
+	remembered settings.Add     // what was remembered, with each player's Tracks become as last shown
+	shown      string           // the player the screen is set up for
+	ffmpegRow  fyne.CanvasObject
+
+	Player     *widget.Select // which Brennan the drive is for
+	PlayerNote *widget.Label  // said when its rules haven't been tried on one
 
 	Source, Drive   *widget.Label
 	DriveInfo       *widget.Label // its free space, once checked
@@ -125,6 +143,7 @@ type Add struct {
 func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s := &Add{w: w, env: env, back: back, Picked: map[*library.Album]bool{}}
 	saved := loadSettings(env, w)
+	s.remembered = saved.Add
 
 	s.Source = widget.NewLabel(cmpOr(saved.Add.Library, "No folder chosen"))
 	s.Source.Wrapping = fyne.TextWrapBreak
@@ -145,13 +164,8 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	// Every choice may make MP3s, so the quality always applies. The hint under
 	// the choice says what it costs, which its short label can't.
 	s.asItem = widget.NewFormItem("Tracks become", nil)
-	s.As = widget.NewSelect(labels(asChoices), func(string) { s.asHint() })
+	s.As = widget.NewSelect(nil, func(string) { s.asHint() })
 	s.asItem.Widget = s.As
-	as := transfer.As(saved.Add.As)
-	if as == transfer.AsWAV { // the app's old "All CD-quality WAV": the nearest is Best sound
-		as = transfer.AsBest
-	}
-	s.As.SetSelected(labelOf(asChoices, as))
 	var rates []string
 	for _, n := range encode.Bitrates {
 		rates = append(rates, strconv.Itoa(n)+"k")
@@ -183,33 +197,41 @@ func newAdd(w fyne.Window, env Env, back func()) *Add {
 	s.Drive.Wrapping = fyne.TextWrapBreak
 	s.DriveInfo = widget.NewLabel("")
 	s.ChooseDrive = widget.NewButton("Choose…", func() {
-		s.choose("Choose your JB7's USB drive", s.Drive, func() { s.checkDrive(false) })
+		s.choose("Choose your "+s.shortName()+"'s USB drive", s.Drive, func() { s.checkDrive(false) })
 	})
-	s.Go = widget.NewButton("Add to my JB7", s.start)
+	s.Go = widget.NewButton("", s.start)
 	s.Go.Importance = widget.HighImportance
+	s.PlayerNote = widget.NewLabel("Brennan Toolkit hasn't been tried on one of these players yet: add one album first, " +
+		"and check it on the player before adding the rest.")
+	s.PlayerNote.Wrapping = fyne.TextWrapWord
+	s.Player = widget.NewSelect(labels(playerChoices), nil)
+	s.Player.SetSelected(labelOf(playerChoices, saved.Add.Device))
 
 	music := widget.NewCard("1. Your music", "The folder your albums are in",
 		container.NewVBox(row(s.Source, s.ChooseSource), widget.NewForm(widget.NewFormItem("Its folders are", s.Kind)), s.Look, s.Progress))
 	albums := widget.NewCard("2. Albums", "Tick the albums to add",
 		container.NewBorder(container.NewVBox(container.NewHBox(s.All, s.None), s.Count), nil, nil, nil, s.Albums))
-	advanced := widget.NewAccordion(widget.NewAccordionItem("Advanced", widget.NewForm(
-		widget.NewFormItem("Pause between tracks (seconds)", s.Pause),
-		widget.NewFormItem("", s.Numbered),
-		widget.NewFormItem("ffmpeg", container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)),
-	)))
-	s.form = widget.NewForm(s.asItem, widget.NewFormItem("MP3 quality", s.Bitrate))
-	// Album details are the JB7's id files, which it can't read when written
-	// from macOS or Windows (D55): no choice to offer there.
-	if pipeline.IDFilesReadable(&drive.Drive{Profile: device.JB7(), ShortNamesLong: drive.ShortNamesGetLongEntries}) {
-		s.form.Append("Album details", s.IDFiles)
-	}
-	s.form.Append("Albums already there", s.Existing)
-	s.form.Append("Folder name ending", s.Suffix)
-	s.asHint()
+	s.advanced = widget.NewForm()
+	advanced := widget.NewAccordion(widget.NewAccordionItem("Advanced", s.advanced))
+	s.form = widget.NewForm()
 	options := widget.NewCard("3. Options", "", container.NewVBox(s.form, advanced))
-	drv := widget.NewCard("4. Your JB7 drive", "The USB drive the JB7 made a music folder on",
-		container.NewVBox(row(s.Drive, s.ChooseDrive), s.DriveInfo))
-	left := container.NewVScroll(container.NewVBox(music, options, drv))
+	s.drvCard = widget.NewCard("", "", container.NewVBox(row(s.Drive, s.ChooseDrive), s.DriveInfo))
+	player := container.NewVBox(widget.NewForm(widget.NewFormItem("Your player", s.Player)), s.PlayerNote)
+	s.ffmpegRow = container.NewBorder(nil, nil, nil, s.ChooseFFmpeg, s.FFmpeg)
+	s.forPlayer()
+	s.Player.OnChanged = func(string) {
+		s.forPlayer()
+		id := s.profile().ID
+		if s.env.Settings != nil { // remembered at once, unless the file can't be read (it's said as the screen opens)
+			if _, err := s.env.Settings.Load(); err == nil {
+				saveSettings(s.env, s.w, func(saved *settings.Settings) { saved.Add.Device = id })
+			}
+		}
+		if filepath.IsAbs(s.Drive.Text) {
+			s.checkDrive(true) // is it still usable, for this player?
+		}
+	}
+	left := container.NewVScroll(container.NewVBox(player, music, options, s.drvCard))
 	backButton := widget.NewButton("Back", func() {
 		if s.scanning != nil {
 			s.scanning() // no need to finish reading the music
@@ -301,12 +323,124 @@ var asHints = map[transfer.As]string{
 	transfer.AsMP3:  "CD-quality WAVs become MP3 too: the least space.",
 }
 
-// asHint shows the hint for the chosen Tracks become.
-func (s *Add) asHint() {
-	if s.asItem == nil {
+// b2AsHints are a B2-family player's.
+var b2AsHints = map[transfer.As]string{
+	transfer.AsBest: "Lossless stays lossless: FLAC, M4A and WAV as they are, other lossless as FLAC.",
+	transfer.AsMP3:  "Everything that isn't MP3 becomes MP3: the least space, for a small drive.",
+}
+
+// profile is the player chosen.
+func (s *Add) profile() device.Profile {
+	if p, ok := device.ByID(pick(playerChoices, s.Player.Selected)); ok {
+		return p
+	}
+	return device.JB7()
+}
+
+// shortName is the player as the screen's buttons name it.
+func (s *Add) shortName() string {
+	if s.profile().ID == "jb7" {
+		return "JB7"
+	}
+	return "player"
+}
+
+// choices are the Tracks become choices for the player chosen.
+func (s *Add) choices() []choice[transfer.As] {
+	if s.profile().Lossless == string(encode.FLAC) {
+		return b2AsChoices
+	}
+	return asChoices
+}
+
+// forPlayer sets the screen up for the player chosen: its names, its choices
+// for Tracks become (its own, as remembered or last shown, else its default),
+// and only the options it has (the JB7's pause and album details).
+func (s *Add) forPlayer() {
+	p := s.profile()
+	s.keepAs()
+	s.shown = p.ID
+	cs := s.choices()
+	// Each player's own choice, as remembered (or as chosen on this screen
+	// before switching away); its default when there's none.
+	as := transfer.As(s.remembered.As)
+	if p.ID != "jb7" {
+		as = transfer.As(s.remembered.B2As)
+	}
+	if as == transfer.AsWAV { // the app's old "All CD-quality WAV": the nearest is Best sound
+		as = transfer.AsBest
+	}
+	s.As.Options = labels(cs)
+	s.As.SetSelected(labelOf(cs, as))
+	s.form.Items = []*widget.FormItem{s.asItem, widget.NewFormItem("MP3 quality", s.Bitrate)}
+	// Album details are the JB7's id files, which it can't read when written
+	// from macOS or Windows (D55): no choice to offer there.
+	if pipeline.IDFilesReadable(&drive.Drive{Profile: p, ShortNamesLong: drive.ShortNamesGetLongEntries}) {
+		s.form.Items = append(s.form.Items, widget.NewFormItem("Album details", s.IDFiles))
+	}
+	s.form.Items = append(s.form.Items, widget.NewFormItem("Albums already there", s.Existing),
+		widget.NewFormItem("Folder name ending", s.Suffix))
+	s.advanced.Items = nil
+	if p.Paced {
+		s.advanced.Items = append(s.advanced.Items, widget.NewFormItem("Pause between tracks (seconds)", s.Pause))
+	}
+	if !p.Numbered {
+		s.advanced.Items = append(s.advanced.Items, widget.NewFormItem("", s.Numbered))
+	}
+	s.advanced.Items = append(s.advanced.Items, widget.NewFormItem("ffmpeg", s.ffmpegRow))
+	s.advanced.Refresh()
+	if p.Unconfirmed {
+		s.PlayerNote.Show()
+	} else {
+		s.PlayerNote.Hide()
+	}
+	if p.ID == "jb7" {
+		s.drvCard.SetTitle("4. Your JB7 drive")
+		s.drvCard.SetSubTitle("The USB drive the JB7 made a music folder on")
+	} else {
+		s.drvCard.SetTitle("4. Your player's drive")
+		s.drvCard.SetSubTitle("A FAT32 USB drive for the player to import from")
+	}
+	s.Go.SetText("Add to my " + s.shortName())
+	s.asHint()
+	if s.Content != nil { // laid out again: the note, the options and the button have changed
+		s.Content.Refresh()
+	}
+}
+
+// keepAs remembers the Tracks become shown for the player the screen was set
+// up for, so switching back shows it again, and saving keeps it.
+func (s *Add) keepAs() {
+	if s.shown == "" || s.As.Selected == "" {
 		return
 	}
-	s.asItem.HintText = asHints[pick(asChoices, s.As.Selected)]
+	cs := asChoices
+	if s.shown != "jb7" {
+		cs = b2AsChoices
+	}
+	as := asName(pick(cs, s.As.Selected))
+	if s.shown == "jb7" {
+		s.remembered.As = as
+	} else {
+		s.remembered.B2As = as
+	}
+}
+
+// asName is the settings' name for a Tracks become choice.
+func asName(as transfer.As) string {
+	return map[transfer.As]string{transfer.AsAuto: "auto", transfer.AsBest: "best", transfer.AsMP3: "mp3", transfer.AsWAV: "wav"}[as]
+}
+
+// asHint shows the hint for the chosen Tracks become.
+func (s *Add) asHint() {
+	if s.asItem == nil || s.Player == nil {
+		return
+	}
+	hints := asHints
+	if s.profile().Lossless == string(encode.FLAC) {
+		hints = b2AsHints
+	}
+	s.asItem.HintText = hints[pick(s.choices(), s.As.Selected)]
 	if s.form != nil {
 		s.form.Refresh()
 	}
@@ -502,7 +636,7 @@ const maxListed = 5
 // quiet, for a remembered drive checked as the screen opens, puts what's
 // wrong beside the drive rather than in a dialogue the user didn't ask for.
 func (s *Add) checkDrive(quiet bool) {
-	path := s.Drive.Text
+	path, p := s.Drive.Text, s.profile() // read here, on the app's goroutine
 	s.DriveInfo.SetText("Checking the drive…")
 	go func() { // a drive can be slow to answer: not on the app's goroutine
 		var statErr error
@@ -512,14 +646,14 @@ func (s *Add) checkDrive(quiet bool) {
 		var sess *pipeline.Session
 		err := statErr
 		if err == nil {
-			sess, err = pipeline.Open(path, device.JB7(), false, nil)
+			sess, err = pipeline.Open(path, p, false, nil)
 		}
 		onMain(func() {
 			if sess != nil {
 				defer sess.Close()
 			}
-			if s.Drive.Text != path || s.w.Content() != s.Content {
-				return // another drive was chosen meanwhile, or the screen left
+			if s.Drive.Text != path || s.profile().ID != p.ID || s.w.Content() != s.Content {
+				return // another drive or player was chosen meanwhile, or the screen left
 			}
 			switch {
 			case quiet && statErr != nil:
@@ -547,23 +681,26 @@ func (s *Add) checkDrive(quiet bool) {
 // options reads the screen's choices; an error says which one is wrong.
 func (s *Add) options() (pipeline.AddOptions, string, error) {
 	var o pipeline.AddOptions
-	p := device.JB7()
+	p := s.profile()
 	suffix, err := pipeline.FolderSuffix(p, s.Suffix.Text)
 	if err != nil {
 		return o, "", fmt.Errorf("the folder name ending %q %w", s.Suffix.Text, err)
 	}
 	secs, err := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(s.Pause.Text, ",", ".")), 64)
+	if !p.Paced && (err != nil || !(secs >= 0 && secs <= settings.MaxPause.Seconds())) {
+		secs, err = defaultPause.Seconds(), nil // not asked for this player: the JB7's is kept, if it's good
+	}
 	if err != nil || !(secs >= 0 && secs <= settings.MaxPause.Seconds()) { // NaN too
 		return o, "", fmt.Errorf("the pause between tracks %q: give a number of seconds from 0 to %g, such as 0.5",
 			s.Pause.Text, settings.MaxPause.Seconds())
 	}
 	bitrate, _ := strconv.Atoi(strings.TrimSuffix(s.Bitrate.Selected, "k"))
 	o = pipeline.AddOptions{
-		Plan: transfer.Options{Numbered: s.Numbered.Checked, As: pick(asChoices, s.As.Selected), Bitrate: bitrate,
+		Plan: transfer.Options{Numbered: s.Numbered.Checked, As: pick(s.choices(), s.As.Selected), Bitrate: bitrate,
 			Suffix: suffix},
 		Existing: pick(existingChoices, s.Existing.Selected),
 		Pause:    time.Duration(secs * float64(time.Second)),
-		IDFiles:  pick(idChoices, s.IDFiles.Selected),
+		IDFiles:  pick(idChoices, s.IDFiles.Selected), // a player with no id files has none written
 		Eject:    s.Eject.Checked,
 		FFmpeg:   s.tools,
 		Prober:   s.prober,
@@ -585,9 +722,12 @@ func (s *Add) save(o pipeline.AddOptions) {
 func (s *Add) saved(saved *settings.Settings, o pipeline.AddOptions) {
 	pause := int(o.Pause / time.Millisecond)
 	numbered, eject := o.Plan.Numbered, o.Eject
+	s.keepAs()
 	saved.Add = settings.Add{
+		Device:  s.profile().ID,
+		B2As:    s.remembered.B2As,
 		Library: s.Source.Text, Drive: s.Drive.Text, Kind: string(pick(kindChoices, s.Kind.Selected)),
-		As:      map[transfer.As]string{transfer.AsAuto: "auto", transfer.AsBest: "best", transfer.AsMP3: "mp3", transfer.AsWAV: "wav"}[o.Plan.As],
+		As:      s.remembered.As,
 		Bitrate: s.Bitrate.Selected, IDFiles: string(o.IDFiles),
 		Existing: map[drive.Existing]string{drive.Skip: "skip", drive.Replace: "replace"}[o.Existing],
 		Suffix:   strings.TrimSpace(s.Suffix.Text), Numbered: &numbered, Eject: &eject, PauseMS: &pause,
@@ -627,7 +767,7 @@ func (s *Add) start() {
 		dialog.ShowInformation("Choose albums", "Tick the albums to add.", s.w)
 		return
 	case !strings.ContainsAny(s.Drive.Text, `/\`):
-		dialog.ShowInformation("Choose your JB7 drive", "Choose the USB drive to add the albums to.", s.w)
+		dialog.ShowInformation("Choose your "+s.shortName()+"'s drive", "Choose the USB drive to add the albums to.", s.w)
 		return
 	}
 	o, _, err := s.options()
@@ -636,7 +776,7 @@ func (s *Add) start() {
 		return
 	}
 	s.save(o)
-	path, root := s.Drive.Text, s.library.Root
+	path, root, p := s.Drive.Text, s.library.Root, s.profile()
 	ff, findTools := strings.TrimSpace(s.FFmpeg.Text), s.env.Tools
 	newFF := ff != s.scannedFF // chosen since the music was read
 	run, content := newRun(s.w, "Adding albums to "+path, addNotes, func() { s.w.SetContent(s.Content) })
@@ -651,7 +791,7 @@ func (s *Add) start() {
 			}
 			o.FFmpeg, o.Prober = tools.FFmpeg, prober
 		}
-		sess, err := pipeline.Open(path, device.JB7(), true, ui.Say)
+		sess, err := pipeline.Open(path, p, true, ui.Say)
 		if err != nil {
 			return err
 		}

@@ -31,7 +31,7 @@ type LookupService struct {
 const (
 	musicAppAdvice = "the Music app keeps its own copy of the tags: change them in the Music app instead " +
 		"(select the tracks, then Get Info). Nothing was changed"
-	jb7Advice = "Fix the tags in your music library on the computer, then add the albums to the JB7 again. Nothing was changed"
+	jb7Advice = "Fix the tags in your music library on the computer, then add the albums to the player again. Nothing was changed"
 )
 
 // resolvedPath is p with its links followed, if it can be.
@@ -71,7 +71,7 @@ func CheckFix(dir, backup string) (string, error) {
 	}
 	switch {
 	case OnJB7(abs):
-		return "", fmt.Errorf("%s is on a JB7 drive, and fix doesn't change the tags there. %s", dir, jb7Advice)
+		return "", fmt.Errorf("%s is on %s, and fix doesn't change the tags there. %s", dir, PlayerDrive(abs), jb7Advice)
 	case MusicAppFolder(resolvedPath(abs)):
 		return "", fmt.Errorf("%s looks like the Music app's (or iTunes's) own folder, and %s", dir, musicAppAdvice)
 	case backup == "":
@@ -81,8 +81,8 @@ func CheckFix(dir, backup string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("the backup folder %q: %w", backup, err)
 	}
-	if OnJB7(ExistingParent(b)) {
-		return "", fmt.Errorf("the backup folder %s is on a JB7 drive: choose a folder on the computer or another drive", backup)
+	if d := PlayerDrive(ExistingParent(b)); d != "" {
+		return "", fmt.Errorf("the backup folder %s is on %s: choose a folder on the computer or another drive", backup, d)
 	}
 	if err := fix.CheckBackup(library.Root(abs), b); err != nil {
 		return "", err
@@ -400,8 +400,8 @@ func (n notPutBack) Is(target error) bool { return target == ErrNotFixed }
 // UndoFixes puts the run l back, saying any file it can't. It's an error if
 // any couldn't be.
 func UndoFixes(ctx context.Context, l *fix.Log, r FixRun, say func(string, ...any)) error {
-	if OnJB7(l.Root) {
-		return fmt.Errorf("%s is on a JB7 drive, and fixes aren't put back there", l.Root)
+	if d := PlayerDrive(l.Root); d != "" {
+		return fmt.Errorf("%s is on %s, and fixes aren't put back there", l.Root, d)
 	}
 	ap := fix.Applier{Writer: r.Writer, Probe: r.Probe, LogDir: r.LogDir, Root: l.Root}
 	say("Putting it back…\n")

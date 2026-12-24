@@ -22,26 +22,41 @@ type ShrinkConverter interface {
 	Check(ctx context.Context, targets []encode.Target) error
 }
 
-// OnJB7: the path is inside a JB7 drive's hardfi folder, or is a drive holding
-// one (as a scan would find it).
-func OnJB7(p string) bool {
+// OnJB7: the path is inside a player's drive's music (a JB7's hardfi folder,
+// or a B2, B3, B3+ or BB1's b2Export), or is a drive holding a JB7's (as a scan
+// would find it).
+func OnJB7(p string) bool { return PlayerDrive(p) != "" }
+
+// PlayerDrive names the drive the path is on, as OnJB7 finds it ("a JB7
+// drive"), or "".
+func PlayerDrive(p string) string {
 	if p == "" {
-		return false
+		return ""
 	}
 	if real, err := filepath.EvalSymlinks(p); err == nil {
 		p = real // a link to a drive's folder is judged by where it leads
 	}
-	return throughHardfi(p) || filepath.Clean(library.Root(p)) != filepath.Clean(p)
+	if d := throughPlayer(p); d != "" {
+		return d
+	}
+	if filepath.Clean(library.Root(p)) != filepath.Clean(p) {
+		return "a JB7 drive"
+	}
+	return ""
 }
 
-// throughHardfi: the path goes through a folder named hardfi (a JB7 drive's).
-func throughHardfi(p string) bool {
+// throughPlayer: the drive whose folder the path goes through, a JB7's
+// hardfi or a B2-family player's b2Export, or "".
+func throughPlayer(p string) string {
 	for _, part := range strings.Split(filepath.ToSlash(p), "/") {
-		if strings.EqualFold(part, "hardfi") {
-			return true
+		switch {
+		case strings.EqualFold(part, "hardfi"):
+			return "a JB7 drive"
+		case strings.EqualFold(part, "b2Export"):
+			return "a B2, B3, B3+ or BB1 drive"
 		}
 	}
-	return false
+	return ""
 }
 
 // JB7Albums refuses a scan that found albums in a JB7 drive's hardfi folder:
@@ -52,8 +67,8 @@ func JB7Albums(albums []*library.Album, advice string) error {
 		if real, err := filepath.EvalSymlinks(dir); err == nil {
 			dir = real
 		}
-		if throughHardfi(dir) {
-			return fmt.Errorf("%s is on a JB7 drive. %s", a.Dir, advice)
+		if d := throughPlayer(dir); d != "" {
+			return fmt.Errorf("%s is on %s. %s", a.Dir, d, advice)
 		}
 	}
 	return nil
@@ -448,8 +463,8 @@ func CheckShrink(o shrink.Options, terms Terms) error {
 		if o.Out == "" && p != o.Root {
 			continue // no folder for copies: not judged by the working folder
 		}
-		if OnJB7(p) {
-			return fmt.Errorf("%s is on a JB7 drive. %s", p, shrinkAdvice(terms))
+		if d := PlayerDrive(p); d != "" {
+			return fmt.Errorf("%s is on %s. %s", p, d, shrinkAdvice(terms))
 		}
 	}
 	return nil

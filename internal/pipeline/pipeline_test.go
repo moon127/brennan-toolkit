@@ -464,3 +464,25 @@ func TestAddSaysUnconfirmed(t *testing.T) {
 		s.Close()
 	}
 }
+
+// Shrink, fix and idfile refuse a B2-family drive's music as they do a JB7's.
+func TestPlayerDrive(t *testing.T) {
+	root := t.TempDir()
+	for path, want := range map[string]string{
+		filepath.Join(root, "hardfi", "music", "A"):            "a JB7 drive",
+		filepath.Join(root, "B2EXPORT", "music", "Dido", "No"): "a B2, B3, B3+ or BB1 drive",
+		filepath.Join(root, "Music", "Dido"):                   "",
+		"":                                                     "",
+	} {
+		if got := PlayerDrive(path); got != want || OnJB7(path) != (want != "") {
+			t.Errorf("%s: %q", path, got)
+		}
+	}
+	a := &library.Album{Dir: filepath.Join(root, "b2Export", "music", "Dido", "No Angel")}
+	if err := JB7Albums([]*library.Album{a}, "advice"); err == nil || !strings.Contains(err.Error(), "B2, B3, B3+ or BB1 drive. advice") {
+		t.Errorf("%v", err)
+	}
+	if _, err := CheckFix(a.Dir, ""); err == nil || !strings.Contains(err.Error(), "is on a B2, B3, B3+ or BB1 drive") {
+		t.Errorf("%v", err)
+	}
+}

@@ -105,6 +105,12 @@ func TestLoadBadValues(t *testing.T) {
 			t.Errorf("token %s: %+v %v", in, s.Fix, err)
 		}
 	}
+	for in, want := range map[string]string{`"b2"`: "b2", `"jb7"`: "jb7", `"b3"`: "", `7`: ""} {
+		put(`{"add": {"device": ` + in + `, "drive": "/d"}}`)
+		if s, err := st.Load(); err != nil || s.Add.Device != want || s.Add.Drive != "/d" {
+			t.Errorf("device %s: %+v %v", in, s.Add, err)
+		}
+	}
 	put(`{"add": {"as": "best"}}`) // Best sound (D53) is kept
 	if s, err := st.Load(); err != nil || s.Add.As != "best" {
 		t.Errorf("as best: %q %v", s.Add.As, err)

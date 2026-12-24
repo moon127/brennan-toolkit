@@ -8,8 +8,7 @@ player's USB import copies the albums onto its own disk.
 
 > **Not yet tried on one of these players.** Brennan Toolkit follows Brennan's
 > own guides to the USB import, but it hasn't been tested on a real player yet.
-> Try one album first, as below, before adding the rest. For now this is done
-> from the command line: the app still adds to a JB7 only.
+> Try one album first, as below, before adding the rest.
 
 Adding only reads the music on your computer: it never changes, moves or deletes
 it. Everything it writes goes onto the USB drive.
@@ -33,8 +32,9 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Before you start
 
-- **Brennan Toolkit** on your computer, with the `brennan` command set up
-  ([how to install it](INSTALL.md#use-the-brennan-command-in-a-terminal)).
+- **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)). To use
+  the command line instead of the app, set up the `brennan` command too
+  ([how](INSTALL.md#use-the-brennan-command-in-a-terminal)).
 - **A USB drive of 2 TB or less, formatted as FAT32** with the Master Boot
   Record (MBR) scheme, with room for your albums. (On a Mac, Disk Utility asks
   for the scheme when you erase the whole drive.) An empty one is
@@ -51,48 +51,77 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Try one album first
 
-1. Plug the USB drive into your computer, and find its name: on a Mac it's in
-   `/Volumes` (such as `/Volumes/STICK`); on Windows it's a letter (such as
-   `E:\`); on Linux it's usually in `/media/` followed by your user name.
-2. See what would be written, without writing anything. In a terminal, type
-   `brennan add` and a space, then drag the album's folder from Finder (or File
-   Explorer) into the terminal window, which types its path for you. Then type
-   ` --to`, the drive, and ` --device b2 --dry-run`, and press Enter. It looks
-   like this on a Mac:
+### 1. Plug the drive into your computer
 
-   ```
-   brennan add "/Users/sam/Music/Dido/No Angel" --to /Volumes/STICK --device b2 --dry-run
-   ```
+Plug the USB drive in. On a Mac it shows in Finder's sidebar; on Windows it gets
+a letter (such as `E:`).
 
-   and like this on Windows:
+### 2. Add one album with the app
 
-   ```
-   brennan add "C:\Users\sam\Music\Dido\No Angel" --to E:\ --device b2 --dry-run
-   ```
+Open Brennan Toolkit and click **Add music to my JB7** (once you've chosen your
+player, it says **Add music to my B2, B3, B3+ or BB1**).
 
-   A path with spaces in it needs quotes; dragging adds them for you. Use
-   `--device b2` whichever of the four players you have (`b3`, `b3+` and `bb1`
-   work too). If your Mac asks whether Terminal may access files on a removable
-   volume, click **Allow**.
+![The Add music screen with a B2, B3, B3+ or BB1 chosen as the player](images/app-add-b2.png)
 
-   It lists the album as it will go onto the drive, `Dido/No Angel`, and what
-   will be converted.
-3. Run the same command without `--dry-run`, and add `--eject` so the drive is
-   ready to unplug at the end. It shows the plan again and asks before writing:
-   type `y` and press Enter.
-4. When it says `Ejected: you can unplug the drive.`, plug the drive into your
-   player: into **USB C** on a B2, or **USB A** on a B3 or BB1.
-5. On the player, import the music. Choose **Import** or **Browse**, not
-   **Restore**, which is for JB7 backups.
+1. **Your player**, at the top: choose **Brennan B2, B3, B3+ or BB1 (not yet
+   tested)**. The app
+   remembers it for next time.
+2. **1. Your music**: click **Choose…** and select the folder your albums are
+   in. The app reads it and lists its albums on the right.
+3. **2. Albums**: click **Select none**, then tick one album.
+4. **3. Options**: not sure? Leave them as they are. **Tracks become** is
+   **Best sound**, which keeps lossless music lossless.
+5. **4. Your player's drive**: click **Choose…** and pick the USB drive itself
+   (on a Mac, in **Locations**).
+6. Leave **Eject the drive when done** ticked, and click **Add to my player**.
+   The app lists what it will add, and asks: click **Yes**.
+
+When it says `Ejected: you can unplug the drive.`, unplug the drive.
+
+### Or: use the command line
+
+In a terminal, type `brennan add` and a space, then drag the album's folder from
+Finder (or File Explorer) into the terminal window, which types its path for
+you. Then type ` --to`, the drive, and ` --device b2 --dry-run`, and press Enter.
+It looks like this on a Mac:
+
+```
+brennan add "/Users/sam/Music/Dido/No Angel" --to /Volumes/STICK --device b2 --dry-run
+```
+
+and like this on Windows:
+
+```
+brennan add "C:\Users\sam\Music\Dido\No Angel" --to E:\ --device b2 --dry-run
+```
+
+A path with spaces in it needs quotes; dragging adds them for you. On Linux, the
+drive is usually in `/media/` followed by your user name. Use `--device b2`
+whichever of the four players you have (`b3`, `b3+` and `bb1` work too). If your
+Mac asks whether Terminal may access files on a removable volume, click
+**Allow**.
+
+It lists the album as it will go onto the drive, `Dido/No Angel`, and what will
+be converted, without writing anything. Then run the same command without
+`--dry-run`, and add `--eject` so the drive is ready to unplug at the end. It
+asks before writing: type `y` and press Enter.
+
+### 3. Import it on the player
+
+1. Plug the drive into your player: into **USB C** on a B2, or **USB A** on a B3
+   or BB1.
+2. Import the music. Choose **Import** or **Browse**, not **Restore**, which is
+   for JB7 backups.
    - On a B2: **USB Functions > Import USB C**.
    - On a B3 or BB1: **USB Functions > Browse USB A**, turn the knob to the
      drive's `b2Export` folder, then press **Next** to start the import.
 
 **It worked if** the album appears on the player under its artist, with the
 tracks in order and their names right. Then add the rest of your albums the same
-way, with your library's folder in place of the album's. Leave the first album on
-the drive: albums already there are left as they are (the plan lists them under
-`Already on the drive`), and the player skips albums it already has.
+way: in the app, tick them all; on the command line, give your library's folder
+in place of the album's. Leave the first album on
+the drive: albums already there are left as they are (the list of what will be
+added shows them under `Already on the drive`), and the player skips albums it already has.
 
 Please tell us how it went, whether it worked or not, by
 [opening an issue](https://github.com/moon127/brennan-toolkit/issues): say which
@@ -104,21 +133,27 @@ player you have. It helps everyone with one.
   it has a `b2Export` folder at its top with `music` inside it. If it does,
   please [tell us](https://github.com/moon127/brennan-toolkit/issues), with your
   player's name: it's the first thing a real player will show us.
-- **`add` says the drive holds a JB7 backup.** It has a `hardfi` folder. Use
+- **Brennan Toolkit says the drive holds a JB7 backup.** It has a `hardfi` folder. Use
   another drive for your player.
-- **`add` says that's a folder on the drive, not the drive itself.** Give the
-  drive's own name or letter after `--to`, as in step 1, not a folder on it.
+- **Brennan Toolkit says that's a folder on the drive, not the drive itself.**
+  Choose the drive itself (or give its own name or letter after `--to`), not a
+  folder on it.
 - **A hi-res album won't play.** FLAC and M4A files are copied as they are,
   whatever their quality (24-bit, 96 or 192 kHz). If your player won't play one,
-  add it again with `--as mp3 --existing replace`, then delete the album on the
-  player and import again.
-- **Adding stopped part-way** (you pressed Ctrl-C, or the drive was unplugged).
+  add it again with **Tracks become** set to **Smallest: everything MP3** and
+  **Albums already there** set to **Replace them with the new copy** (on the
+  command line, `--as mp3 --existing replace`), then delete the album on the
+  player and import again. In the app, set those two back afterwards (**Best
+  sound** and **Leave them as they are**): it remembers them.
+- **Adding stopped part-way** (you clicked **Stop** or pressed Ctrl-C, or the drive
+  was unplugged).
   The album it was writing isn't in `b2Export/music` yet, so the player won't
-  import half of it. Run the same command again: it carries on with the albums
-  that aren't there.
+  import half of it. Add the same albums again (in the app, click **Add to my
+  player** again; on the command line, run the same command): it carries on with
+  the albums that aren't there.
 - **Something's wrong with everything you added.** Nothing on the player changes
-  until you import. If the drive was empty before, delete its `b2Export` folder
-  on your computer, and the drive is as it was. If it held an export from your
+  until you import. If the drive was empty before, plug it into your computer
+  and delete the `b2Export` folder on it, and the drive is as it was. If it held an export from your
   player, delete only the album folders you added, inside `b2Export/music`, so
   you keep the player's own.
 
@@ -129,9 +164,14 @@ file names. So if you change an album (fix its tags, or add it as MP3 instead of
 FLAC) and import again, the player keeps its old copy, or ends up with two.
 
 1. On the player, delete the album.
-2. On your computer, add the album again with `--existing replace`, which writes
+2. On your computer, add the album again with **Albums already there** set to
+   **Replace them with the new copy** (on the command line, `--existing
+   replace`), which writes
    the new copy in place of the old one on the drive.
 3. Import on the player again.
+
+In the app, set **Albums already there** back to **Leave them as they are**
+afterwards: it remembers the choice.
 
 ## Advanced
 

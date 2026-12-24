@@ -504,6 +504,6 @@ var terms = pipeline.Terms{
 	CopyRest: `"Copy the rest as it is"`,
 	Again:    "shrink the folder again",
 	Delete:   `shrink the folder again with "Delete each original once its copy is checked" ticked`,
-	ReAdd:    `add them again with "Add music to my JB7", choosing "Smallest: everything MP3" and "Replace them with the new copy"`,
+	ReAdd:    `add them again with Add music (your player chosen at the top), choosing "Smallest: everything MP3" and "Replace them with the new copy"`,
 	Details:  "album details file",
 }

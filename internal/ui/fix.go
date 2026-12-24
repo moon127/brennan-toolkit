@@ -627,8 +627,9 @@ func (f *Fix) undo(l *fix.Log) {
 		err = pipeline.UndoFixes(ctx, l, pipeline.FixRun{Writer: env.FixWriter(prober, tools.FFmpeg), Probe: prober, LogDir: dir,
 			RetryHint: "choose Put back a run again to try them again"}, ui.Say)
 		if err == nil {
-			ui.Say("If you added these albums to your JB7, add them again (with Albums already there set to " +
-				"Replace them with the new copy) so the JB7 matches.\n")
+			ui.Say("If you added these albums to your player, add them again (with Albums already there set to " +
+				"Replace them with the new copy) so it matches. On a B2, B3, B3+ or BB1, delete them on the player too, " +
+				"then import them again.\n")
 		}
 		return err
 	})

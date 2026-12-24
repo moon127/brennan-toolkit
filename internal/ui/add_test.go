@@ -675,6 +675,7 @@ func TestAddFormatChoices(t *testing.T) {
 			t.Errorf("%s: hint %q", c.label, s.asItem.HintText)
 		}
 	}
+	s.As.SetSelected(labelOf(asChoices, transfer.AsBest)) // what's saved is what the screen shows
 	s.save(pipeline.AddOptions{Plan: transfer.Options{As: transfer.AsBest}})
 	if got, err := f.store.Load(); err != nil || got.Add.As != "best" {
 		t.Errorf("saved %q, %v", got.Add.As, err)

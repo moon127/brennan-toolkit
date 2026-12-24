@@ -315,8 +315,8 @@ up to, so leave some room spare.
 
 > **Not yet tested on one of these players.** This follows Brennan's own guides
 > to their USB import; until it has been tried on a real player, check the first
-> album you add before adding the rest. It's in the command line only: the app
-> still adds to a JB7. `add` says so in its plan too. For step-by-step
+> album you add before adding the rest. `add` says so in its plan too. The app
+> does the same when its **Your player** is **Brennan B2, B3, B3+ or BB1**. For step-by-step
 > instructions, see [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md).
 
 With `--device b2`, `add` writes albums the way these players' own *Export*
@@ -389,9 +389,9 @@ extension (`.flac`, `.m4a`, `.mp3`), beside it, or with `--out`, in the same
 folders under `--out` (made as needed). A copy whose name would be its original's
 (Apple Lossless `.m4a` to AAC) is left out, unless `--delete-originals` is given:
 then the checked copy is renamed over the original. FOLDER and `--out` are refused
-on a JB7 drive (a path through a `hardfi` folder, after following links, or a
-drive whose scan would go into one), and so is a scan that finds any album in a
-`hardfi` folder.
+on a player's drive (a path through a `hardfi` or `b2Export` folder, after
+following links, or a drive whose scan would go into a `hardfi` folder), and so
+is a scan that finds any album in a `hardfi` or `b2Export` folder.
 
 **Converting.** As many tracks at once as the computer has processors. Each copy
 is written as `.NAME.XXXXXXXX.brennan-partial` beside its destination (leftovers
@@ -585,7 +585,7 @@ disagreeing tags from the most common value, track and disc numbers and titles f
 file and folder names (and, for an album with no tags at all, its artist and title
 too), and cover art from a picture in the album's folder (`cover`,
 `folder` or `front` first; never a back, disc, booklet, inlay or tray picture, nor
-one over 4 MB). `--apply` refuses, before reading anything, a folder on a JB7 drive,
+one over 4 MB). `--apply` refuses, before reading anything, a folder on a player's drive (a JB7's or a B2, B3, B3+ or BB1's),
 or the Music app's (or iTunes's) own folder, also when reached through a link.
 Files whose tags can't be written here (not FLAC, MP3, M4A (`.m4a`, `.mp4`,
 `.m4b`) or AIFF (`.aif`, `.aiff`, `.aifc`, AIFF-C too); an M4A that isn't AAC or

@@ -16,7 +16,7 @@ const AppID = "io.github.moon127.brennantoolkit"
 
 // Descriptions shown under the home screen's buttons, in plain words for beginners.
 const (
-	AddDescription    = "Copy albums from your computer to a USB drive for the JB7, converted and in the right order."
+	AddDescription    = "Copy albums from your computer to a USB drive for your Brennan, converted and in the right order."
 	ShrinkDescription = "Make the music on your computer take less space: as FLAC, which sounds exactly the same, or as AAC or MP3."
 )
 
@@ -38,13 +38,14 @@ func NewHome(a fyne.App, env Env) *Home {
 	w := a.NewWindow("Brennan Toolkit")
 	h := &Home{Window: w}
 	home := func() {
+		h.AddButton.SetText(addLabel(env)) // the player may have changed
 		w.SetContent(h.content)
 		w.Resize(fyne.NewSize(460, 400))
 	}
 
 	intro := widget.NewLabelWithStyle("What would you like to do?", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 
-	h.AddButton = widget.NewButtonWithIcon("Add music to my JB7", theme.ContentAddIcon(), func() {
+	h.AddButton = widget.NewButtonWithIcon(addLabel(env), theme.ContentAddIcon(), func() {
 		h.Add = newAdd(w, env, home)
 		w.SetContent(h.Add.Content)
 		w.Resize(fyne.NewSize(1100, 720))
@@ -75,6 +76,16 @@ func NewHome(a fyne.App, env Env) *Home {
 	w.Resize(fyne.NewSize(460, 400))
 	w.CenterOnScreen()
 	return h
+}
+
+// addLabel is the Add button's name, for the player last added to.
+func addLabel(env Env) string {
+	if env.Settings != nil {
+		if saved, err := env.Settings.Load(); err == nil && saved.Add.Device == "b2" {
+			return "Add music to my B2, B3, B3+ or BB1"
+		}
+	}
+	return "Add music to my JB7"
 }
 
 func description(text string) *widget.Label {

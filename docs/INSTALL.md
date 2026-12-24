@@ -154,6 +154,9 @@ again. To remove them too, delete that folder:
   bar)
 - Linux: `~/.config/Brennan Toolkit` (or under `$XDG_CONFIG_HOME`, if that's set)
 
+This also deletes the record of tag fixes, so `brennan fix --undo` can't put
+them back afterwards: put back any runs you want first.
+
 ## If something goes wrong
 
 - **Mac: "Brennan Toolkit is damaged and can't be opened"**: the download was

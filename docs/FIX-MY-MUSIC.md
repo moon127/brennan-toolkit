@@ -102,6 +102,16 @@ Nothing was changed. To make the proposed fixes, add --apply: you'll be asked ab
 The rest need fixing in the program you keep your music in.
 ```
 
+If the folder is the Music app's or iTunes's own, as in the examples above, it
+says instead:
+
+```
+Nothing was changed. This is the Music app's (or iTunes's) own folder: make these fixes there
+(select the tracks, then Get Info), as it keeps its own copy of the tags.
+```
+
+The `Proposed:` lines are still shown, as a guide to what to change there.
+
 Don't worry if most albums are listed: missing cover art and years are common,
 and the JB7 shows neither. **Not sure where to start?** Fix the first three
 kinds below: they change where albums are filed and the order they play. To
@@ -251,12 +261,13 @@ add the albums again.
 
 Your music file is replaced by a corrected copy, so a few things about the file
 itself (not the music) aren't kept: the dates it was created and last changed (so
-backup and sync programs will see it as changed), and on a Mac, coloured Finder
-tags and Finder comments. The sound and all the other tags are kept.
+backup and sync programs will see it as changed), and any extended attributes,
+such as coloured Finder tags and Finder comments on a Mac. Its permissions, the
+sound and all the other tags are kept.
 
 ## Put the changes back
 
-To put back the last run's changes:
+To put back the newest run that hasn't been put back yet:
 
 ```
 brennan fix --undo latest
@@ -264,9 +275,22 @@ brennan fix --undo latest
 
 You don't need to drag in any folder: the run remembers where it was. It says
 which run it found (when, which folder, how many files), and asks before
-changing anything. Type `y` to put them back. When it's done it says
-`Put back 14 files.` If you already added the fixed albums to your JB7, add them
-again (with **Replace them with the new copy**) so the JB7 matches.
+changing anything:
+
+```
+The run of 24 Dec 2026 10:15:00 in /Users/sam/Music/My albums changed 14 files in 1 album.
+Put those files' tags back as they were? [y/N]:
+```
+
+Type `y` to put them back. When it's done it says `Put back 14 files.` Running
+it again would put back the run before that, so read which run it names before
+you answer.
+
+If you already added the fixed albums to your JB7, add them again (with
+**Replace them with the new copy**) so the JB7 matches. If the fix changed an
+album's artist or compilation, putting it back changes its folder name on the
+drive back too: delete the fixed copy from the drive and the JB7, as in
+[Read the list](#read-the-list).
 
 To see every run, newest first:
 
@@ -280,9 +304,10 @@ brennan fix --runs
    To put it back: brennan fix --undo "2026-12-24 10.15.00"
 ```
 
-Copy that last line from the list (select it, then Command-C on a Mac, or
-right-click on Windows) and paste it, rather than typing the name. Or use the
-run's number in the list: `brennan fix --undo 1`.
+Copy the command after `To put it back:`, from `brennan` to the closing quote,
+and paste it, rather than typing the name. Or use the run's number in the list,
+`brennan fix --undo 1`, but check it first with `--runs`: number 1 is always the
+newest run.
 
 Putting back finds the files where they were: if you've moved or renamed the
 folder since, move it back first. A file whose tags were changed again since (by
@@ -356,12 +381,14 @@ shows which.
 on MusicBrainz, a free online music database, and proposes its tags from the
 release that fits: the year, titles, track numbers, cover art and more. A release
 is used only when it's surely the same album: the same title and artist, the same
-number of tracks on each disc, and every track the same length to within 3
-seconds. Otherwise the list says what was found and why it wasn't used. Each
-album takes up to about 7 seconds, as MusicBrainz asks for no more than one
-question a second, so try it on a few albums first, with `--only` (which also
-limits a lookup to fixing those kinds: `--only no-year` sets only the year). For
-example:
+number of tracks on each disc, and every track whose length both know (at
+least half of them) the same length to within 3 seconds. Up to 5 releases are
+tried, and the first that fits is used. Otherwise the list says what was found
+and why it wasn't used. Each album takes up to about 7 seconds, as MusicBrainz
+asks for no more than one question a second, so try it first on one album: drag
+in a single album's folder instead of your whole music folder. `--only` limits
+it to some kinds of problem: only albums with those problems are looked up, and
+only their tags are changed (`--only no-year` sets only the year). For example:
 
 ```
 brennan fix --lookup --only no-year "/Users/sam/Music/My albums"
@@ -374,7 +401,9 @@ account under **Settings → Developers**, then set it before running `brennan`:
 `set BRENNAN_DISCOGS_TOKEN=yourtoken` in Command Prompt on Windows (no quotes);
 or `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"` in PowerShell. The token is sent
 only to Discogs, and never shown. Looked-up cover art is fetched only with
-`--apply`, and kept in a `Fix covers` folder in the settings folder. A folder
+`--apply` (so it's shown only then: not in the list without `--apply`, nor in
+`--json`), and kept in a `Fix covers` folder in the settings folder. A looked-up
+fix can replace cover art already in the files: read it before you say yes. A folder
 picture of the album's own is used before a looked-up one. With `--yes`, a
 looked-up fix only fills in empty tags: one that would change tags already set is
 left out, so you see it first.
@@ -411,8 +440,8 @@ named by when it started, holding what each file was before. Backups go into a
 folder of the run's own inside the backup folder, by their place in your music
 folder.
 
-**For scripts.** `--json` prints the problems, and the fixes `--apply` would
-offer, as JSON. The command-line reference has
+**For scripts.** `--json` prints the problems, and the fixes proposed
+(including ones `--apply` can't make, and without looked-up cover art), as JSON. The command-line reference has
 [the details](CLI.md#brennan-fix-folder).
 
 ---

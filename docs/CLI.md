@@ -511,9 +511,10 @@ one with more capitals and accents, then the first alphabetically.
 The JSON: `schema` (`1`), `root`, `albums_checked`, `unreadable_tracks`, and `problems`, a list (empty
 if none) of objects with `dir` (the album's folder), `artist`, `title`, `kind`
 (from the table) and `why` (the sentence the list shows); and `proposals`, a list
-(empty if none) of the fixes proposed, each with `dir`, `kind`,
-`source` (`tags`, from the album's or library's tags; `names`, from folder and file names; `musicbrainz` or `discogs`, looked up), `what` (the sentence), `cover` (a picture file to put in
-every track; absent if none) and `changes` (empty for a cover-only fix), a list of
+(empty if none) of the fixes proposed, each with `dir`, `kind`
+(a kind from the table, or `looked-up` for a lookup's fix), `source` (`tags`, from the album's or library's tags; `names`, from folder and file names; `musicbrainz` or `discogs`, looked up), `what` (the sentence), `cover` (a picture file to put in
+every track; absent if none, and never set for a looked-up fix, as `--json`
+doesn't fetch covers) and `changes` (empty for a cover-only fix), a list of
 `file`, `field`, `old` and `new`. It includes files `--apply` can't change (M4A,
 WAV and others); `--apply` leaves those out.
 Keys may be added in later versions; `kind` values aren't renamed.

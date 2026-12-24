@@ -470,8 +470,8 @@ folders at once. In the app, the list shown before **Yes** is the dry run: click
 
 ### What the app remembers
 
-The app keeps your choices, music folder and drive (and, for a B2-family
-player, its network share, kept apart from the drive) in a file called
+The app keeps your choices, your music folder, your USB drive and, for a
+B2-family player, its network share (each kept separately) in a file called
 `settings.json`, in `~/Library/Application Support/Brennan Toolkit` on a Mac,
 `%AppData%\Brennan Toolkit` on Windows, and `~/.config/Brennan Toolkit` on
 Linux (or `$XDG_CONFIG_HOME/Brennan Toolkit`, if `XDG_CONFIG_HOME` is set). Delete it to go back to the

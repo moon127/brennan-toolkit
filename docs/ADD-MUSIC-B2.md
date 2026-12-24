@@ -186,9 +186,6 @@ albums are being copied.
      first map the share to a drive letter (in File Explorer, right-click `music`
      and choose **Map network drive**), and choose the letter.
 
-   The app remembers the share and your USB drive separately, so you can
-   switch between the two choices for **Your player** without choosing again.
-
    There's no **Eject the drive when done** box: wait for the Scan Disk message
    in step 4 instead. The first time, tick just one album, and check it on the
    player after step 4 before adding the rest.
@@ -203,6 +200,10 @@ albums are being copied.
 
    On Windows, give `\\192.168.1.50\music` or its drive letter. More about the
    command line, and Linux, is under [Advanced](#advanced).
+
+   The app remembers the share and your USB drive separately, even after you
+   close it, so you can switch **Your player** between **USB drive** and **over
+   the network** without choosing the drive or share again.
 4. **When the app says** `Then, on the Brennan B2, B3, B3+ or BB1: Scan Disk…`,
    every album is there. Now, on the player, choose **Settings & Tools >
    Maintenance > Scan Disk** (on a B2, **Scan Disk** is under **Settings**), and

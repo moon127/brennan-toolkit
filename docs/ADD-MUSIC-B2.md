@@ -35,17 +35,13 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)). To use
   the command line instead of the app, set up the `brennan` command too
   ([how](INSTALL.md#use-the-brennan-command-in-a-terminal)).
-- **A USB drive of 2 TB or less, formatted as FAT32** with the Master Boot
-  Record (MBR) scheme, with room for your albums. (On a Mac, Disk Utility asks
-  for the scheme when you erase the whole drive.) An empty one is
-  best. Use a different drive from any JB7 backup: Brennan advise against mixing
-  the two, and Brennan Toolkit won't start a `b2Export` folder on a drive that
-  holds one. A drive your player has already exported its music to is fine:
-  your albums go beside the player's, which are left as they are. FAT16 drives
-  work too. To check or
-  format a drive, see
+- **A USB drive of 2 TB or less, formatted as FAT32**, with room for your
+  albums. An empty one is best. Not sure? Let your player format it, or see
   [Check the drive is FAT32](PREPARE-A-DRIVE.md#1-check-the-drive-is-fat32) (the
-  rest of that page is for the JB7); your player can also format a drive itself.
+  rest of that page is for the JB7). More about drives is under
+  [Advanced](#advanced).
+- **Not the drive you keep a JB7 backup on.** Brennan advise against mixing the
+  two, so use another drive.
 - **The albums you want to add**, in a folder on your computer: one album's
   folder, an artist's folder, or your whole library.
 
@@ -58,8 +54,8 @@ a letter (such as `E:`).
 
 ### 2. Add one album with the app
 
-Open Brennan Toolkit and click **Add music to my JB7** (once you've chosen your
-player, it says **Add music to my B2, B3, B3+ or BB1**).
+Open Brennan Toolkit and click the **Add music** button (it says *JB7* until
+you choose your player, then **Add music to my B2, B3, B3+ or BB1**).
 
 ![The Add music screen with a B2, B3, B3+ or BB1 chosen as the player](images/app-add-b2.png)
 
@@ -67,10 +63,15 @@ player, it says **Add music to my B2, B3, B3+ or BB1**).
    tested)**. The app
    remembers it for next time.
 2. **1. Your music**: click **Choose…** and select the folder your albums are
-   in. The app reads it and lists its albums on the right.
+   in. The app reads it and lists its albums on the right (if it doesn't, click
+   **Look at the music**). Leave **Its folders are** as **Work it out for me**.
 3. **2. Albums**: click **Select none**, then tick one album.
 4. **3. Options**: not sure? Leave them as they are. **Tracks become** is
-   **Best sound**, which keeps lossless music lossless.
+   **Best sound**, which keeps lossless music lossless. The app remembers
+   options from earlier runs, so check that **Albums already there** says
+   **Leave them as they are (recommended)** and **Folder name ending** is empty.
+   Under **Advanced** there's only the ffmpeg folder for these players: the
+   JB7's pause and numbering options aren't needed.
 5. **4. Your player's drive**: click **Choose…** and pick the USB drive itself
    (on a Mac, in **Locations**).
 6. Leave **Eject the drive when done** ticked, and click **Add to my player**.
@@ -114,7 +115,8 @@ asks before writing: type `y` and press Enter.
    for JB7 backups.
    - On a B2: **USB Functions > Import USB C**.
    - On a B3 or BB1: **USB Functions > Browse USB A**, turn the knob to the
-     drive's `b2Export` folder, then press **Next** to start the import.
+     drive's `b2Export` folder (it's called that on all these players), then
+     press **Next** to start the import.
 
 **It worked if** the album appears on the player under its artist, with the
 tracks in order and their names right. Then add the rest of your albums the same
@@ -133,6 +135,12 @@ player you have. It helps everyone with one.
   it has a `b2Export` folder at its top with `music` inside it. If it does,
   please [tell us](https://github.com/moon127/brennan-toolkit/issues), with your
   player's name: it's the first thing a real player will show us.
+- **An album shows no cover.** When the album was added, the progress said why
+  (`no cover: …`). Put the album's cover in its folder on your computer as a
+  JPEG named `cover.jpg`: open the picture (in Preview on a Mac, or Paint on
+  Windows), choose **Export** or **Save As**, pick JPEG, and name it `cover`.
+  Then follow
+  [Change an album that's already on the player](#change-an-album-thats-already-on-the-player).
 - **Brennan Toolkit says the drive holds a JB7 backup.** It has a `hardfi` folder. Use
   another drive for your player.
 - **Brennan Toolkit says that's a folder on the drive, not the drive itself.**
@@ -175,6 +183,13 @@ afterwards: it remembers the choice.
 
 ## Advanced
 
+**The drive.** It must be FAT32 (FAT16 works too), 2 TB or less, with the
+Master Boot Record (MBR) scheme. (On a Mac, Disk Utility asks for the scheme
+when you erase the whole drive.) Your player can format a drive itself. A drive
+your player has already exported its music to is fine: your albums go beside
+the player's, which are left as they are. Brennan Toolkit won't start a
+`b2Export` folder on a drive that holds a JB7 backup (a `hardfi` folder).
+
 **What's on the drive.** Albums go in `b2Export/music`, one folder for the
 artist and one inside it for the album:
 
@@ -188,19 +203,21 @@ b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
 - A compilation goes under `Various Artists`, and each track's name carries its
   artist, as the player reads names, not tags.
 - Each disc of a multi-disc album gets its own folder.
-- `cover.jpg` is the album's cover, for the player to show. Brennan asks for
-  a JPEG not much bigger than 500 × 500 pixels, so a plain JPEG that size or
-  smaller is copied as it is, and a bigger one is made smaller to fit within
-  500 × 500, keeping its shape, and saved as a JPEG. A PNG is saved as a JPEG
-  too (a see-through one onto white), and so is a JPEG that isn't plain (such
-  as a progressive one) or that a phone saved turned on its side, so it shows
-  the right way up. Your own files aren't changed. Brennan
-  Toolkit uses:
+- `cover.jpg` is the album's cover, for the player to show. Most albums need
+  nothing from you: Brennan Toolkit finds the album's cover and makes it the
+  right size. Brennan asks for a JPEG not much bigger than 500 × 500 pixels, so
+  a plain JPEG that size or smaller is copied as it is, and a bigger one is made
+  smaller to fit within 500 × 500, keeping its shape, and saved as a JPEG (on
+  the drive only: your own files aren't changed). A PNG is saved as a JPEG too
+  (a see-through one onto white), and so is a JPEG that isn't plain (such as a
+  progressive one) or that a phone saved turned on its side, so it shows the
+  right way up. Brennan Toolkit uses:
   - a JPEG or PNG picture (`.jpg`, `.jpeg` or `.png`) in the album's folder
     (for an album split into disc folders, the disc's folder first). One named
-    `cover`, `folder` or `front` (any case) comes first; any other comes next. Pictures whose name contains a
-    word such as back, CD, disc, booklet, inlay or tray are skipped, and so is
-    any picture over 4 MB;
+    `cover`, `folder` or `front` (any case) comes first; any other comes next.
+    Pictures whose name contains a word such as back, CD, disc, booklet, inlay
+    or tray are skipped, and so is any picture over 4 MB. If the wrong picture
+    shows, rename the one you want `cover.jpg`;
   - or else the picture built into the tracks (the one your music app shows):
     the first that can be used (a JPEG or PNG of 4 MB or less), in a FLAC,
     MP3, M4A or AIFF file.

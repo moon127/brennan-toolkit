@@ -1,4 +1,4 @@
-# Find mistakes in your music's tags
+# Find and fix mistakes in your music's tags
 
 Your JB7 shows the artist, album and track names stored inside your music files
 (their **tags**). Over the years a library collects mistakes: an album marked as a
@@ -7,9 +7,10 @@ artist spelt two ways, so their albums are split; missing track numbers, so the
 play order is a guess. Every device you copy to repeats them.
 
 This page shows you how to have Brennan Toolkit find those mistakes, album by
-album, with why each one looks wrong. It only reads your files: it changes
-nothing. You then fix the tags in the program you keep your music in, once, and
-add the albums again.
+album, with why each one looks wrong. On its own it only reads your files. For
+many of the mistakes it can also propose a fix and, if you say yes, make it for
+you in FLAC and MP3 files, with a way to put everything back. Or you fix the tags
+in the program you keep your music in. Either way, you then add the albums again.
 
 Words you don't know are in the [glossary](GLOSSARY.md).
 
@@ -30,9 +31,14 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   JB7 backup, since that's where the fixes go. Not sure where it is? See
   [Check your music library](CHECK-YOUR-LIBRARY.md#before-you-start). It can be
   an Apple Music or iTunes library, a VinylStudio export, or any folder of albums.
-- **A way to change tags**, for the fixes: the Music app or iTunes, or a
-  [tag editor](GLOSSARY.md) such as Mp3tag (Windows, Mac) or Kid3 (Mac, Windows,
-  Linux).
+- **A way to change tags**, for the fixes Brennan Toolkit can't make: the Music
+  app or iTunes, or a [tag editor](GLOSSARY.md) such as Mp3tag (Windows, Mac) or
+  Kid3 (Mac, Windows, Linux).
+- **To have fixes made for you**: FLAC or MP3 files in a folder you look after
+  yourself (a VinylStudio export, say). Not the Music app's or iTunes's own
+  folder: the Music app keeps its own copy of the tags there, so fix those in the
+  Music app. Somewhere for a backup copy is a good idea too: another drive, or a
+  folder outside your music folder with room for the albums being changed.
 
 ## Find the mistakes
 
@@ -126,6 +132,9 @@ tracks at once: most fixes are on the **Details** tab, and cover art on the
 A partial album (a few songs from it) isn't reported for its gaps: that's
 normal, not a mistake.
 
+Under an album, a `Proposed:` line is a fix Brennan Toolkit can make for you:
+see [Have the fixes made for you](#have-the-fixes-made-for-you).
+
 **Success** is a shorter list next time, until it says nothing looks wrong. When
 you've fixed some albums, add those albums to your JB7 again, then do Restore
 Music on the JB7:
@@ -138,8 +147,115 @@ Music on the JB7:
   `Various   Greatest Hits`), so it goes on as a new album. Delete the old copy
   from the drive, and from the JB7.
 
+## Have the fixes made for you
+
+For FLAC and MP3 files, Brennan Toolkit can make the proposed fixes itself. It
+changes only the tags: the sound is copied exactly, and checked, before the new
+file takes the old one's place. Every run is written down, so you can
+[put it back](#put-the-changes-back).
+
+1. Type `brennan fix --apply --backup ` (with a space at the end).
+2. Drag a folder for the backup copies into the terminal, then type a space.
+   **Not sure?** Use a folder on another drive. It can't be inside your music
+   folder.
+3. Drag your music folder in after it, and press **Return** (**Enter** on Windows).
+
+It looks something like this:
+
+```
+brennan fix --apply --backup "/Volumes/Spare/Before fix" "/Users/sam/Music/My albums"
+```
+
+The list of mistakes comes first, as before. Then each fix is shown with what it
+changes, and you're asked about it:
+
+```
+Simon & Garfunkel/Greatest Hits
+  Make it an album by “Simon & Garfunkel”, not a compilation
+    compilation: “1” → (none) (14 tracks)
+    album artist: “Various Artists” → “Simon & Garfunkel” (14 tracks)
+Make this change (1 of 12)? [y]es, [n]o, [a]ll the rest, [s]top asking [y/N/a/s]:
+```
+
+Type a letter and press Return:
+
+- `y`: yes, make this one.
+- `n`, or just Return: no, leave it.
+- `a`: yes to this one and every one after it.
+- `s`: stop asking. You'll then be asked whether to make the ones you said yes
+  to.
+
+Before anything is changed, you're asked once more:
+
+```
+Change the tags of 14 files, as you said yes to? [y/N]:
+```
+
+Type `y` to go ahead. Anything else changes nothing.
+
+**Success** looks like this:
+
+```
+Changed 14 files in 1 album.
+The originals were copied to /Volumes/Spare/Before fix/2026-12-24 10.15.00 first.
+To put them back as they were: brennan fix --undo latest
+```
+
+Then add those albums to your JB7 again, as
+[above](#read-the-list).
+
+Some files can't be changed here, and are said so before you're asked:
+
+- **M4A files** (from the Music app or iTunes): change them in the Music app.
+- **WAV files**: they have no standard tags. Convert them to FLAC first
+  ([how](SHRINK-YOUR-LIBRARY.md)).
+- **Files on a JB7 drive**: fix the tags on your computer, then add the albums
+  again.
+
+Changing a file's tags makes a new copy of the file. Finder tags and comments on
+a Mac, and the file's created date, aren't kept on the new copy. The sound and
+every other tag are.
+
+## Put the changes back
+
+To put back the last run's changes:
+
+```
+brennan fix --undo latest
+```
+
+It says which run it found (when, which folder, how many files), and asks
+before changing anything. Type `y` to put them back.
+
+To see every run, newest first:
+
+```
+brennan fix --runs
+```
+
+Each run shows how to put it back: `brennan fix --undo "2026-12-24 10.15.00"`,
+with the run's name.
+
+A file whose tags were changed again since (by you, or another program) is left
+alone, and said so: putting it back would undo that change too.
+
 ## If something goes wrong
 
+- **`… is on a JB7 drive, and fix doesn't change the tags there`**: changing a
+  file on the drive would change the order the JB7 plays the album in. Fix the
+  tags on your computer, then add the albums again.
+- **`… looks like the Music app's (or iTunes's) own folder`**: fix those tags in
+  the Music app (select the tracks, then **Get Info**).
+- **`… files can't be changed here: …`**: the reason follows. See the list in
+  [Have the fixes made for you](#have-the-fixes-made-for-you).
+- **`couldn't change …: …`**: the reason follows, for example the file is
+  read-only, or it has two different artist tags and only one can be set. Fix it
+  in a tag editor. The other files carry on, and the run ends with an error.
+- **`The backup folder … can't be made`**: check the drive is plugged in and that
+  you can save files in that folder.
+- **`couldn't put back …: its tags have changed since`**: the file was changed
+  again after the run. If you still want it as it was, change it by hand, or from
+  the backup copy.
 - **The Music app still shows the old details after you fix the files with
   another program**: the Music app keeps its own copy of the tags. Fix them in
   the Music app instead, or select the tracks there and choose **Get Info** so it
@@ -171,8 +287,28 @@ have no disc-number tags, that's what's reported. Tracks that can't be read
 aren't checked; the list ends by saying how many there were, and `brennan scan`
 shows which.
 
-**For scripts.** `--json` prints the problems as JSON. The command-line
-reference has [the details](CLI.md#brennan-fix-folder).
+**Without being asked.** `--yes` makes every proposed fix without asking, and
+with `--undo` puts the run back without asking. It's needed when no one is at the
+keyboard (in a script). `--only` works with `--apply` too, so only those kinds of
+fix are offered.
+
+**What's kept.** Only the tags a fix names are changed: every other tag (ratings,
+MusicBrainz IDs, sort names, lyrics), the other pictures, and the sound itself are
+copied as they were. The new copy is checked (the sound byte for byte and played
+back the same, the tags read back) before it replaces the file, so a file is never
+left half-changed. An MP3's old ID3v1 tag, which only very old players read, isn't
+updated. A file with more than one name (a hard link) isn't changed.
+
+**Where runs are kept.** In a `Fix log` folder inside the settings folder
+(`~/Library/Application Support/Brennan Toolkit` on a Mac, `%AppData%\Brennan
+Toolkit` on Windows, `~/.config/Brennan Toolkit` on Linux): one folder per run,
+named by when it started, holding what each file was before. Backups go into a
+folder of the run's own inside the backup folder, by their place in your music
+folder.
+
+**For scripts.** `--json` prints the problems, and the fixes `--apply` would
+offer, as JSON. The command-line reference has
+[the details](CLI.md#brennan-fix-folder).
 
 ---
 

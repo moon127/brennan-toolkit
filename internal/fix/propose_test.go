@@ -208,3 +208,18 @@ func TestSourceLabel(t *testing.T) {
 		t.Error("mostCommon of nothing")
 	}
 }
+
+func TestOverridden(t *testing.T) {
+	a := paths(alb("/m/A", tr(1, "x", "One"), tr(2, "x", "Two")))
+	t1, t2 := a.Tracks[0], a.Tracks[1]
+	props := []Proposal{
+		{Album: a, Changes: []TrackChange{{Track: t1, Field: tagwrite.AlbumArtist, New: "X"}, {Track: t2, Field: tagwrite.AlbumArtist, New: "X"}}},
+		{Album: a, Changes: []TrackChange{{Track: t1, Field: tagwrite.AlbumArtist, New: "Y"}, {Track: t2, Field: tagwrite.AlbumArtist, New: "X"}}},
+	}
+	if n := Overridden(props); n != 1 {
+		t.Errorf("%d", n)
+	}
+	if n := Overridden(props[:1]); n != 0 {
+		t.Errorf("%d", n)
+	}
+}

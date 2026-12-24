@@ -22,7 +22,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
-| `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album. Changes nothing |
+| `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album, and with `--apply` fixes them (FLAC and MP3), with an undo |
 | `brennan eject DRIVE` | Tidies up a JB7 drive and ejects it, ready to unplug |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
@@ -453,8 +453,10 @@ couldn't be written, is listed, the others carry on, and the run exits `1`. Runn
 
 Reads every audio file under `FOLDER`, as `scan` does, and lists the albums whose
 tags look wrong, each with one line per problem and why it's suspect, then a count
-of albums per kind of problem. It changes nothing. The guide is
-[Find mistakes in your music's tags](FIX-MY-MUSIC.md).
+of albums per kind of problem, and the fixes it proposes. On its own it changes
+nothing; `--apply` makes the fixes, `--runs` lists the runs that did, and `--undo`
+puts one back. The guide is
+[Find and fix mistakes in your music's tags](FIX-MY-MUSIC.md).
 
 The checks read only the tags (and whether a track has a picture in it). An album
 is one folder of tracks, found as `scan` finds them: folders called `CD1`,
@@ -495,17 +497,49 @@ one with more capitals and accents, then the first alphabetically.
 
 | Option | Default | What it does |
 |---|---|---|
-| `--only KINDS` | all | Lists only these kinds, separated by commas |
+| `--only KINDS` | all | Lists only these kinds, separated by commas (and with `--apply`, offers only their fixes) |
 | `--json` | off | Prints JSON instead of the list (below) |
+| `--apply` | off | After the list, asks about each proposed fix, then makes the ones said yes to (below). Needs a terminal, or `--yes` |
+| `--yes`, `-y` | off | With `--apply`, makes every proposed fix without asking; with `--undo`, puts the run back without asking |
+| `--backup FOLDER` | none | With `--apply`, first copies each file to be changed into a folder of the run's own in `FOLDER` (made if needed; not inside `FOLDER`'s music folder, nor holding it, nor on a JB7 drive) |
+| `--runs` | off | Lists the runs that changed tags, newest first, with how to put each back. Takes no folder |
+| `--undo RUN` | none | Puts back a run's changes: `RUN` is its name (as `--runs` shows it), its number in `--runs`, or `latest` (the newest with something to put back). Asks first, unless `--yes`. Takes no folder |
 | `--kind KIND` | `auto` | As for `scan` |
 | `--ffmpeg LOCATION` | found by itself | As for `scan` |
 
 The JSON: `schema` (`1`), `root`, `albums_checked`, `unreadable_tracks`, and `problems`, a list (empty
 if none) of objects with `dir` (the album's folder), `artist`, `title`, `kind`
-(from the table) and `why` (the sentence the list shows). Keys may be added in
-later versions; `kind` values aren't renamed.
+(from the table) and `why` (the sentence the list shows); and `proposals`, a list
+(empty if none) of the fixes `--apply` would offer, each with `dir`, `kind`,
+`source` (`tags`, from the album's or library's tags, or `names`, from folder and file names), `what` (the sentence), `cover` (a picture file to put in
+every track, if any) and `changes`, a list of `file`, `field`, `old` and `new`.
+Keys may be added in later versions; `kind` values aren't renamed.
 
-Finding problems isn't an error: the exit code is `0`.
+**Applying.** Each fix proposed comes from the library alone: album artists and
+compilations from the track artists, spellings from the library's usual one,
+disagreeing tags from the most common value, track and disc numbers and titles from
+file and folder names, and cover art from a picture in the album's folder (`cover`,
+`folder` or `front` first; never a back, disc, booklet, inlay or tray picture, nor
+one over 4 MB). `--apply` refuses, before reading anything, a folder on a JB7 drive
+or the Music app's (or iTunes's) own folder (links followed). Files whose tags can't
+be written here (not FLAC or MP3, or a FLAC or MP3 that's really another kind) are
+counted with the reason, and their fixes aren't offered. Answers: `y`, `n` (or
+Return), `a` (all the rest), `s` (stop asking); anything else is asked again; then
+a last `[y/N]` before anything is changed. Standard input closing counts as `s`,
+then no.
+
+Only the named tags change: FLAC Vorbis comments and front-cover pictures, MP3
+ID3v2.2, 2.3 or 2.4 frames (the version is kept), every other byte copied. A file
+whose tags can't be rewritten exactly (unusual layouts, unsynchronised or compressed
+ID3 tags, several different values in a field to set) is left as it was, with the
+reason. Each new copy is checked (sound byte for byte and decoded, tags read back
+with ffprobe) and only then renamed over the file, if it hasn't changed meanwhile.
+Each file's undo is saved before its file is replaced. Runs are kept in `Fix log`
+in the settings folder, one folder per run named by its start time.
+
+**Exit codes.** Finding problems isn't an error: `0`. With `--apply`, `1` if any
+file couldn't be changed; with `--undo`, `1` if any couldn't be put back (run it
+again to retry them).
 
 ## `brennan eject DRIVE`
 
@@ -566,7 +600,7 @@ reason is printed and the exit code is `1`.
 | Code | Meaning |
 |---|---|
 | `0` | Done. A scan that found albums needing a look is still `0`, as is a `fix` that found problems, as is an `add` or `shrink` with albums or tracks left out, or with nothing to do, or answered "no" |
-| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used or that another command is using, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, an album `idfile` couldn't look up or write, or a drive that couldn't be ejected. The reason is printed on standard error, after `Error:` |
+| `1` | Something went wrong: a bad option, a folder that isn't there, ffprobe missing or not running, a refused `--drm-list`, a drive that can't be used or that another command is using, not enough space, an album already on the drive with `--existing stop`, an album that couldn't be converted or written, a track `shrink` couldn't convert or whose original it couldn't delete, an album `idfile` couldn't look up or write, a file `fix --apply` couldn't change or `fix --undo` couldn't put back, or a drive that couldn't be ejected. The reason is printed on standard error, after `Error:` |
 | `130` | Stopped with Ctrl-C. `Stopped.` is printed on standard error |
 
 ---

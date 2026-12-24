@@ -27,6 +27,7 @@ func TestSaveLoad(t *testing.T) {
 		Add: Add{Library: "/Users/sam/Music", Drive: "/Volumes/JB7STICK", Kind: "itunes", As: "mp3", Bitrate: "256k",
 			IDFiles: "musicbrainz", Existing: "replace", Suffix: "[DL]", Numbered: ptr(true), Eject: ptr(false), PauseMS: ptr(0)},
 		Shrink: Shrink{Folder: "/Users/sam/Music/iTunes", As: "aac", From: "all", Bitrate: "256k", Out: "/Users/sam/Small"},
+		Fix:    Fix{Folder: "/Users/sam/Music", Backup: "/Volumes/Spare/Backup", DiscogsToken: "abcDEF123"},
 		FFmpeg: "/opt/ffmpeg",
 	}
 	if err := st.Save(want); err != nil {
@@ -95,6 +96,13 @@ func TestLoadBadValues(t *testing.T) {
 		put(`{"add": {"pauseMs": ` + in + `}}`)
 		if s, err := st.Load(); err != nil || !reflect.DeepEqual(s.Add.PauseMS, want) {
 			t.Errorf("pause %s: %v %v", in, s.Add.PauseMS, err)
+		}
+	}
+	// A Discogs token is letters and digits; anything else is dropped.
+	for in, want := range map[string]string{`"abc123XYZ"`: "abc123XYZ", `" abc123\n"`: "abc123", `"abc 123"`: "", `"a\nb"`: "", `5`: ""} {
+		put(`{"fix": {"discogsToken": ` + in + `, "folder": "/m"}}`)
+		if s, err := st.Load(); err != nil || s.Fix.DiscogsToken != want || s.Fix.Folder != "/m" {
+			t.Errorf("token %s: %+v %v", in, s.Fix, err)
 		}
 	}
 	put(`{"add": {"as": "best"}}`) // Best sound (D53) is kept

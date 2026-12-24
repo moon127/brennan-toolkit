@@ -464,10 +464,20 @@ func TestApplyEdges(t *testing.T) {
 		dir := t.TempDir()
 		now := func() time.Time { return time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC) }
 		ap := Applier{Writer: f, Probe: f, LogDir: dir, Root: root, Now: now}
-		l1, _ := ap.Apply(ctx, nil, nil)
-		l2, _ := ap.Apply(ctx, nil, nil)
+		l1, _ := ap.Apply(ctx, change, nil)
+		f2 := newFiles()
+		ap.Writer, ap.Probe = f2, f2
+		l2, _ := ap.Apply(ctx, change, nil)
 		if l1.Dir() == l2.Dir() || filepath.Base(l2.Dir()) != "2026-01-01 00.00.00 2" {
 			t.Errorf("dirs %s, %s", l1.Dir(), l2.Dir())
+		}
+		// A run that changes nothing leaves no log.
+		l3, err := ap.Apply(ctx, change, nil) // f2's file has these tags now
+		if err != nil || l3.Dir() != "" || l3.Files[0].Status != Skipped {
+			t.Errorf("%v %q %+v", err, l3.Dir(), l3.Files)
+		}
+		if logs, _, _ := Logs(dir); len(logs) != 2 {
+			t.Errorf("%d logs", len(logs))
 		}
 	})
 	t.Run("undo of an unreadable file, and a log that can't be saved", func(t *testing.T) {

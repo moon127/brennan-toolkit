@@ -75,7 +75,7 @@ func TestMusicAppFolder(t *testing.T) {
 		`C:\Users\sam\Music\iTunes\iTunes Media\Music`: true,
 		`C:\Users\sam\Music\Apple Music\Media\Music`:   true,
 	} {
-		if got := musicAppFolder(filepath.FromSlash(strings.ReplaceAll(p, `\`, "/"))); got != want {
+		if got := MusicAppFolder(filepath.FromSlash(strings.ReplaceAll(p, `\`, "/"))); got != want {
 			t.Errorf("%s: %v", p, got)
 		}
 	}

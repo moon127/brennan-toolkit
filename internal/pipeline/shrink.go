@@ -125,7 +125,7 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 	}
 	say("Shrinking %s: %s tracks to %s, %s; %s.\n", o.Root, map[shrink.From]string{
 		shrink.FromLossless: "lossless", shrink.FromAAC: "AAC", shrink.FromAll: "lossless and AAC"}[o.From], o.Target, where, keep)
-	if o.Out == "" && slices.ContainsFunc(p.Jobs, func(j shrink.Job) bool { return musicAppFolder(j.Album.Dir) }) {
+	if o.Out == "" && slices.ContainsFunc(p.Jobs, func(j shrink.Job) bool { return MusicAppFolder(j.Album.Dir) }) {
 		say("\nThis looks like the Music app's (or iTunes's) own folder. The Music app won't see the copies (and\n" +
 			"can't play FLAC), and tracks whose originals are deleted will show as missing there.\nNot sure? Use " +
 			terms.out() + " to make a separate, smaller copy, and leave this folder as it is.\n")
@@ -217,9 +217,9 @@ func showShrinkPlan(say func(string, ...any), p shrink.Plan, o shrink.Options, t
 	return need
 }
 
-// musicAppFolder: the path is in the Music app's or iTunes's own media folder
+// MusicAppFolder: the path is in the Music app's or iTunes's own media folder
 // (…/Music/Media…/ or …/iTunes Media/), whose tracks the app keeps a list of.
-func musicAppFolder(p string) bool {
+func MusicAppFolder(p string) bool {
 	parts := strings.Split(filepath.ToSlash(p), "/")
 	for i, part := range parts {
 		media := strings.EqualFold(part, "Media") || strings.EqualFold(part, "Media.localized") //nolint:misspell // macOS names the folder so
@@ -535,7 +535,7 @@ func shrinkQuestion(plan shrink.Plan, o shrink.Options) string {
 		q = fmt.Sprintf("Convert %s, and delete each original once its copy is checked?", Plural(n, "track"))
 	}
 	// Said again here: the plan above may have scrolled out of sight.
-	if slices.ContainsFunc(plan.Jobs, func(j shrink.Job) bool { return j.Album != nil && musicAppFolder(j.Album.Dir) }) {
+	if slices.ContainsFunc(plan.Jobs, func(j shrink.Job) bool { return j.Album != nil && MusicAppFolder(j.Album.Dir) }) {
 		q += " This looks like the Music app's (or iTunes's) own folder: tracks whose originals are deleted will show as missing there."
 	}
 	return q + " Deleted originals don't go to the Trash (or Recycle Bin): make sure you have a backup."

@@ -106,10 +106,10 @@ func (l *Log) Count(s Status) int {
 	return n
 }
 
-// undoable: the file's change can be undone (or tried again). A file that
+// Undoable: the file's change can be undone (or tried again). A file that
 // failed after its undo was saved is tried too: putting back a file that's
 // as it was does nothing, and a rename can report failure yet have happened.
-func (f LogFile) undoable() bool {
+func (f LogFile) Undoable() bool {
 	return f.Undo != nil && (f.Status == Changed || f.Status == Pending || f.Status == NotUndone || f.Status == Failed)
 }
 
@@ -117,7 +117,7 @@ func (f LogFile) undoable() bool {
 func (l *Log) Albums() []string {
 	var albums []string
 	for _, f := range l.Files {
-		if f.undoable() && !slices.Contains(albums, f.Album) {
+		if f.Undoable() && !slices.Contains(albums, f.Album) {
 			albums = append(albums, f.Album)
 		}
 	}
@@ -313,8 +313,8 @@ type Applier struct {
 // stops early only when ctx is cancelled or the log can't be saved; a file
 // that fails is logged and the rest go on.
 func (a Applier) Apply(ctx context.Context, changes []FileChange, done func(i int, f LogFile)) (*Log, error) {
-	if a.Backup != "" && (within(a.Backup, a.Root) || within(a.Root, a.Backup)) {
-		return nil, fmt.Errorf("the backup folder %s can't be inside %s, or hold it", a.Backup, a.Root)
+	if err := CheckBackup(a.Root, a.Backup); err != nil {
+		return nil, err
 	}
 	now := time.Now
 	if a.Now != nil {
@@ -339,7 +339,28 @@ func (a Applier) Apply(ctx context.Context, changes []FileChange, done func(i in
 			done(i, f)
 		}
 	}
+	l.dropIfEmpty()
 	return l, ctx.Err()
+}
+
+// dropIfEmpty removes the run's folder if nothing was changed or backed up,
+// so a run that changed nothing isn't listed, nor taken for the latest.
+func (l *Log) dropIfEmpty() {
+	if slices.ContainsFunc(l.Files, func(f LogFile) bool { return f.Undo != nil || f.Backup != "" }) {
+		return
+	}
+	if os.RemoveAll(l.dir) == nil {
+		l.dir = ""
+	}
+}
+
+// CheckBackup says why backup can't be the backup folder for root, if it
+// can't: it mustn't be inside it or hold it ("" is no backup).
+func CheckBackup(root, backup string) error {
+	if backup != "" && (within(backup, root) || within(root, backup)) {
+		return fmt.Errorf("the backup folder %s can't be inside %s, or hold it: choose a folder outside it", backup, root)
+	}
+	return nil
 }
 
 // errLog marks a log that couldn't be saved, which stops the run.
@@ -499,7 +520,7 @@ var ErrChangedSince = tagwrite.ErrChangedSince
 func (a Applier) Undo(ctx context.Context, l *Log, albums []string, done func(f LogFile)) error {
 	for i := range l.Files {
 		f := &l.Files[i]
-		if !f.undoable() || len(albums) > 0 && !slices.Contains(albums, f.Album) {
+		if !f.Undoable() || len(albums) > 0 && !slices.Contains(albums, f.Album) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

@@ -16,6 +16,7 @@ Terms used in these docs, in a line each.
 | **Apple silicon** | The chips in Macs made since late 2020 (M1, M2 and later). Older Macs have Intel chips. The Mac download works on both. |
 | **ARM** | A kind of processor used in Raspberry Pis, phones and Apple silicon Macs; `arm64` is its 64-bit version. |
 | **Back up (on the JB7)** | The JB7 copies music from its internal disk to a USB drive. Nothing on the JB7 is deleted. |
+| **Backup folder (for fixes)** | A folder where `brennan fix --apply --backup` copies each file before changing its tags, so you have the original whatever happens. Put it outside your music folder, ideally on another drive. |
 | **Bit depth** | How finely each sample of the sound is measured: 16-bit for a CD, often 24-bit for vinyl recordings. |
 | **Bit rate** | How much data a second of a lossy file uses, e.g. 320k (kilobits a second). Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
@@ -50,6 +51,7 @@ Terms used in these docs, in a line each.
 | **Lossless** | A format that keeps every bit of the original sound (WAV, FLAC, ALAC). |
 | **Lossy** | A format that saves space by discarding sound you're unlikely to hear (MP3, AAC). |
 | **Link (symlink)** | A small file that points at another, so the program can be run from somewhere else while staying in its own folder. |
+| **Hard link** | A second name for the same file, in another folder. Changing the file through one name would leave the other with the old copy, so `brennan fix` doesn't change such files. |
 | **Long name (LFN)** | The full file or folder name FAT32 stores alongside the 8.3 name. The JB7 only recognises names stored this way. |
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
@@ -64,7 +66,9 @@ Terms used in these docs, in a line each.
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
 | **Release (on MusicBrainz)** | On MusicBrainz, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
 | **Release (of Brennan Toolkit)** | A finished version you can download, such as 0.1.0. |
+| **Proposed fix** | A change to an album's tags that `brennan fix` suggests, and makes if you say yes (FLAC and MP3 files). |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
+| **Run (of fixes)** | One time `brennan fix --apply` changed tags. Each is written down, so `brennan fix --undo` can put it back. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |
 | **SSH** | A way to use another computer's terminal over the network, for example a Raspberry Pi with no screen. |

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/encode"
@@ -28,7 +29,18 @@ import (
 type Settings struct {
 	Add    Add    `json:"add"`
 	Shrink Shrink `json:"shrink"`
+	Fix    Fix    `json:"fix"`
 	FFmpeg string `json:"ffmpeg,omitempty"` // the ffmpeg chosen in Advanced; the CLI has --ffmpeg
+}
+
+// Fix is what "Fix my music" remembers.
+type Fix struct {
+	Folder string `json:"folder,omitempty"` // the folder checked last
+	Backup string `json:"backup,omitempty"` // where originals were backed up last
+	// DiscogsToken is the user's Discogs personal access token, for looking
+	// albums up there. The settings file is readable by its owner only; the
+	// token is sent to Discogs alone and never shown or logged.
+	DiscogsToken string `json:"discogsToken,omitempty"`
 }
 
 // Add is what the "Add music" task remembers (brennan add's options).
@@ -89,9 +101,21 @@ func (s *Settings) clean() {
 			*f.v = ""
 		}
 	}
+	s.Fix.DiscogsToken = strings.TrimSpace(s.Fix.DiscogsToken) // pasted with a space or a new line
+	if !validToken(s.Fix.DiscogsToken) {
+		s.Fix.DiscogsToken = ""
+	}
 	if p := s.Add.PauseMS; p != nil && (*p < 0 || time.Duration(*p)*time.Millisecond > MaxPause) {
 		s.Add.PauseMS = nil
 	}
+}
+
+// validToken: a Discogs token as Discogs makes them, letters and digits, or
+// none.
+func validToken(t string) bool {
+	return len(t) <= 100 && !strings.ContainsFunc(t, func(r rune) bool {
+		return (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	})
 }
 
 // file is the settings file's name.
@@ -134,6 +158,7 @@ func (st Store) Load() (Settings, error) {
 	// Setting by setting, so a value of the wrong type is dropped alone.
 	decodeEach(top["add"], &s.Add)
 	decodeEach(top["shrink"], &s.Shrink)
+	decodeEach(top["fix"], &s.Fix)
 	_ = json.Unmarshal(top["ffmpeg"], &s.FFmpeg) // a string, or left ""
 	s.clean()
 	return s, nil

@@ -160,7 +160,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 240000
     },
     {
      "position": 2,
@@ -175,7 +176,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 241000
     },
     {
      "position": 3,
@@ -190,7 +192,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 242000
     },
     {
      "position": 4,
@@ -205,7 +208,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 243000
     },
     {
      "position": 5,
@@ -220,7 +224,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 244000
     },
     {
      "position": 6,
@@ -235,7 +240,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 245000
     },
     {
      "position": 7,
@@ -250,7 +256,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 246000
     },
     {
      "position": 8,
@@ -265,7 +272,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 247000
     },
     {
      "position": 9,
@@ -280,7 +288,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 248000
     },
     {
      "position": 10,
@@ -295,7 +304,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 249000
     },
     {
      "position": 11,
@@ -310,7 +320,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 250000
     },
     {
      "position": 12,
@@ -325,7 +336,8 @@
         "name": "Dido"
        }
       }
-     ]
+     ],
+     "length": 251000
     },
     {
      "position": 13,
@@ -352,5 +364,10 @@
     }
    ]
   }
- ]
+ ],
+ "cover-art-archive": {
+  "artwork": true,
+  "front": true,
+  "count": 3
+ }
 }

@@ -277,5 +277,26 @@ func Accepted(props []Proposal, keep func(p Proposal, f tagwrite.Field) bool) []
 	return out
 }
 
+// Overridden counts the tags (a track's field) that two of the proposals
+// set to different values: Accepted keeps the later one's.
+func Overridden(props []Proposal) int {
+	type at struct {
+		path  string
+		field tagwrite.Field
+	}
+	set := map[at]string{}
+	clash := map[at]bool{}
+	for _, p := range props {
+		for _, c := range p.Changes {
+			k := at{c.Track.Path, c.Field}
+			if v, ok := set[k]; ok && v != c.New {
+				clash[k] = true
+			}
+			set[k] = c.New
+		}
+	}
+	return len(clash)
+}
+
 // CoverField stands for a proposal's cover art when choosing fields.
 const CoverField tagwrite.Field = "cover"

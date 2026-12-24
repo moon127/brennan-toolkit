@@ -30,6 +30,7 @@ const VariousArtists = "89ad4ac3-39f7-470e-963a-56509c546377"
 type Client struct {
 	HTTP      *http.Client
 	Base      string // the web service's address, ending /ws/2
+	CoverBase string // the Cover Art Archive's address; "" is coverartarchive.org
 	UserAgent string
 	// Gap is the least time between requests (MusicBrainz asks for 1 s).
 	Gap time.Duration
@@ -234,6 +235,7 @@ type medium struct {
 	Tracks     []struct {
 		Position int    `json:"position"`
 		Title    string `json:"title"`
+		Length   int64  `json:"length"` // milliseconds; 0 if unknown
 		Credit   credit `json:"artist-credit"`
 	} `json:"tracks"`
 }
@@ -247,7 +249,10 @@ type release struct {
 	Media  []medium `json:"media"`
 	Tags   []count  `json:"tags"`
 	Genres []count  `json:"genres"`
-	Group  struct {
+	Art    struct {
+		Front bool `json:"front"`
+	} `json:"cover-art-archive"`
+	Group struct {
 		ID           string  `json:"id"`
 		FirstRelease string  `json:"first-release-date"`
 		Tags         []count `json:"tags"`
@@ -393,6 +398,7 @@ type Track struct {
 	Number int    // its position on its disc, from 1
 	Artist string // the track's own artist credit
 	Title  string
+	Length time.Duration // 0 if unknown
 }
 
 // Release is a release's details, for an album's info file.
@@ -402,6 +408,7 @@ type Release struct {
 	Genre             string // "" if none
 	Compilation       bool   // credited to Various Artists, or with tracks by several artists
 	Discs             [][]Track
+	FrontCover        bool // the Cover Art Archive has its front cover (CoverArt)
 }
 
 // Release fetches a release's details by its MusicBrainz ID.
@@ -412,7 +419,7 @@ func (c *Client) Release(ctx context.Context, id string) (Release, error) {
 		return Release{}, err
 	}
 	out := Release{ID: r.ID, Title: r.Title, Artist: r.Credit.name(), Year: cmpOr(year(r.Group.FirstRelease), year(r.Date)),
-		Genre: genre(r.Group.Genres, r.Genres, r.Group.Tags, r.Tags)}
+		Genre: genre(r.Group.Genres, r.Genres, r.Group.Tags, r.Tags), FrontCover: r.Art.Front}
 	artists := map[string]bool{}
 	for _, m := range r.Media {
 		var disc []Track
@@ -422,12 +429,69 @@ func (c *Client) Release(ctx context.Context, id string) (Release, error) {
 				a = out.Artist
 			}
 			artists[a] = true
-			disc = append(disc, Track{Number: t.Position, Artist: a, Title: t.Title})
+			disc = append(disc, Track{Number: t.Position, Artist: a, Title: t.Title, Length: time.Duration(t.Length) * time.Millisecond})
 		}
 		out.Discs = append(out.Discs, disc)
 	}
 	out.Compilation = r.Credit.various() || len(artists) > 1 && !artists[out.Artist]
 	return out, nil
+}
+
+// MaxCover is the largest cover art picture fetched: it goes into every
+// track, so a bigger one (a scan) is too big.
+const MaxCover = 4 << 20
+
+// ErrNoCover is a release the Cover Art Archive has no front cover for.
+var ErrNoCover = errors.New("the Cover Art Archive has no front cover for it")
+
+// CoverArt fetches a release's front cover from the Cover Art Archive (the
+// 500-pixel version) as a JPEG or PNG, at most MaxCover bytes. It's paced
+// with the client's other requests.
+func (c *Client) CoverArt(ctx context.Context, id string) (data []byte, ext string, err error) {
+	base := c.CoverBase
+	if base == "" {
+		base = "https://coverartarchive.org"
+	}
+	if err := c.wait(ctx); err != nil {
+		return nil, "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/release/"+url.PathEscape(id)+"/front-500", nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("User-Agent", c.UserAgent)
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, "", ctx.Err()
+		}
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			err = uerr.Err
+		}
+		return nil, "", fmt.Errorf("the Cover Art Archive can't be reached (%w)", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return nil, "", ErrNoCover
+	case resp.StatusCode != http.StatusOK:
+		return nil, "", fmt.Errorf("the Cover Art Archive answered %s", resp.Status)
+	}
+	data, err = io.ReadAll(io.LimitReader(resp.Body, MaxCover+1))
+	if err != nil {
+		return nil, "", fmt.Errorf("reading the cover art: %w", err)
+	}
+	if len(data) > MaxCover {
+		return nil, "", errors.New("the cover art is too big")
+	}
+	switch http.DetectContentType(data) {
+	case "image/jpeg":
+		return data, ".jpg", nil
+	case "image/png":
+		return data, ".png", nil
+	}
+	return nil, "", errors.New("the cover art isn't a JPEG or PNG picture")
 }
 
 func cmpOr(a, b string) string {

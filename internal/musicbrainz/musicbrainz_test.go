@@ -128,7 +128,8 @@ func TestRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	if r.Title != "No Angel" || r.Artist != "Dido" || r.Year != "1999" || r.Genre != "Downtempo" || r.Compilation ||
-		len(r.Discs) != 1 || len(r.Discs[0]) != 13 || r.Discs[0][0] != (Track{Number: 1, Artist: "Dido", Title: "Here With Me"}) {
+		len(r.Discs) != 1 || len(r.Discs[0]) != 13 || r.Discs[0][0] != (Track{Number: 1, Artist: "Dido", Title: "Here With Me", Length: 4 * time.Minute}) ||
+		r.Discs[0][12].Length != 0 || !r.FrontCover {
 		t.Errorf("%+v", r)
 	}
 	if inc := s.reqs[0].URL.Query().Get("inc"); inc != "recordings artist-credits tags genres release-groups" {
@@ -138,7 +139,7 @@ func TestRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !va.Compilation || len(va.Discs) != 2 || va.Discs[0][0].Artist != "Britney Spears" || va.Artist != "Various Artists" {
+	if !va.Compilation || va.FrontCover || len(va.Discs) != 2 || va.Discs[0][0].Artist != "Britney Spears" || va.Artist != "Various Artists" {
 		t.Errorf("%+v", va)
 	}
 	if _, err := c.Release(context.Background(), "missing"); !errors.Is(err, ErrNotFound) {
@@ -334,5 +335,57 @@ func TestShortRetryAfter(t *testing.T) {
 	}
 	if total < 30*time.Second {
 		t.Errorf("waited %v in all (%v)", total, clock.slept)
+	}
+}
+
+func TestCoverArt(t *testing.T) {
+	jpeg := append([]byte{0xff, 0xd8, 0xff, 0xe0}, make([]byte, 100)...)
+	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 100)...)
+	var agent string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		agent = r.Header.Get("User-Agent")
+		switch r.URL.Path {
+		case "/release/jpg/front-500":
+			http.Redirect(w, r, "/files/a.jpg", http.StatusTemporaryRedirect) // as archive.org does
+		case "/files/a.jpg":
+			_, _ = w.Write(jpeg)
+		case "/release/png/front-500":
+			_, _ = w.Write(png)
+		case "/release/text/front-500":
+			_, _ = w.Write([]byte("<html>"))
+		case "/release/big/front-500":
+			_, _ = w.Write(append(jpeg, make([]byte, MaxCover)...))
+		case "/release/err/front-500":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ts.Close()
+	c, _ := client(t, &server{})
+	c.CoverBase = ts.URL
+	ctx := context.Background()
+	if b, ext, err := c.CoverArt(ctx, "jpg"); err != nil || ext != ".jpg" || len(b) != len(jpeg) {
+		t.Errorf("jpg: %d %q %v", len(b), ext, err)
+	}
+	if !strings.HasPrefix(agent, "BrennanToolkit/") {
+		t.Errorf("User-Agent %q", agent)
+	}
+	if _, ext, err := c.CoverArt(ctx, "png"); err != nil || ext != ".png" {
+		t.Errorf("png: %q %v", ext, err)
+	}
+	for id, want := range map[string]string{"none": "no front cover", "text": "isn't a JPEG", "big": "too big", "err": "answered 500"} {
+		if _, _, err := c.CoverArt(ctx, id); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	c.CoverBase = "http://127.0.0.1:1"
+	if _, _, err := c.CoverArt(ctx, "x"); err == nil || !strings.Contains(err.Error(), "can't be reached") {
+		t.Errorf("unreachable: %v", err)
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, _, err := c.CoverArt(cctx, "x"); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
 	}
 }

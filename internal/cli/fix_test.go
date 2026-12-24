@@ -114,7 +114,7 @@ func TestFixErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"fix"}, "accepts 1 arg"},
+		{[]string{"fix"}, "say which folder to check"},
 		{[]string{"fix", "--kind", "spotify", root}, `--kind "spotify": use one of`},
 		{[]string{"fix", "--kind", "no-year", root}, `for kinds of problem, use --only`},
 		{[]string{"fix", "--only", "no-year,typos", root}, `--only "typos": use one or more of no-tags, one-artist-compilation`},
@@ -148,7 +148,7 @@ func TestFixUnreadable(t *testing.T) {
 	}
 	p.errs["02 Hunter.flac"] = errors.New("bad")
 	fakeEnv(t, p)
-	if _, out, _ = run(t, []string{"fix", root}, nil); !strings.HasSuffix(out, "add the albums again.\n2 tracks couldn't be read, so they weren't checked: run brennan scan to see which.\n") {
+	if _, out, _ = run(t, []string{"fix", root}, nil); !strings.HasSuffix(out, "the program you keep your music in.\n2 tracks couldn't be read, so they weren't checked: run brennan scan to see which.\n") {
 		t.Errorf("%q", out)
 	}
 	fakeEnv(t, p)

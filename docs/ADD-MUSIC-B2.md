@@ -39,7 +39,10 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   Record (MBR) scheme, with room for your albums. (On a Mac, Disk Utility asks
   for the scheme when you erase the whole drive.) An empty one is
   best. Use a different drive from any JB7 backup: Brennan advise against mixing
-  the two, and Brennan Toolkit won't start a `b2Export` folder on a drive that holds one. To check or
+  the two, and Brennan Toolkit won't start a `b2Export` folder on a drive that
+  holds one. A drive your player has already exported its music to is fine:
+  your albums go beside the player's, which are left as they are. FAT16 drives
+  work too. To check or
   format a drive, see
   [Check the drive is FAT32](PREPARE-A-DRIVE.md#1-check-the-drive-is-fat32) (the
   rest of that page is for the JB7); your player can also format a drive itself.
@@ -52,14 +55,25 @@ Words you don't know are in the [glossary](GLOSSARY.md).
    `/Volumes` (such as `/Volumes/STICK`); on Windows it's a letter (such as
    `E:\`); on Linux it's usually in `/media/` followed by your user name.
 2. See what would be written, without writing anything. In a terminal, type
-   `brennan add`, the album's folder, `--to` and the drive, then
-   `--device b2 --dry-run`:
+   `brennan add` and a space, then drag the album's folder from Finder (or File
+   Explorer) into the terminal window, which types its path for you. Then type
+   ` --to`, the drive, and ` --device b2 --dry-run`, and press Enter. It looks
+   like this on a Mac:
 
    ```
-   brennan add ~/Music/"Dido/No Angel" --to /Volumes/STICK --device b2 --dry-run
+   brennan add "/Users/sam/Music/Dido/No Angel" --to /Volumes/STICK --device b2 --dry-run
    ```
 
-   On Windows: `brennan add "C:\Users\you\Music\Dido\No Angel" --to E:\ --device b2 --dry-run`
+   and like this on Windows:
+
+   ```
+   brennan add "C:\Users\sam\Music\Dido\No Angel" --to E:\ --device b2 --dry-run
+   ```
+
+   A path with spaces in it needs quotes; dragging adds them for you. Use
+   `--device b2` whichever of the four players you have (`b3`, `b3+` and `bb1`
+   work too). If your Mac asks whether Terminal may access files on a removable
+   volume, click **Allow**.
 
    It lists the album as it will go onto the drive, `Dido/No Angel`, and what
    will be converted.
@@ -76,7 +90,9 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 **It worked if** the album appears on the player under its artist, with the
 tracks in order and their names right. Then add the rest of your albums the same
-way, with your library's folder in place of the album's.
+way, with your library's folder in place of the album's. Leave the first album on
+the drive: albums already there are left as they are (the plan lists them under
+`Already on the drive`), and the player skips albums it already has.
 
 Please tell us how it went, whether it worked or not, by
 [opening an issue](https://github.com/moon127/brennan-toolkit/issues): say which
@@ -96,6 +112,10 @@ player you have. It helps everyone with one.
   whatever their quality (24-bit, 96 or 192 kHz). If your player won't play one,
   add it again with `--as mp3 --existing replace`, then delete the album on the
   player and import again.
+- **Adding stopped part-way** (you pressed Ctrl-C, or the drive was unplugged).
+  The album it was writing isn't in `b2Export/music` yet, so the player won't
+  import half of it. Run the same command again: it carries on with the albums
+  that aren't there.
 - **Something's wrong with everything you added.** Nothing on the player changes
   until you import. If the drive was empty before, delete its `b2Export` folder
   on your computer, and the drive is as it was. If it held an export from your

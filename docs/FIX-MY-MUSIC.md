@@ -191,7 +191,7 @@ Before anything is changed, you're asked once more:
 Change the tags of 14 files, as you said yes to? [y/N]:
 ```
 
-Type `y` to go ahead. Anything else changes nothing.
+Type `y` to go ahead, or `n` (or just Return) to change nothing.
 
 **Success** looks like this:
 
@@ -209,12 +209,16 @@ Some files can't be changed here, and are said so before you're asked:
 - **M4A files** (from the Music app or iTunes): change them in the Music app.
 - **WAV files**: they have no standard tags. Convert them to FLAC first
   ([how](SHRINK-YOUR-LIBRARY.md)).
-- **Files on a JB7 drive**: fix the tags on your computer, then add the albums
-  again.
+- **Other kinds** (AIFF, Ogg and others), copy-protected tracks, and files named
+  FLAC or MP3 that are really something else: change them in a tag editor.
 
-Changing a file's tags makes a new copy of the file. Finder tags and comments on
-a Mac, and the file's created date, aren't kept on the new copy. The sound and
-every other tag are.
+A folder on a JB7 drive isn't changed at all: fix the tags on your computer, then
+add the albums again.
+
+Changing a file's tags makes a new copy of the file. Its permissions are kept, but
+its created and modified dates aren't (backup and sync programs will see it as
+changed), and nor are extra details such as Finder tags and comments on a Mac. The
+sound and every other tag are kept.
 
 ## Put the changes back
 
@@ -248,11 +252,19 @@ alone, and said so: putting it back would undo that change too.
   the Music app (select the tracks, then **Get Info**).
 - **`… files can't be changed here: …`**: the reason follows. See the list in
   [Have the fixes made for you](#have-the-fixes-made-for-you).
-- **`couldn't change …: …`**: the reason follows, for example the file is
-  read-only, or it has two different artist tags and only one can be set. Fix it
-  in a tag editor. The other files carry on, and the run ends with an error.
-- **`The backup folder … can't be made`**: check the drive is plugged in and that
+- **`couldn't change …: …`**: the reason follows, for example it has two
+  different artist tags and only one can be set, or the new copy failed its check.
+  Fix it in a tag editor. The other files carry on, and the run ends with an error.
+- **`Left … as it was: can't change its tags: …`**: the file is read-only, is a
+  link to another file, or has more than one name (a hard link). Make it
+  writable, or change the file the link points to, and run the fix again. This
+  doesn't count as an error.
+- **`the backup folder … can't be made`**: check the drive is plugged in and that
   you can save files in that folder.
+- **`the backup folder … can't be inside …, or hold it`**: choose a folder
+  outside your music folder, ideally on another drive.
+- **`the backup folder … is on a JB7 drive`**: choose a folder on the computer or
+  another drive.
 - **`couldn't put back …: its tags have changed since`**: the file was changed
   again after the run. If you still want it as it was, change it by hand, or from
   the backup copy.
@@ -287,6 +299,33 @@ have no disc-number tags, that's what's reported. Tracks that can't be read
 aren't checked; the list ends by saying how many there were, and `brennan scan`
 shows which.
 
+**Look albums up online.** `--lookup` also looks up each album with problems
+on MusicBrainz, a free online music database, and proposes its tags from the
+release that fits: the year, titles, track numbers, cover art and more. A release
+is used only when it's surely the same album: the same title and artist, the same
+number of tracks on each disc, and every track the same length to within 3
+seconds. Otherwise the list says what was found and why it wasn't used. Each
+album takes up to about 7 seconds, as MusicBrainz asks for no more than one
+question a second, so try it on a few albums first, with `--only` (which also
+limits a lookup to fixing those kinds: `--only no-year` sets only the year). For
+example:
+
+```
+brennan fix --lookup --only no-year "/Users/sam/Music/My albums"
+```
+
+`--lookup=discogs` looks up on Discogs instead, which knows more vinyl
+pressings. It needs your Discogs personal access token: make one in your Discogs
+account under **Settings → Developers**, then set it before running `brennan`:
+`export BRENNAN_DISCOGS_TOKEN=yourtoken` on a Mac or Linux;
+`set BRENNAN_DISCOGS_TOKEN=yourtoken` in Command Prompt on Windows (no quotes);
+or `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"` in PowerShell. The token is sent
+only to Discogs, and never shown. Looked-up cover art is fetched only with
+`--apply`, and kept in a `Fix covers` folder in the settings folder. A folder
+picture of the album's own is used before a looked-up one. With `--yes`, a
+looked-up fix only fills in empty tags: one that would change tags already set is
+left out, so you see it first.
+
 **Without being asked.** `--yes` makes every proposed fix without asking, and
 with `--undo` puts the run back without asking. It's needed when no one is at the
 keyboard (in a script). `--only` works with `--apply` too, so only those kinds of
@@ -297,7 +336,10 @@ MusicBrainz IDs, sort names, lyrics), the other pictures, and the sound itself a
 copied as they were. The new copy is checked (the sound byte for byte and played
 back the same, the tags read back) before it replaces the file, so a file is never
 left half-changed. An MP3's old ID3v1 tag, which only very old players read, isn't
-updated. A file with more than one name (a hard link) isn't changed.
+updated. On a Mac or Linux, a file with more than one name (a hard link) isn't
+changed, as changing it would part the names. Windows doesn't say, so there it's
+changed and the other name keeps the old copy. Putting a run back makes a new copy
+too: the tags come back byte for byte, the dates don't.
 
 **Where runs are kept.** In a `Fix log` folder inside the settings folder
 (`~/Library/Application Support/Brennan Toolkit` on a Mac, `%AppData%\Brennan

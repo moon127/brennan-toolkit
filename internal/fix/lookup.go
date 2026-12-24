@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -234,7 +235,9 @@ func discIndex(i int, p library.Part) int {
 
 // Lookup finds the album with s: the releases its search offers, each judged
 // by Fit, best first. Releases whose tracks per disc can't fit (MusicBrainz
-// says in its search) aren't fetched; of the rest, at most limit are.
+// says in its search) aren't fetched; of the rest, at most limit are, and
+// none after the first sure match. A release the search offers but the
+// service then can't find (its index lags) is passed over.
 func Lookup(ctx context.Context, s Service, a *library.Album, limit int) ([]Match, error) {
 	artist := a.Artist
 	if a.Compilation {
@@ -253,10 +256,17 @@ func Lookup(ctx context.Context, s Service, a *library.Album, limit int) ([]Matc
 			continue
 		}
 		r, err := s.Release(ctx, c.ID)
+		if errors.Is(err, musicbrainz.ErrNotFound) || errors.Is(err, discogs.ErrNotFound) {
+			continue
+		}
 		if err != nil {
 			return out, err
 		}
-		out = append(out, Fit(a, r))
+		m := Fit(a, r)
+		out = append(out, m)
+		if m.Sure {
+			break
+		}
 	}
 	slices.SortStableFunc(out, func(x, y Match) int { return boolInt(y.Sure) - boolInt(x.Sure) })
 	return out, nil
@@ -295,7 +305,7 @@ func FromRelease(a *library.Album, m Match, cover string) []Proposal {
 	}
 	fill := Proposal{Album: a, Kind: LookedUp, Source: r.Source, Cover: cover,
 		What: fmt.Sprintf("Fill in what's missing from %s's %s (%s)", r.Source.Label(), quote(r.Title), m.Why)}
-	differ := Proposal{Album: a, Kind: LookedUp, Source: r.Source,
+	differ := Proposal{Album: a, Kind: LookedUp, Source: r.Source, Replaces: true,
 		What: fmt.Sprintf("Change what differs to %s's %s (%s)", r.Source.Label(), quote(r.Title), m.Why)}
 	if cover != "" && slices.ContainsFunc(readable(a), func(t *library.Track) bool { return t.Info.HasCover }) {
 		fill.Cover = "" // it has art already: don't replace it unasked
@@ -369,8 +379,11 @@ func SaveCover(ctx context.Context, s Service, r Release, dir string) (string, e
 	}
 	base := filepath.Join(dir, string(r.Source)+"-"+safeName(r.ID))
 	for _, ext := range []string{".jpg", ".png"} {
-		if _, err := os.Stat(base + ext); err == nil {
-			return base + ext, nil
+		if b, err := os.ReadFile(base + ext); err == nil {
+			if t := http.DetectContentType(b); t == "image/jpeg" || t == "image/png" {
+				return base + ext, nil
+			}
+			_ = os.Remove(base + ext) // cut short (a crash as it was saved): fetch it again
 		}
 	}
 	data, ext, err := s.CoverArt(ctx, r)
@@ -378,12 +391,7 @@ func SaveCover(ctx context.Context, s Service, r Release, dir string) (string, e
 		return "", err
 	}
 	path := base + ext
-	tmp := path + ".part"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return "", err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if err := writeSynced(path, data); err != nil {
 		return "", err
 	}
 	return path, nil

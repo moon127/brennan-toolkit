@@ -1,6 +1,7 @@
 package fix
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -180,6 +181,9 @@ func TestFromRelease(t *testing.T) {
 		t.Fatalf("proposals %+v", ps)
 	}
 	fill, differ := ps[0], ps[1]
+	if fill.Replaces || !differ.Replaces {
+		t.Errorf("replaces: fill %v, differ %v", fill.Replaces, differ.Replaces)
+	}
 	if fill.Kind != LookedUp || fill.Source != FromMusicBrainz || !strings.Contains(fill.What, "Fill in what's missing from MusicBrainz's “Album” (the same tracks)") {
 		t.Errorf("fill %q", fill.What)
 	}
@@ -227,17 +231,25 @@ func TestFromRelease(t *testing.T) {
 func TestSaveCover(t *testing.T) {
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "covers")
-	s := &fakeService{cover: []byte("jpg")}
+	jpg := []byte("\xff\xd8\xff\xe0 a picture")
+	s := &fakeService{cover: jpg}
 	r := Release{Source: FromMusicBrainz, ID: "ab/../c d", HasCover: true}
 	p, err := SaveCover(ctx, s, r, dir)
 	if err != nil || filepath.Dir(p) != dir || filepath.Base(p) != "musicbrainz-ab____c_d.jpg" {
 		t.Fatalf("saved %q, %v", p, err)
 	}
-	if b, _ := os.ReadFile(p); string(b) != "jpg" {
+	if b, _ := os.ReadFile(p); !bytes.Equal(b, jpg) {
 		t.Errorf("saved %q", b)
 	}
 	if again, err := SaveCover(ctx, s, r, dir); again != p || err != nil || s.covers != 1 {
 		t.Errorf("not reused: %q %v, fetched %d", again, err, s.covers)
+	}
+	// One cut short (empty) is fetched again.
+	if err := os.WriteFile(p, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := SaveCover(ctx, s, r, dir); again != p || err != nil || s.covers != 2 {
+		t.Errorf("not fetched again: %q %v, fetched %d", again, err, s.covers)
 	}
 	if p, err := SaveCover(ctx, s, Release{ID: "x"}, dir); p != "" || err != nil {
 		t.Errorf("no cover: %q %v", p, err)

@@ -57,6 +57,10 @@ type Proposal struct {
 	Changes []TrackChange
 	// Cover is a picture file to put in every track, or "".
 	Cover string
+	// Replaces: it changes tags that are set already (to a looked-up
+	// release's), not only filling in empty ones, so a person should see it
+	// first.
+	Replaces bool
 }
 
 // Fields lists the fields the proposal changes, in tagwrite.Fields order.
@@ -287,6 +291,15 @@ func Overridden(props []Proposal) int {
 	set := map[at]string{}
 	clash := map[at]bool{}
 	for _, p := range props {
+		if p.Cover != "" {
+			for _, t := range readable(p.Album) {
+				k := at{t.Path, CoverField}
+				if v, ok := set[k]; ok && v != p.Cover {
+					clash[k] = true
+				}
+				set[k] = p.Cover
+			}
+		}
 		for _, c := range p.Changes {
 			k := at{c.Track.Path, c.Field}
 			if v, ok := set[k]; ok && v != c.New {
@@ -296,6 +309,74 @@ func Overridden(props []Proposal) int {
 		}
 	}
 	return len(clash)
+}
+
+// kindFields are the fields fixing each kind of problem may change; nil is
+// any. A lookup limited to some kinds (--only) changes only their fields.
+var kindFields = map[Kind][]tagwrite.Field{
+	OneArtistCompiled:  {tagwrite.Compilation, tagwrite.AlbumArtist},
+	NoAlbumArtist:      {tagwrite.AlbumArtist, tagwrite.Compilation},
+	AlbumTitleDiffers:  {tagwrite.Album},
+	AlbumArtistDiffers: {tagwrite.AlbumArtist},
+	ArtistSpelling:     {tagwrite.Artist, tagwrite.AlbumArtist},
+	TrackNumbers:       {tagwrite.Track, tagwrite.Disc},
+	DiscNumbers:        {tagwrite.Disc},
+	NoYear:             {tagwrite.Year},
+	NoCoverArt:         {CoverField},
+	NoTitles:           {tagwrite.Title},
+}
+
+// Limit keeps, of the looked-up proposals, only the changes fixing the
+// given kinds of problem (all, if kinds is empty or has no-tags); proposals
+// left with nothing are dropped. Others are kept as they are: they come
+// from those kinds already.
+func Limit(props []Proposal, kinds []Kind) []Proposal {
+	if len(kinds) == 0 || slices.Contains(kinds, NoTags) {
+		return props
+	}
+	allowed := map[tagwrite.Field]bool{}
+	for _, k := range kinds {
+		for _, f := range kindFields[k] {
+			allowed[f] = true
+		}
+	}
+	var out []Proposal
+	for _, p := range props {
+		if p.Kind == LookedUp {
+			p.Changes = slices.DeleteFunc(slices.Clone(p.Changes), func(c TrackChange) bool { return !allowed[c.Field] })
+			if !allowed[CoverField] {
+				p.Cover = ""
+			}
+			if len(p.Changes) == 0 && p.Cover == "" {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// PreferOwnCovers takes the cover out of looked-up proposals for an album
+// that has a proposal of its own folder's picture, which is likely the
+// better (and the person's own) scan.
+func PreferOwnCovers(props []Proposal) []Proposal {
+	own := map[*library.Album]bool{}
+	for _, p := range props {
+		if p.Kind != LookedUp && p.Cover != "" {
+			own[p.Album] = true
+		}
+	}
+	var out []Proposal
+	for _, p := range props {
+		if p.Kind == LookedUp && own[p.Album] && p.Cover != "" {
+			p.Cover = ""
+			if len(p.Changes) == 0 {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // CoverField stands for a proposal's cover art when choosing fields.

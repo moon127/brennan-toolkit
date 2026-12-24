@@ -28,6 +28,13 @@ var extensions = []string{"mp3", "m4a", "m4p", "mp4", "aac", "flac", "wav", "wav
 	"opus", "ape", "wv"}
 
 // IsAudio reports whether a file name has one of the extensions a scan reads.
+
+// The names an album gets when neither its tags nor its folders give one.
+const (
+	UnknownArtist = "Unknown Artist"
+	UnknownAlbum  = "Unknown Album"
+)
+
 func IsAudio(name string) bool {
 	return slices.Contains(extensions, strings.ToLower(strings.TrimPrefix(filepath.Ext(name), ".")))
 }
@@ -645,10 +652,10 @@ func finishAlbum(root string, a *Album, opt Options) {
 		a.Artist = CompilationArtist
 	}
 	if a.Artist == "" {
-		a.Artist = firstNonEmpty(tagArtist, "Unknown Artist")
+		a.Artist = firstNonEmpty(tagArtist, UnknownArtist)
 	}
 	if a.Title == "" {
-		a.Title = "Unknown Album"
+		a.Title = UnknownAlbum
 	}
 	if a.Disc > 0 {
 		for _, t := range a.Tracks {

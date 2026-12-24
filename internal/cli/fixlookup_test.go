@@ -1,0 +1,239 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/moon127/brennan-toolkit/internal/discogs"
+	"github.com/moon127/brennan-toolkit/internal/fix"
+	"github.com/moon127/brennan-toolkit/internal/library"
+	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
+)
+
+// fakeLookup is a lookup service with one release.
+type fakeLookup struct {
+	release fix.Release
+	err     error
+	cover   []byte
+	none    bool // the search finds nothing
+
+	searches, coverCalls int
+}
+
+func (f *fakeLookup) Source() fix.Source { return fix.FromMusicBrainz }
+func (f *fakeLookup) Search(context.Context, string, string) ([]fix.Candidate, error) {
+	f.searches++
+	if f.err != nil || f.none {
+		return nil, f.err
+	}
+	return []fix.Candidate{{ID: "r1", Title: f.release.Title}}, nil
+}
+func (f *fakeLookup) Release(context.Context, string) (fix.Release, error) { return f.release, nil }
+func (f *fakeLookup) CoverArt(context.Context, fix.Release) ([]byte, string, error) {
+	f.coverCalls++
+	if f.cover == nil {
+		return nil, "", errors.New("no picture")
+	}
+	return f.cover, ".jpg", nil
+}
+
+func fakeLookups(t *testing.T, s *fakeLookup) string {
+	t.Helper()
+	orig := lookupEnv
+	t.Cleanup(func() { lookupEnv = orig })
+	covers := t.TempDir()
+	lookupEnv.service = func(string) (fix.Service, error) { return s, nil }
+	lookupEnv.coverDir = func() (string, error) { return covers, nil }
+	return covers
+}
+
+func lifeForRent(length time.Duration) fix.Release {
+	return fix.Release{Source: fix.FromMusicBrainz, ID: "r1", Title: "Life for Rent", Artist: "Various Artists", Compilation: true,
+		Year: "2003", HasCover: true, Discs: [][]fix.ReleaseTrack{{{Title: "White Flag", Artist: "Dido", Length: length}, {Title: "Stoned", Artist: "Dido", Length: length}}}}
+}
+
+func TestFixLookup(t *testing.T) {
+	root, p, _ := fakeFix(t)
+	s := &fakeLookup{release: lifeForRent(time.Minute), cover: []byte("\xff\xd8\xff\xe0jpeg")}
+	covers := fakeLookups(t, s)
+	code, out, errOut := run(t, []string{"fix", "--lookup", "--only", "no-year", root}, nil)
+	if code != 0 || !strings.Contains(errOut, "Looking up 1 album on MusicBrainz: up to about 1 minute") ||
+		!strings.Contains(out, "Proposed: Fill in what's missing from MusicBrainz's “Life for Rent” (the same tracks, 2 of 2 the same length)") ||
+		strings.Contains(out, "Proposed: Change what differs") { // --only no-year: the year alone
+		t.Fatalf("code %d\n%s\n%s", code, out, errOut)
+	}
+	code, out, _ = run(t, []string{"fix", "--lookup", "--only", "no-year", "--json", root}, nil)
+	if code != 0 || strings.Contains(out, `"field": "title"`) || !strings.Contains(out, `"field": "year"`) {
+		t.Errorf("--only no-year changes more than the year:\n%s", out)
+	}
+	// Covers are fetched only when they'll be used.
+	if s.coverCalls != 0 {
+		t.Errorf("%d covers fetched without --apply", s.coverCalls)
+	}
+	// Applied with --yes: only what fills in empty tags; changing set tags
+	// (the titles) is left out, and said.
+	out, err := fixRun(t, root, fixFlags{apply: true, yes: true, lookup: lookupMusicBrainz}, "")
+	if err != nil || !strings.Contains(out, "Changed 2 files") || !strings.Contains(out, "1 fix changing tags that are set already, to a looked-up release's, was left out with --yes") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if i := p.infos["01 White Flag.flac"]; i.Tags.Title != "t" {
+		t.Errorf("title changed unseen: %+v", i.Tags)
+	}
+	if _, err := os.Stat(filepath.Join(covers, "musicbrainz-r1.jpg")); err != nil {
+		t.Errorf("cover not fetched for --apply: %v", err)
+	}
+
+	// Not sure: noted, nothing proposed; and in the JSON.
+	s.release = lifeForRent(3 * time.Minute)
+	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 || !strings.Contains(out, "Found on MusicBrainz, but not sure it's this one, so nothing is proposed: Life for Rent") ||
+		strings.Contains(out, "MusicBrainz's") {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	if code, out, _ := run(t, []string{"fix", "--lookup", "--json", root}, nil); code != 0 || !strings.Contains(out, `"lookups": [`) || !strings.Contains(out, `"result": "not-sure"`) {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	// Unreachable: said once, in plain words; the rest aren't looked up, and the run carries on.
+	s.err = fmt.Errorf("%w (dial tcp 127.0.0.1:1: connection refused)", musicbrainz.ErrUnreachable)
+	code, out, errOut = run(t, []string{"fix", "--lookup", root}, nil)
+	if code != 0 || !strings.Contains(out, "    Not looked up\n") || strings.Contains(out+errOut, "dial tcp") ||
+		!strings.Contains(out, "Lookups stopped: MusicBrainz can't be reached (is the computer online?), so 1 album wasn't looked up.") ||
+		!strings.Contains(errOut, "1 album wasn't looked up") {
+		t.Errorf("code %d\n%s\n%s", code, out, errOut)
+	}
+	if code, out, _ := run(t, []string{"fix", "--lookup", "--json", root}, nil); code != 0 || !strings.Contains(out, `"lookup_stopped": "MusicBrainz can't be reached`) {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	// Another error is that album's alone.
+	s.err = errors.New("MusicBrainz answered 500")
+	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 || !strings.Contains(out, "Couldn't be looked up on MusicBrainz: MusicBrainz answered 500") ||
+		strings.Contains(out, "Lookups stopped") {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	// A refused Discogs token stops with an error naming where it came from.
+	s.err = discogs.ErrBadToken
+	lookupEnv.service = func(string) (fix.Service, error) { return badToken{tokenSource{fix.Discogs{}, discogsTokenVar}}, nil }
+	if code, _, errOut := run(t, []string{"fix", "--lookup=discogs", root}, nil); code != 1 || !strings.Contains(errOut, "Discogs didn't accept the token in "+discogsTokenVar) {
+		t.Errorf("code %d %q", code, errOut)
+	}
+}
+
+// badToken is Discogs refusing the token.
+type badToken struct{ tokenSource }
+
+func (badToken) Search(context.Context, string, string) ([]fix.Candidate, error) {
+	return nil, discogs.ErrBadToken
+}
+
+func TestFixLookupEdges(t *testing.T) {
+	root, _, _ := fakeFix(t)
+	// No cover to fetch: the rest still proposed, and said.
+	s := &fakeLookup{release: lifeForRent(time.Minute)}
+	fakeLookups(t, s)
+	if out, err := fixRun(t, root, fixFlags{apply: true, yes: true, lookup: lookupMusicBrainz}, ""); err != nil ||
+		!strings.Contains(out, "cover art couldn't be fetched (no picture)") || !strings.Contains(out, "MusicBrainz's") {
+		t.Errorf("%v\n%s", err, out)
+	}
+	// Nothing found.
+	s.none = true
+	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 || !strings.Contains(out, "    Not found on MusicBrainz\n") {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"fix", "--lookup=allmusic", root}, `--lookup "allmusic": use musicbrainz or discogs`},
+		{[]string{"fix", "--lookup", "discogs", root}, "write --lookup=discogs, with an = (without it, discogs is taken as the folder)"},
+		{[]string{"fix", "--lookup", "Discogs"}, "write --lookup=discogs, with an ="},
+		{[]string{"fix", "--lookup=", root}, "--lookup= needs a source after the ="},
+		{[]string{"fix", "--undo", "1", "--lookup"}, "--undo doesn't go with --only, --lookup"},
+	} {
+		if code, _, errOut := run(t, c.args, nil); code != 1 || !strings.Contains(errOut, c.want) {
+			t.Errorf("%v: code %d %q", c.args, code, errOut)
+		}
+	}
+	// --lookup=MusicBrainz is musicbrainz.
+	s.none = false
+	if code, _, errOut := run(t, []string{"fix", "--lookup=MusicBrainz", root}, nil); code != 0 {
+		t.Errorf("code %d %q", code, errOut)
+	}
+	// The service can't be made (Discogs with no token): an error before any lookup.
+	lookupEnv.service = func(string) (fix.Service, error) { return nil, errors.New("needs your Discogs personal access token") }
+	if code, _, errOut := run(t, []string{"fix", "--lookup=discogs", root}, nil); code != 1 || !strings.Contains(errOut, "personal access token") {
+		t.Errorf("code %d %q", code, errOut)
+	}
+	lookupEnv.coverDir = func() (string, error) { return "", errors.New("no settings folder") }
+	lookupEnv.service = func(string) (fix.Service, error) { return s, nil }
+	if code, _, errOut := run(t, []string{"fix", "--lookup", root}, nil); code != 1 || !strings.Contains(errOut, "no settings folder") {
+		t.Errorf("code %d %q", code, errOut)
+	}
+}
+
+// Untitled albums aren't searched; a count shows every ten albums; a release
+// the service can't find is passed over; the first sure match ends the fetching.
+func TestLookUpMany(t *testing.T) {
+	s := &fakeLookup{release: lifeForRent(time.Minute)}
+	fakeLookups(t, s)
+	var albums []*library.Album
+	for range 12 {
+		albums = append(albums, &library.Album{Title: library.UnknownAlbum})
+	}
+	var errOut strings.Builder
+	res, err := lookUp(context.Background(), lookupService{s, t.TempDir()}, albums, false, &errOut)
+	if err != nil || s.searches != 0 || res.notes[albums[0]].Why != "Not looked up: it has no album title to look up" ||
+		!strings.Contains(errOut.String(), "  10 of 12 looked up…\n") {
+		t.Errorf("%v %d %+v\n%s", err, s.searches, res.notes[albums[0]], errOut.String())
+	}
+	if res, err := lookUp(context.Background(), lookupService{s, ""}, nil, false, &errOut); err != nil || len(res.notes) != 0 {
+		t.Error(res, err)
+	}
+}
+func TestLookupServices(t *testing.T) {
+	t.Setenv(discogsTokenVar, "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("AppData", t.TempDir())
+	if s, err := lookupEnv.service(lookupMusicBrainz); err != nil || s.Source() != fix.FromMusicBrainz {
+		t.Errorf("%v %v", s, err)
+	}
+	if _, err := lookupEnv.service(lookupDiscogs); err == nil || !strings.Contains(err.Error(), discogsTokenVar) {
+		t.Errorf("%v", err)
+	}
+	t.Setenv(discogsTokenVar, `"abc123"`) // Command Prompt keeps quotes
+	if _, err := lookupEnv.service(lookupDiscogs); err == nil || !strings.Contains(err.Error(), "the Discogs token in "+discogsTokenVar+" isn't one") {
+		t.Errorf("%v", err)
+	}
+	t.Setenv(discogsTokenVar, " abc123 ")
+	if s, err := lookupEnv.service(lookupDiscogs); err != nil || s.Source() != fix.FromDiscogs {
+		t.Errorf("%v %v", s, err)
+	}
+	if d, err := lookupEnv.coverDir(); err != nil || filepath.Base(d) != "Fix covers" {
+		t.Errorf("%s %v", d, err)
+	}
+}
+
+// --apply looks nothing up for a folder it refuses, or for albums it can't
+// change; a missing token is said before the folder is read.
+func TestFixLookupApplyFirst(t *testing.T) {
+	root, p, _ := fakeFix(t)
+	s := &fakeLookup{release: lifeForRent(time.Minute)}
+	fakeLookups(t, s)
+	for name, i := range p.infos {
+		i.Codec, i.Format = "alac", "mov,mp4,m4a,3gp,3g2,mj2"
+		p.infos[name] = i
+	}
+	if out, err := fixRun(t, root, fixFlags{apply: true, yes: true, lookup: lookupMusicBrainz}, ""); err != nil || s.searches != 0 ||
+		!strings.Contains(out, "can't be changed here") {
+		t.Errorf("%v %d\n%s", err, s.searches, out)
+	}
+	lookupEnv.service = func(string) (fix.Service, error) { return nil, errors.New("no token") }
+	if _, err := fixRun(t, filepath.Join(root, "not there"), fixFlags{lookup: lookupDiscogs}, ""); err == nil || err.Error() != "no token" {
+		t.Errorf("%v", err)
+	}
+}

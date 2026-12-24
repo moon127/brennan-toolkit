@@ -62,6 +62,18 @@ func musicAppLibrary(lib *library.Library) bool {
 		slices.ContainsFunc(lib.Albums, func(a *library.Album) bool { return pipeline.MusicAppFolder(resolved(a.Dir)) })
 }
 
+// refuseApply says why the scanned library can't be changed, if it can't:
+// an album on a JB7 drive, or the Music app's own folder.
+func refuseApply(lib *library.Library) error {
+	if err := pipeline.JB7Albums(lib.Albums, jb7Advice); err != nil {
+		return err
+	}
+	if musicAppLibrary(lib) {
+		return errors.New("this looks like the Music app's (or iTunes's) own folder, and " + musicAppAdvice)
+	}
+	return nil
+}
+
 // checkApply checks, before anything is read or asked, that --apply may
 // change dir, and that the backup folder (made absolute, which it returns)
 // can be used. It makes the backup folder, so a drive that isn't there is
@@ -238,11 +250,18 @@ func shown(v string) string {
 func applyFixes(ctx context.Context, lib *library.Library, props []fix.Proposal, yes bool, backup string, prober library.Prober, ffmpegPath string,
 	stdin io.Reader, stdout io.Writer) error {
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(stdout, format, a...) }
-	if err := pipeline.JB7Albums(lib.Albums, jb7Advice); err != nil {
+	if err := refuseApply(lib); err != nil {
 		return err
 	}
-	if musicAppLibrary(lib) {
-		return errors.New("this looks like the Music app's (or iTunes's) own folder, and " + musicAppAdvice)
+	if yes {
+		// Unseen, only what fills in empty tags: changing tags that are set
+		// to a release's needs a person to look.
+		n := len(props)
+		props = slices.DeleteFunc(props, func(p fix.Proposal) bool { return p.Replaces })
+		if n -= len(props); n > 0 {
+			say("\n%s changing tags that are set already, to a looked-up release's, %s left out with --yes: run without --yes to see %s.\n",
+				plural(n, "fix"), map[bool]string{true: "was", false: "were"}[n == 1], map[bool]string{true: "it", false: "them"}[n == 1])
+		}
 	}
 	props, left := writable(props)
 	if len(left) > 0 {

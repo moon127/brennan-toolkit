@@ -31,6 +31,7 @@ Terms used in these docs, in a line each.
 | **Cover art** | The album's picture, stored inside each track's file. |
 | **CSV** | A plain text file of rows and columns, which any spreadsheet program opens. |
 | **Directory entry** | The record a file system keeps for each file or folder in a folder. The JB7 plays tracks in the order of these entries. |
+| **Discogs** | A large online database of releases, made by its users, strong on vinyl pressings. Looking up there needs a free account and its personal access token. |
 | **Dither** | A tiny amount of noise added when a recording is brought down to 16 bits, so quiet passages fade smoothly instead of breaking up. |
 | **Dry run** | Running a command to see what it would do, without changing anything (`--dry-run`). |
 | **DRM** | Copy protection on some music from Apple: older iTunes Store purchases and Apple Music subscription downloads (`.m4p` files). Protected tracks can't be converted. |
@@ -62,6 +63,7 @@ Terms used in these docs, in a line each.
 | **Original** | The file you started with, as opposed to the copy converted from it. Brennan Toolkit deletes an original only when you ask it to, and only once the copy is checked. |
 | **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
 | **`PATH`** | The list of folders a terminal looks in for commands, so you can type `brennan` instead of its full path. (Called `Path` on Windows.) |
+| **Personal access token** | A long string of letters and digits a website gives you in place of your password, for a program to use. Discogs makes one under **Settings → Developers**. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
 | **Release (on MusicBrainz)** | On MusicBrainz, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |

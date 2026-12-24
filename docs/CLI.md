@@ -502,6 +502,7 @@ one with more capitals and accents, then the first alphabetically.
 | `--apply` | off | After the list, asks about each proposed fix, then makes the ones said yes to (below). Needs a terminal, or `--yes` |
 | `--yes`, `-y` | off | With `--apply`, makes every proposed fix without asking; with `--undo`, puts the run back without asking |
 | `--backup FOLDER` | none | With `--apply`, first copies each file to be changed into a folder of the run's own in `FOLDER` (made if needed; not inside `FOLDER`'s music folder, nor holding it, nor on a JB7 drive) |
+| `--lookup[=SOURCE]` | off | Also looks up each album with problems on `musicbrainz` (`--lookup` alone) or `discogs` (`--lookup=discogs`, with the `=`; needs `BRENNAN_DISCOGS_TOKEN`, letters and digits only), and proposes its tags from a release that surely fits (below) |
 | `--runs` | off | Lists the runs that changed tags, newest first, with how to put each back. Takes no folder |
 | `--undo RUN` | none | Puts back a run's changes: `RUN` is its name (as `--runs` shows it), its number in `--runs`, or `latest` (the newest with something to put back). Asks first, unless `--yes`. Takes no folder |
 | `--kind KIND` | `auto` | As for `scan` |
@@ -510,35 +511,72 @@ one with more capitals and accents, then the first alphabetically.
 The JSON: `schema` (`1`), `root`, `albums_checked`, `unreadable_tracks`, and `problems`, a list (empty
 if none) of objects with `dir` (the album's folder), `artist`, `title`, `kind`
 (from the table) and `why` (the sentence the list shows); and `proposals`, a list
-(empty if none) of the fixes `--apply` would offer, each with `dir`, `kind`,
-`source` (`tags`, from the album's or library's tags, or `names`, from folder and file names), `what` (the sentence), `cover` (a picture file to put in
-every track, if any) and `changes`, a list of `file`, `field`, `old` and `new`.
+(empty if none) of the fixes proposed, each with `dir`, `kind`,
+`source` (`tags`, from the album's or library's tags; `names`, from folder and file names; `musicbrainz` or `discogs`, looked up), `what` (the sentence), `cover` (a picture file to put in
+every track; absent if none) and `changes` (empty for a cover-only fix), a list of
+`file`, `field`, `old` and `new`. It includes files `--apply` can't change (M4A,
+WAV and others); `--apply` leaves those out.
 Keys may be added in later versions; `kind` values aren't renamed.
 
 **Applying.** Each fix proposed comes from the library alone: album artists and
 compilations from the track artists, spellings from the library's usual one,
 disagreeing tags from the most common value, track and disc numbers and titles from
-file and folder names, and cover art from a picture in the album's folder (`cover`,
+file and folder names (and, for an album with no tags at all, its artist and title
+too), and cover art from a picture in the album's folder (`cover`,
 `folder` or `front` first; never a back, disc, booklet, inlay or tray picture, nor
-one over 4 MB). `--apply` refuses, before reading anything, a folder on a JB7 drive
-or the Music app's (or iTunes's) own folder (links followed). Files whose tags can't
-be written here (not FLAC or MP3, or a FLAC or MP3 that's really another kind) are
+one over 4 MB). `--apply` refuses, before reading anything, a folder on a JB7 drive,
+or the Music app's (or iTunes's) own folder, also when reached through a link.
+Files whose tags can't be written here (not FLAC or MP3, a FLAC or MP3 that's
+really another kind, copy-protected, or with more than one audio stream) are
 counted with the reason, and their fixes aren't offered. Answers: `y`, `n` (or
 Return), `a` (all the rest), `s` (stop asking); anything else is asked again; then
 a last `[y/N]` before anything is changed. Standard input closing counts as `s`,
 then no.
 
-Only the named tags change: FLAC Vorbis comments and front-cover pictures, MP3
-ID3v2.2, 2.3 or 2.4 frames (the version is kept), every other byte copied. A file
-whose tags can't be rewritten exactly (unusual layouts, unsynchronised or compressed
-ID3 tags, several different values in a field to set) is left as it was, with the
-reason. Each new copy is checked (sound byte for byte and decoded, tags read back
+Only the named tags change: FLAC Vorbis comments and cover pictures (types 3 and
+0), or MP3 ID3v2.2, 2.3 or 2.4 frames (the version is kept; an MP3 with no ID3v2
+tag gets a 2.3 one), with every other byte copied. A field's other spellings
+(`ALBUM ARTIST`, `TXXX:ALBUMARTIST` and the like) are replaced with it, under the
+name the file already used. A track or disc total (`/12`) is kept. A file whose
+tags can't be rewritten exactly is left as it was, with the reason: data after the
+last tag, unusual padding, an unsynchronised or compressed tag, an ID3 extended
+header or footer, a frame stored compressed or encrypted, or several different
+values in a field to set. A read-only file, a link, a file with more than one name
+(a hard link, on macOS and Linux), and one already as wanted are left as they were
+too, and counted (`Left … as it was`). The new copy keeps the permissions, not the
+dates or extended attributes. Each new copy is checked (sound byte for byte and decoded, tags read back
 with ffprobe) and only then renamed over the file, if it hasn't changed meanwhile.
 Each file's undo is saved before its file is replaced. Runs are kept in `Fix log`
 in the settings folder, one folder per run named by its start time.
 
-**Exit codes.** Finding problems isn't an error: `0`. With `--apply`, `1` if any
-file couldn't be changed; with `--undo`, `1` if any couldn't be put back (run it
+**Looking up.** For each album with problems (after `--only`; with `--apply`, only
+albums with a file that can be changed, and none in a refused folder), the
+service is searched by the album's artist (none for a compilation) and title,
+and up to 5 releases whose tracks per disc could fit are fetched, stopping at the
+first sure one. An album with no title (`Unknown Album`) isn't looked up. A count
+is printed on standard error every 10 albums. A release is used only if
+it's sure: the title and artist (or both compilations) agree, the tracks per disc
+match, and every track length both know, at least half the tracks, is within 3
+seconds. It gives two proposals: one filling in empty tags (and cover art, when no
+track has any), one changing tags that differ (and the cover, when tracks have
+one; the second is left out with `--yes`). With `--only`, only the fields of those
+kinds are kept (`no-year`: the year; `no-cover-art`: the cover; and so on). A
+folder picture proposed for the album wins over a looked-up cover. A track whose
+length is another's gets the album's tags but not its title, artist or number.
+Releases not sure, none found, or another error for one album are noted under it;
+a service that can't be reached or is busy ends the lookups (`Lookups stopped:`
+after the report), and the rest of the run goes on. A Discogs token it refuses
+stops the run with exit `1`. MusicBrainz is asked at most once a
+second, Discogs too; covers (the Cover Art Archive's 500-pixel front, or Discogs's
+main picture) are fetched only with `--apply`, at most 4 MB, JPEG or PNG, kept in
+`Fix covers` in the settings folder. JSON `source` is `musicbrainz` or `discogs`
+for these, and `lookups` lists each album looked up, with `dir`, `result`
+(`found`, `not-sure`, `not-found`, `not-looked-up` or `failed`) and `why`;
+`lookup_stopped` says why lookups stopped, if they did.
+
+**Exit codes.** Finding problems isn't an error: `0`. With `--apply`, `1` if a change was
+tried and failed (printed as `couldn't change …`); files left as they were (read-only,
+a link, or already with these tags) don't count; with `--undo`, `1` if any couldn't be put back (run it
 again to retry them).
 
 ## `brennan eject DRIVE`

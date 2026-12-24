@@ -198,8 +198,8 @@ func TestFixApplyRefusals(t *testing.T) {
 		{[]string{"fix", "--runs", root}, "--runs doesn't take a folder"},
 		{[]string{"fix", "--undo", "latest", root}, "--undo doesn't take a folder: every run says which folder it changed (brennan fix --undo latest)"},
 		{[]string{"fix", "--undo", "7"}, `--undo "7": there's no such run`},
-		{[]string{"fix", "--undo", "7", "--backup", "x"}, "--undo doesn't go with --only, --backup"},
-		{[]string{"fix", "--runs", "--yes"}, "--runs doesn't go with --only, --backup or --yes"},
+		{[]string{"fix", "--undo", "7", "--backup", "x"}, "--undo doesn't go with --only, --lookup, --backup"},
+		{[]string{"fix", "--runs", "--yes"}, "--runs doesn't go with --only, --lookup, --backup or --yes"},
 		{[]string{"fix", "--apply", "--json", root}, "--apply and --json can't be used together: choose one"},
 		{[]string{"fix", "--apply"}, "say which folder to check"},
 		{[]string{"fix", "a", "b"}, "give one folder, not 2"},
@@ -247,6 +247,13 @@ func TestFixApplyRealFiles(t *testing.T) {
 		if exec.Command(filepath.Join(b, "ffmpeg"+exeSuffix()), "-version").Run() == nil {
 			bin = b
 			break
+		}
+	}
+	if bin == "" { // the system's, as CI has
+		if ff, err := exec.LookPath("ffmpeg"); err == nil {
+			if _, err := exec.LookPath("ffprobe"); err == nil {
+				bin = filepath.Dir(ff)
+			}
 		}
 	}
 	if bin == "" {
@@ -418,7 +425,7 @@ func TestFixUndoLatest(t *testing.T) {
 func TestFixReportMusicApp(t *testing.T) {
 	lib := &library.Library{Root: filepath.Join("/u", "Music", "Media", "Music"), Albums: []*library.Album{{Dir: "/u/Music/Media/Music/A/B", Artist: "A", Title: "B"}}}
 	var o strings.Builder
-	writeFixReport(&o, lib, []fix.Problem{{Album: lib.Albums[0], Kind: fix.Kinds()[0]}}, []fix.Proposal{{Album: lib.Albums[0]}}, false, false)
+	writeFixReport(&o, lib, []fix.Problem{{Album: lib.Albums[0], Kind: fix.Kinds()[0]}}, []fix.Proposal{{Album: lib.Albums[0]}}, nil, false, false)
 	if !strings.Contains(o.String(), "make these fixes there") || strings.Contains(o.String(), "add --apply") {
 		t.Errorf("%s", o.String())
 	}

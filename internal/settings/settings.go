@@ -102,7 +102,7 @@ func (s *Settings) clean() {
 		}
 	}
 	s.Fix.DiscogsToken = strings.TrimSpace(s.Fix.DiscogsToken) // pasted with a space or a new line
-	if !validToken(s.Fix.DiscogsToken) {
+	if !ValidToken(s.Fix.DiscogsToken) {
 		s.Fix.DiscogsToken = ""
 	}
 	if p := s.Add.PauseMS; p != nil && (*p < 0 || time.Duration(*p)*time.Millisecond > MaxPause) {
@@ -110,9 +110,9 @@ func (s *Settings) clean() {
 	}
 }
 
-// validToken: a Discogs token as Discogs makes them, letters and digits, or
+// ValidToken: a Discogs token as Discogs makes them, letters and digits, or
 // none.
-func validToken(t string) bool {
+func ValidToken(t string) bool {
 	return len(t) <= 100 && !strings.ContainsFunc(t, func(r rune) bool {
 		return (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
 	})

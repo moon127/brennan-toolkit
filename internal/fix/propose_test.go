@@ -223,3 +223,32 @@ func TestOverridden(t *testing.T) {
 		t.Errorf("%d", n)
 	}
 }
+
+func TestLimitAndCovers(t *testing.T) {
+	a := paths(alb("/m/A", tr(1, "x", "One"), tr(2, "x", "Two")))
+	t1 := a.Tracks[0]
+	looked := Proposal{Album: a, Kind: LookedUp, Cover: "/c/mb.jpg", Changes: []TrackChange{
+		{Track: t1, Field: tagwrite.Year, New: "2003"}, {Track: t1, Field: tagwrite.Title, New: "T"}}}
+	own := Proposal{Album: a, Kind: NoCoverArt, Cover: "/m/A/cover.jpg"}
+	got := Limit([]Proposal{looked, own}, []Kind{NoYear})
+	if len(got) != 2 || len(got[0].Changes) != 1 || got[0].Changes[0].Field != tagwrite.Year || got[0].Cover != "" || len(looked.Changes) != 2 {
+		t.Errorf("%+v", got)
+	}
+	if got := Limit([]Proposal{looked}, []Kind{AlbumTitleDiffers}); len(got) != 0 {
+		t.Errorf("%+v", got)
+	}
+	if got := Limit([]Proposal{looked}, []Kind{NoCoverArt}); len(got) != 1 || got[0].Cover == "" || len(got[0].Changes) != 0 {
+		t.Errorf("%+v", got)
+	}
+	if got := Limit([]Proposal{looked}, nil); len(got[0].Changes) != 2 {
+		t.Errorf("%+v", got)
+	}
+	// The album's own picture wins, and two covers chosen is said.
+	if n := Overridden([]Proposal{own, looked}); n != 2 {
+		t.Errorf("overridden %d", n)
+	}
+	got = PreferOwnCovers([]Proposal{own, looked, {Album: a, Kind: LookedUp, Cover: "/c/mb.jpg"}})
+	if len(got) != 2 || got[1].Cover != "" || got[0].Cover != own.Cover {
+		t.Errorf("%+v", got)
+	}
+}

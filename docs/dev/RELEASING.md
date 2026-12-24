@@ -25,8 +25,8 @@ Each build produces:
 - a `.sha256` checksum file next to each (one per file, because on the rolling
   edge release each system's file can come from a different commit).
 
-The builds are unsigned. How to open them the first time will be in the user
-guide.
+The builds are unsigned (the Mac app ad-hoc signed only). How to open them the
+first time is in the user guide, [INSTALL.md](../INSTALL.md).
 
 ## Edge builds
 

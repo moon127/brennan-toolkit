@@ -7,18 +7,19 @@ folder of albums. Support for Brennan's later B2, B3 and BB1 players is planned.
 Brennan Toolkit is a community project. It isn't made by, endorsed by or
 affiliated with Brennan.
 
-> **Brennan Toolkit is in early development.** There's nothing to download yet. These
-> pages grow as each part is built.
+**[Download the latest release](https://github.com/moon127/brennan-toolkit/releases/latest)**,
+then follow [Install Brennan Toolkit](INSTALL.md).
 
 New here? Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Using it
 
-**First time?** Prepare a drive, then add albums: the first and third guides
-below, in that order.
+**First time?** Install it, prepare a drive, then add albums: the first, second
+and fourth guides below, in that order.
 
 | Guide | What's in it |
 |---|---|
+| [Install Brennan Toolkit](INSTALL.md) | Download it for Mac, Windows or Linux, open it the first time, and set up the `brennan` command |
 | [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) | Check the drive is FAT32, and let the JB7 create the folders it needs |
 | [Check your music library](CHECK-YOUR-LIBRARY.md) | Optional, from the command line: see what formats you have, which albums need a look, and which tracks are copy-protected, before adding anything |
 | [Add albums to your JB7](ADD-MUSIC.md) | Use the app (or the command line) to copy albums onto a JB7 drive in the right layout and play order, ready for Restore Music |

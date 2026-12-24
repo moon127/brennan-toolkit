@@ -33,9 +33,9 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 - **A Linux computer** to add the albums from. You can make `id` files on any
   computer, but only Linux puts them on the JB7.
-- **Brennan Toolkit** on your computer, and a terminal window. If typing
-  `brennan` doesn't work, see
-  [Check your music library](CHECK-YOUR-LIBRARY.md#check-a-folder).
+- **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)), and a
+  terminal window. If typing `brennan` doesn't work, see
+  [Use the `brennan` command in a terminal](INSTALL.md#use-the-brennan-command-in-a-terminal).
 - **An internet connection**, to look albums up in MusicBrainz. You don't need
   an account, and only names are sent (see [Advanced](#what-is-sent-to-musicbrainz)).
   Using the tags works offline.

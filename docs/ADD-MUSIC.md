@@ -35,7 +35,7 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   [Prepare a USB drive for your JB7](PREPARE-A-DRIVE.md) first: Brennan Toolkit
   can't make those folders for you, because the JB7 ignores folders a computer
   made.
-- **Brennan Toolkit** on your computer.
+- **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)).
 - **The albums you want to add**, in a folder on your computer. It can be one
   album's folder, an artist's folder, or your whole library. Checking your
   library first is optional: the app's list of albums already flags
@@ -180,10 +180,9 @@ and reads the music folder again when you open it
 
 The `brennan add` command does the same as the app, from a terminal. It's handy
 for scripts, or if you prefer typing. You need a terminal window: Terminal on a
-Mac, Command Prompt or PowerShell on Windows (use `brennan.exe`), or your
+Mac, Command Prompt on Windows (use `brennan.exe`), or your
 terminal on Linux. If typing `brennan` doesn't work, see
-[Check your music library](CHECK-YOUR-LIBRARY.md#check-a-folder) for how to run
-it from where you unpacked it.
+[Use the `brennan` command in a terminal](INSTALL.md#use-the-brennan-command-in-a-terminal).
 
 The drive's location, which you type, is:
 

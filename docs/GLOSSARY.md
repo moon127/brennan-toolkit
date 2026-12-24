@@ -61,6 +61,7 @@ Terms used in these docs, in a line each.
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |
 | **Tags** | The details stored inside a music file: title, artist, album, track number and so on. You can see them in your music app (in the Music app: select a track, then Get Info). Some files, such as WAV recordings, have few or none. |
+| **Tag editor** | A program for changing the tags in music files, such as Mp3tag (Windows, Mac) or Kid3 (Mac, Windows, Linux). The Music app and iTunes can change tags too, with Get Info. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
 | **VinylStudio** | A program for recording vinyl and tapes into music files, one folder per album. |
 | **WAV** | Uncompressed audio. The JB7 plays WAV at CD quality, which takes about four times the space of 320k MP3 (about 10 MB a minute). |

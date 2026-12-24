@@ -10,7 +10,7 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Before you start
 
-- **Brennan Toolkit** on your computer.
+- **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)).
 - **Your music folder**, or a USB drive with a JB7 backup on it. Not sure? Check
   your Music app's folder:
   - **Mac (Music app)**: in Finder, choose **Go → Home**, then open **Music →
@@ -34,8 +34,9 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   - **any folders of albums**: names are then taken from the tags inside the files.
 - **A terminal window**, for now. Checking is done with the `brennan` command.
   - Mac: open **Terminal** (in Applications → Utilities).
-  - Windows: open **Command Prompt** or **PowerShell**, and use `brennan.exe`,
-    not `Brennan Toolkit.exe`, which is the app.
+  - Windows: open **Command Prompt**
+    ([how](INSTALL.md#use-the-brennan-command-in-a-terminal)), and use
+    `brennan.exe`, not `Brennan Toolkit.exe`, which is the app.
   - Linux: open your terminal.
 
 ## Check a folder
@@ -43,9 +44,8 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 1. In the terminal, type `brennan scan` and a space. Don't press Return yet.
 
    If typing `brennan` doesn't work (you get "command not found", or "is not
-   recognized" on Windows), drag the `brennan` program (`brennan.exe` on Windows)
-   from its folder into the terminal instead, then type a space, `scan` and
-   another space.
+   recognized" on Windows), set it up as in
+   [Use the `brennan` command in a terminal](INSTALL.md#use-the-brennan-command-in-a-terminal).
 2. Drag your music folder from Finder or File Explorer into the terminal window.
    Its full path appears after what you typed.
 3. Press **Return** (**Enter** on Windows).
@@ -158,8 +158,8 @@ What you can do about them:
 ## If something goes wrong
 
 - **"command not found"** (Mac, Linux) or **"is not recognized"** (Windows): the
-  terminal doesn't know where `brennan` is. Drag the program into the terminal
-  instead of typing its name, as in [Check a folder](#check-a-folder).
+  terminal doesn't know where `brennan` is. Set it up as in
+  [Use the `brennan` command in a terminal](INSTALL.md#use-the-brennan-command-in-a-terminal).
 - **"can't find ffmpeg and ffprobe"**: Brennan Toolkit uses these free programs
   to read and convert music files. If yours didn't come with them, install ffmpeg, which
   includes both:

@@ -20,15 +20,17 @@ albums need a look, and which tracks are copy-protected. And it can free up spac
 your computer, turning WAVs into FLAC with every copy checked to sound exactly the
 same.
 
-It can also find the mistakes a library collects over the years, such as an album
-filed under "Various Artists" that's one artist's, or an artist spelt two ways, so
-you can fix them once in your library.
+From the command line, it can also [find the mistakes](docs/FIX-MY-MUSIC.md) a
+library collects over the years, such as an album filed under "Various Artists"
+that's one artist's, or an artist spelt two ways, so you can fix them once in
+your library.
 
 ![The Brennan Toolkit app: choose your music, tick albums, pick your JB7 drive, then Add to my JB7](docs/images/app-add.png)
 
-> **Status: early development.** There's nothing to download yet. Meanwhile, read
-> [how the JB7 stores music](docs/HOW-THE-JB7-WORKS.md) and
-> [prepare a USB drive for your JB7](docs/PREPARE-A-DRIVE.md).
+**[Download the latest release](https://github.com/moon127/brennan-toolkit/releases/latest)**
+for Mac, Windows or Linux, and see [how to install it](docs/INSTALL.md). Then
+[prepare a USB drive for your JB7](docs/PREPARE-A-DRIVE.md) and
+[add your albums](docs/ADD-MUSIC.md).
 
 [![CI](https://github.com/moon127/brennan-toolkit/actions/workflows/edge.yml/badge.svg?branch=main)](https://github.com/moon127/brennan-toolkit/actions/workflows/edge.yml)
 

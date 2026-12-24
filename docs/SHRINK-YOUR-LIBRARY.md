@@ -30,7 +30,8 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
 ## Before you start
 
-- **Brennan Toolkit** on your computer. For the command line, a terminal window
+- **Brennan Toolkit** on your computer ([how to install it](INSTALL.md)). For
+  the command line, a terminal window
   too, as in [Check your music library](CHECK-YOUR-LIBRARY.md#before-you-start).
 - **The folder you want to shrink.** It can be one album's folder, an artist's
   folder, or your whole library.

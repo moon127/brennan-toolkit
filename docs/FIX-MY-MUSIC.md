@@ -406,9 +406,12 @@ Some files can't be changed here, and are said so before you're asked:
   name says one kind but that are really another: change them in a tag editor.
 - **The Music app's own folder** isn't changed at all: the Music app keeps its
   own copy of the tags. Change them in the Music app (select the tracks, then
-  **Get Info**). The same goes for any file the Music app plays from another
-  folder: change those tags in the Music app too (or, after fixing them here,
-  select the tracks there and choose **Get Info** so it reads them again).
+  **Get Info**).
+
+**If the Music app also plays these files** (you added a folder of yours to it
+without copying), it won't notice the changes made here. Fix them in the Music
+app instead, or after fixing them here, select the tracks there and choose
+**Get Info** so it reads them again.
 
 A folder on a JB7 drive isn't changed at all: fix the tags on your computer, then
 add the albums again.
@@ -418,8 +421,8 @@ itself (not the music) aren't kept: the dates it was created and last changed (s
 backup and sync programs will see it as changed), and any extended attributes,
 such as coloured Finder tags and Finder comments on a Mac. Its permissions, the
 sound and all the other tags are kept. In an AIFF file, the tags are written in
-its ID3 tag, which players read first; any older title kept in the file's own
-`NAME` part is left as it was.
+its ID3 tag; any older title kept in the file's own `NAME` part is left as it
+was.
 
 ### Put the changes back
 
@@ -623,8 +626,9 @@ password: Brennan Toolkit sends it only to Discogs and never shows it.
 **Cover art.** On the command line, looked-up cover art is fetched only with
 `--apply` (so it's shown only then: not in the list without `--apply`, nor in
 `--json`); the app fetches it when it checks. It's kept in a `Fix covers` folder
-in the [settings folder](GLOSSARY.md#settings-folder), and removed once it
-hasn't been used for 30 days (the files it went into have their own copy). If the album's folder
+in the [settings folder](GLOSSARY.md#settings-folder). The next time you look
+albums up, any not used for 30 days are removed (the files they went into have
+their own copy). If the album's folder
 already has a picture of the cover (such as `cover.jpg` or `folder.jpg`), that's
 used instead of one found online. With `--yes`, a looked-up fix only fills in
 empty tags: one that would change tags already set is left out, so you see it

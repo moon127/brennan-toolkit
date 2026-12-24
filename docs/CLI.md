@@ -543,7 +543,8 @@ have no types, so a new cover replaces all of them). Every other byte is copied,
 except that an M4A whose details come before its sound has its chunk offsets
 moved when they grow. A field's other spellings
 (`ALBUM ARTIST`, `TXXX:ALBUMARTIST` and the like) are replaced with it, under the
-name the file already used. A track or disc total (`/12`) is kept. A file whose
+name the file already used (in an M4A, always the standard iTunes item: a
+numbered `gnre` genre becomes `©gen`, a free-form `ALBUMARTIST` becomes `aART`). A track or disc total (`/12`) is kept. A file whose
 tags can't be rewritten exactly is left as it was, with the reason: data after the
 last tag, unusual padding, an unsynchronised or compressed tag, an ID3 extended
 header or footer, a frame stored compressed or encrypted, several different

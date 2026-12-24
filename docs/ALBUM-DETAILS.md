@@ -295,9 +295,9 @@ computer, and no account is needed.
 
 ### Using MusicBrainz politely
 
-Brennan Toolkit asks MusicBrainz at most once a second, as MusicBrainz asks of
-every program, and says who it is when it does. When MusicBrainz is busy, it waits
-and tries again a few times, about half a minute in all, before giving up. Each
+Brennan Toolkit asks MusicBrainz a little less than once a second, as MusicBrainz
+asks of every program, and says who it is when it does. When MusicBrainz is busy,
+it waits and tries again, up to about 45 seconds in all, before giving up. Each
 album usually takes two requests, so looking up a large library takes a few
 seconds an album.
 

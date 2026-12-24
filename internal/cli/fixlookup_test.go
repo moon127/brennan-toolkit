@@ -15,6 +15,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
 	"github.com/moon127/brennan-toolkit/internal/pipeline"
+	"github.com/moon127/brennan-toolkit/internal/probe"
 )
 
 // fakeLookup is a lookup service with one release.
@@ -22,14 +23,26 @@ type fakeLookup struct {
 	release fix.Release
 	err     error
 	cover   []byte
-	none    bool // the search finds nothing
+	none    bool    // the search finds nothing
+	errs    []error // one per search, first; nil there means nothing found
+	onBusy  func()
 
 	searches, coverCalls int
 }
 
 func (f *fakeLookup) Source() fix.Source { return fix.FromMusicBrainz }
+func (f *fakeLookup) WhenBusy(g func())  { f.onBusy = g }
 func (f *fakeLookup) Search(context.Context, string, string) ([]fix.Candidate, error) {
 	f.searches++
+	if len(f.errs) > 0 {
+		err := f.errs[0]
+		f.errs = f.errs[1:]
+		if err != nil && f.onBusy != nil {
+			f.onBusy() // as the client does, once a request has been refused a few times
+			f.onBusy() // and again for the next request: said once an album
+		}
+		return nil, err
+	}
 	if f.err != nil || f.none {
 		return nil, f.err
 	}
@@ -217,6 +230,63 @@ func TestLookUpMany(t *testing.T) {
 		t.Error(res, err)
 	}
 }
+
+// A busy service passes over that album and tries the next; three busy in a
+// row end the lookups.
+func TestLookUpBusy(t *testing.T) {
+	busy := musicbrainz.ErrBusy
+	s := &fakeLookup{release: lifeForRent(time.Minute), errs: []error{busy, nil, busy, busy, busy}}
+	var albums []*library.Album
+	for i := range 6 {
+		albums = append(albums, &library.Album{Title: fmt.Sprint("Album ", i), Artist: "A"})
+	}
+	var said strings.Builder
+	res, err := pipeline.LookUp(context.Background(), pipeline.LookupService{Service: s}, albums, false,
+		func(format string, a ...any) { fmt.Fprintf(&said, format, a...) })
+	if err != nil || s.searches != 5 || strings.Count(said.String(), "  MusicBrainz is busy: still trying…\n") != 4 ||
+		!strings.Contains(said.String(), "up to about 1 minute, as it's asked about a question a second") {
+		t.Errorf("said:\n%s", said.String())
+	}
+	if err != nil || s.searches != 5 {
+		t.Fatalf("%v, %d searches", err, s.searches)
+	}
+	for i, want := range []string{"Passed over: MusicBrainz was busy, so look it up again later", "Not found", "Passed over",
+		"Passed over", "Not looked up", "Not looked up"} {
+		if got := res.Notes[albums[i]].Why; !strings.HasPrefix(got, want) {
+			t.Errorf("album %d: %q", i, got)
+		}
+	}
+	if !strings.Contains(res.Stopped, "MusicBrainz is busy") || !strings.Contains(res.Stopped, "2 albums weren't") {
+		t.Errorf("stopped %q", res.Stopped)
+	}
+}
+
+// A release it isn't sure of, with nothing to add: said, not "check its fixes".
+func TestLookUpNothingToAdd(t *testing.T) {
+	s := &fakeLookup{release: lifeForRent(3 * time.Minute)}
+	a := &library.Album{Title: "Life for Rent", Artist: "Various Artists", Compilation: true}
+	for i, title := range []string{"White Flag", "Stoned"} {
+		a.Tracks = append(a.Tracks, &library.Track{Path: title + ".flac", Info: probe.Info{Duration: time.Minute, Tags: probe.Tags{
+			Title: title, Artist: "Dido", AlbumArtist: "Various Artists", Album: "Life for Rent", Year: 2003, Compilation: true, Track: i + 1}}})
+	}
+	// With a cover, which --apply would offer: not "nothing to add".
+	res, err := pipeline.LookUp(context.Background(), pipeline.LookupService{Service: s}, []*library.Album{a}, false, func(string, ...any) {})
+	if n := res.Notes[a]; err != nil || !strings.Contains(n.Why, "so check its fixes") {
+		t.Errorf("%v %+v", err, n)
+	}
+	// Fetching covers, and the fetch fails: nothing to add, and why not the cover.
+	res, err = pipeline.LookUp(context.Background(), pipeline.LookupService{Service: s, Covers: t.TempDir()}, []*library.Album{a}, true, func(string, ...any) {})
+	if n := res.Notes[a]; err != nil || !strings.HasPrefix(n.Why, "Found on MusicBrainz, but not sure it's this one, and it has nothing to add anyway") ||
+		!strings.Contains(n.Why, "cover art couldn't be fetched") || n.Result != pipeline.LookupNotSure || len(res.Props) != 0 {
+		t.Errorf("%v %+v %d", err, n, len(res.Props))
+	}
+	s.release.HasCover = false
+	res, err = pipeline.LookUp(context.Background(), pipeline.LookupService{Service: s}, []*library.Album{a}, false, func(string, ...any) {})
+	if n := res.Notes[a]; err != nil || n.Why != "Found on MusicBrainz, but not sure it's this one, and it has nothing to add anyway" || len(res.Props) != 0 {
+		t.Errorf("%v %+v %d", err, n, len(res.Props))
+	}
+}
+
 func TestLookupServices(t *testing.T) {
 	t.Setenv(discogsTokenVar, "")
 	t.Setenv("HOME", t.TempDir())

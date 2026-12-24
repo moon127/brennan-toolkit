@@ -448,3 +448,14 @@ func TestSwappedTracks(t *testing.T) {
 		t.Errorf("changes %s", got)
 	}
 }
+
+// WhenBusy reaches the MusicBrainz client.
+func TestMusicBrainzWhenBusy(t *testing.T) {
+	m := MusicBrainz{Client: musicbrainz.New()}
+	called := false
+	m.WhenBusy(func() { called = true })
+	m.Client.OnBusy()
+	if !called {
+		t.Error("not passed on")
+	}
+}

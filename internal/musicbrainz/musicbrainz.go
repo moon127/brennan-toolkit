@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"slices"
@@ -36,11 +37,15 @@ type Client struct {
 	Gap time.Duration
 	// Retries is how many times a busy answer (503) is retried.
 	Retries int
+	// OnBusy, if set, is called once a request has been refused as busy
+	// three times, so a person can be told it's still trying.
+	OnBusy func()
 
-	mu    sync.Mutex
-	last  time.Time
-	now   func() time.Time
-	sleep func(context.Context, time.Duration) error
+	mu     sync.Mutex
+	last   time.Time
+	now    func() time.Time
+	sleep  func(context.Context, time.Duration) error
+	jitter func() time.Duration // nil: up to half a second, at random
 }
 
 // New is a client for musicbrainz.org.
@@ -49,8 +54,10 @@ func New() *Client {
 		HTTP:      &http.Client{Timeout: 30 * time.Second},
 		Base:      "https://musicbrainz.org/ws/2",
 		UserAgent: "BrennanToolkit/" + version.Version + " ( https://github.com/moon127/brennan-toolkit )",
-		Gap:       time.Second,
-		Retries:   4,
+		// A little over the second MusicBrainz asks for, as requests sent a
+		// second apart can arrive closer than that.
+		Gap:     1100 * time.Millisecond,
+		Retries: 10,
 	}
 }
 
@@ -63,6 +70,11 @@ var ErrUnreachable = errors.New("MusicBrainz can't be reached (is the computer o
 
 // maxWait is the longest a busy MusicBrainz is waited for, at a time.
 const maxWait = time.Minute
+
+// maxBackoff is the longest wait between tries, unless MusicBrainz asks for
+// longer. When it's busy as a whole it turns requests away at random (it says
+// "Retry-After: 1"), so trying again soon does as well as waiting long.
+const maxBackoff = 5 * time.Second
 
 // ErrNotFound is an ID MusicBrainz doesn't know.
 var ErrNotFound = errors.New("not found on MusicBrainz")
@@ -100,6 +112,14 @@ func (c *Client) wait(ctx context.Context) error {
 	}
 	c.mu.Unlock()
 	return sleep(ctx, next.Sub(t))
+}
+
+// spread is a short random wait added to each back-off.
+func (c *Client) spread() time.Duration {
+	if c.jitter != nil {
+		return c.jitter()
+	}
+	return rand.N(500 * time.Millisecond)
 }
 
 // get fetches path (with query) as JSON into v.
@@ -149,10 +169,14 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, v any) erro
 			if attempt >= c.Retries {
 				return ErrBusy
 			}
-			// Back off 2, 4, 8… seconds, or longer if Retry-After asks (giving
-			// up if that's over a minute). MusicBrainz says "1" when it's busy
-			// as a whole, which a second later it still is.
-			d := time.Duration(2<<attempt) * time.Second
+			// Back off 1, 2, 4, then 5 seconds (about 45 in all), with up to
+			// half a second more at random so many clients don't come back
+			// together, or longer if Retry-After asks (giving up if that's
+			// over a minute).
+			if attempt == 2 && c.OnBusy != nil {
+				c.OnBusy()
+			}
+			d := min(time.Duration(1<<attempt)*time.Second, maxBackoff) + c.spread()
 			if ra := resp.Header.Get("Retry-After"); ra != "" {
 				var want time.Duration
 				if s, err := strconv.Atoi(ra); err == nil && s >= 0 {

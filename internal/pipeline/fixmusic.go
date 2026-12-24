@@ -152,6 +152,14 @@ type LookupResult struct {
 	Stopped string // why the lookups stopped part way, if they did
 }
 
+// busyStop is how many albums in a row a busy service ends the lookups at.
+const busyStop = 3
+
+// isBusy: the service was still busy after its retries.
+func isBusy(err error) bool {
+	return errors.Is(err, musicbrainz.ErrBusy) || errors.Is(err, discogs.ErrBusy)
+}
+
 // stops: an error that will come back for every album (the service can't be
 // reached, is busy, or refuses the token), so the lookups stop.
 func stops(err error) bool {
@@ -190,12 +198,27 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 		fix.PruneCovers(dir, time.Now())
 	}
 	name := s.Source().Label()
-	minutes := (len(albums)*(LookupLimit+2) + 59) / 60
-	say("Looking up %s on %s: up to about %s, as it's asked a question a second.\n", Plural(len(albums), "album"), name, Plural(minutes, "minute"))
+	tenths := 10 // a question each second; MusicBrainz's each 1.1
+	if s.Source() == fix.FromMusicBrainz {
+		tenths = 11
+	}
+	minutes := (len(albums)*(LookupLimit+2)*tenths/10 + 59) / 60
+	say("Looking up %s on %s: up to about %s, as it's asked about a question a second.\n", Plural(len(albums), "album"), name, Plural(minutes, "minute"))
+	saidBusy := false // for this album: said once, not for each request
+	if w, ok := s.(interface{ WhenBusy(func()) }); ok {
+		w.WhenBusy(func() {
+			if !saidBusy {
+				saidBusy = true
+				say("  %s is busy: still trying…\n", name)
+			}
+		})
+	}
+	busy := 0 // albums in a row the service was too busy for
 	for i, a := range albums {
 		if i > 0 && i%10 == 0 {
 			say("  %d of %d looked up…\n", i, len(albums))
 		}
+		saidBusy = false
 		if a.Title == library.UnknownAlbum {
 			res.Notes[a] = LookupNote{LookupNotLookedUp, "Not looked up: it has no album title to look up"}
 			continue
@@ -212,6 +235,12 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 			}
 			return res, fmt.Errorf("Discogs didn't accept the token in %s: check it's your personal access token, "+ //nolint:staticcheck // a name starts it
 				"with no quotes or spaces (discogs.com/settings/developers)", from)
+		case isBusy(err) && busy+1 < busyStop:
+			// Busy for this one (after its retries): passed over, and the
+			// next tried, as it often eases.
+			busy++
+			res.Notes[a] = LookupNote{LookupFailed, fmt.Sprintf("Passed over: %s was busy, so look it up again later", name)}
+			continue
 		case stops(err):
 			n := len(albums) - i
 			res.Stopped = fmt.Sprintf("%s, so %s %s looked up", plainLookupError(err), Plural(n, "album"),
@@ -222,24 +251,27 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 			say("%s.\n", res.Stopped)
 			return res, nil
 		case err != nil:
+			busy = 0
 			res.Notes[a] = LookupNote{LookupFailed, fmt.Sprintf("Couldn't be looked up on %s: %s", name, plainLookupError(err))}
 			continue
 		case len(ms) == 0:
+			busy = 0
 			res.Notes[a] = LookupNote{LookupNotFound, "Not found on " + name}
 			continue
 		}
+		busy = 0
 		m := ms[0]
 		switch {
 		case m.Close:
 			res.Notes[a] = LookupNote{LookupNotSure, "Found on " + name + ", but not sure it's this one, so check its fixes before making them " +
-				"(a track whose length doesn't match keeps its own title and number)"}
+				"(a track whose length doesn't match keeps its own title, artist and number)"}
 		case !m.Sure:
 			res.Notes[a] = LookupNote{LookupNotSure, fmt.Sprintf("Found on %s, but not sure it's this one, so nothing is proposed: %s (%s)", name, m.Release.Title, m.Why)}
 			continue
 		default:
 			res.Notes[a] = LookupNote{LookupFound, ""}
 		}
-		cover := ""
+		cover, coverWhy := "", ""
 		if covers {
 			if cover, err = fix.SaveCover(ctx, s, m.Release, dir); err != nil {
 				if ctx.Err() != nil {
@@ -249,10 +281,20 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 					return stoppedAt(res, albums[i+1:]), ctx.Err()
 				}
 				cover = ""
-				res.Notes[a] = addNote(res.Notes[a], fmt.Sprintf("%s's cover art couldn't be fetched (%s)", name, plainLookupError(err)))
+				coverWhy = fmt.Sprintf("%s's cover art couldn't be fetched (%s)", name, plainLookupError(err))
+				res.Notes[a] = addNote(res.Notes[a], coverWhy)
 			}
 		}
-		res.Props = append(res.Props, fix.FromRelease(a, m, cover)...)
+		props := fix.FromRelease(a, m, cover)
+		// Without covers (a preview), a cover it has would be offered when applying.
+		if m.Close && len(props) == 0 && (covers || !m.Release.HasCover) {
+			n := LookupNote{LookupNotSure, "Found on " + name + ", but not sure it's this one, and it has nothing to add anyway"}
+			if coverWhy != "" {
+				n = addNote(n, coverWhy)
+			}
+			res.Notes[a] = n
+		}
+		res.Props = append(res.Props, props...)
 	}
 	return res, nil
 }

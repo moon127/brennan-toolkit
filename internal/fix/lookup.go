@@ -61,6 +61,10 @@ type MusicBrainz struct{ Client *musicbrainz.Client }
 // Source is FromMusicBrainz.
 func (MusicBrainz) Source() Source { return FromMusicBrainz }
 
+// WhenBusy has f called when a request has been turned away as busy a few
+// times and is still being tried.
+func (m MusicBrainz) WhenBusy(f func()) { m.Client.OnBusy = f }
+
 // Search finds releases.
 func (m MusicBrainz) Search(ctx context.Context, artist, title string) ([]Candidate, error) {
 	cs, err := m.Client.Search(ctx, artist, title)

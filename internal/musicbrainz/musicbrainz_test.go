@@ -77,6 +77,7 @@ func client(t *testing.T, s *server) (*Client, *fakeClock) {
 	c.Base = ts.URL + "/ws/2"
 	clock := &fakeClock{t: time.Unix(1000, 0)}
 	c.now, c.sleep = clock.now, clock.sleep
+	c.jitter = func() time.Duration { return 0 }
 	return c, clock
 }
 
@@ -183,8 +184,8 @@ func TestPacingAndBackoff(t *testing.T) {
 	if _, err := c.Artists(context.Background(), "b"); err != nil {
 		t.Fatal(err)
 	}
-	// 503 with Retry-After 3; 502 backs off 4 s; each request a second after the last.
-	want := []time.Duration{3 * time.Second, 4 * time.Second, time.Second}
+	// 503 with Retry-After 3; 502 backs off 2 s; each request 1.1 s after the last.
+	want := []time.Duration{3 * time.Second, 2 * time.Second, 1100 * time.Millisecond}
 	if len(clock.slept) != len(want) {
 		t.Fatalf("slept %v", clock.slept)
 	}
@@ -198,6 +199,28 @@ func TestPacingAndBackoff(t *testing.T) {
 	c.Retries = 2
 	if _, err := c.Artists(context.Background(), "c"); !errors.Is(err, ErrBusy) {
 		t.Errorf("busy: %v", err)
+	}
+	// The waits grow to 5 s and no further, with a little at random; after
+	// the third refusal, OnBusy says it's still trying, once.
+	s.status = []int{502, 502, 502, 502, 502, 502, 502}
+	c.Retries = 6
+	clock.slept = nil
+	busyCalls := 0
+	c.OnBusy = func() { busyCalls++ }
+	if _, err := c.Artists(context.Background(), "d"); !errors.Is(err, ErrBusy) {
+		t.Errorf("busy: %v", err)
+	}
+	var backoff []time.Duration
+	for _, d := range clock.slept {
+		if d%time.Second == 0 && d > 0 { // not the pacing
+			backoff = append(backoff, d)
+		}
+	}
+	if fmt.Sprint(backoff) != "[1s 2s 4s 5s 5s 5s]" || busyCalls != 1 {
+		t.Errorf("waits %v, %d OnBusy", clock.slept, busyCalls)
+	}
+	if d := New().spread(); d < 0 || d >= 500*time.Millisecond {
+		t.Errorf("spread %v", d)
 	}
 }
 

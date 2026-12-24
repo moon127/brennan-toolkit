@@ -501,10 +501,13 @@ album, so a track left out doesn't shift the others' titles. A name from
 MusicBrainz the JB7 can't show (no plain-ASCII spelling) is replaced by the
 album's own.
 
-MusicBrainz is asked at most once a second, with a `User-Agent` naming Brennan
+MusicBrainz is asked at most once every 1.1 seconds (a little over the second it
+asks for), with a `User-Agent` naming Brennan
 Toolkit, its version and its web page; each album takes at least two requests. A
-busy answer (HTTP 502, 503 or 429) is retried up to 4 times, after 2, 4, 8 and 16
-seconds, or longer if `Retry-After` asks; one asking for more than a minute
+busy answer (HTTP 502, 503 or 429) is retried up to 10 times, after 1, 2, 4, then
+5 seconds (each with up to half a second more at random, about 45 seconds in
+all), or longer if `Retry-After` asks; after a request's third, `fix` prints
+`MusicBrainz is busy: still trying…` (once an album); one asking for more than a minute
 gives up at once. Each request times out after 30 seconds. When MusicBrainz can't
 be reached or stays busy, `idfile` stops, keeping the files already written.
 
@@ -572,7 +575,7 @@ one with more capitals and accents, then the first alphabetically.
 | `--apply` | off | After the list, asks about each proposed fix, then makes the ones said yes to (below). Needs a terminal, or `--yes` |
 | `--yes`, `-y` | off | With `--apply`, makes every proposed fix without asking; with `--undo`, puts the run back without asking |
 | `--backup FOLDER` | none | With `--apply`, first copies each file to be changed into a folder of the run's own in `FOLDER` (made if needed; not inside `FOLDER`'s music folder, nor holding it, nor on a JB7 drive) |
-| `--lookup[=SOURCE]` | off | Also looks up each album with problems on `musicbrainz` (`--lookup` alone) or `discogs` (`--lookup=discogs`, with the `=`; needs a token in `BRENNAN_DISCOGS_TOKEN`, letters and digits only, or one saved in the app), and proposes its tags from a release that surely fits, or, marked for you to check, from one with the same title, artist and tracks per disc whose lengths don't all fit or aren't listed (below) |
+| `--lookup[=SOURCE]` | off | Also looks up each album with problems on `musicbrainz` (`--lookup` alone) or `discogs` (`--lookup=discogs`, with the `=`; needs a token in `BRENNAN_DISCOGS_TOKEN`, letters and digits only, or one saved in the app), and proposes its tags from the release that fits best; fixes from one it isn't sure of are marked for you to check (below) |
 | `--runs` | off | Lists the runs that changed tags, newest first, with how to put each back. Takes no folder |
 | `--undo RUN` | none | Puts back a run's changes: `RUN` is its name (as `--runs` shows it), its number in `--runs`, or `latest` (the newest with something to put back). Asks first, unless `--yes`. Takes no folder |
 | `--kind KIND` | `auto` | As for `scan` |
@@ -659,14 +662,17 @@ per disc first, then the most lengths that fit). One with the same title, artist
 and tracks per disc, but lengths that don't all fit (as for a vinyl rip), still
 gets its fixes, each ending `it may not be this album, so check each change`,
 and JSON `"unsure": true` (`"replaces": true` marks a fix changing tags that are
-set); `--yes` leaves them out, and the run says how many. A release that's
-further off is only noted. Releases not sure, none found, or another error for one album are noted under it;
-a service that can't be reached or is busy ends the lookups (`Lookups stopped:`
-after the report), and the rest of the run goes on. Ctrl-C during the lookups
+set; to make only the sure ones from a script, skip fixes with `"unsure": true`);
+`--yes` leaves them out, and the run says how many. A release that's further
+off, none found, or another error for one album is noted under it. A service
+still busy after its retries is noted under that album (`Passed over: … was
+busy, so look it up again later`) and the next is tried; busy for three albums in a row, or one that can't
+be reached, ends the lookups (`Lookups stopped:` after the report), and the rest
+of the run goes on. Ctrl-C during the lookups
 still prints the report so far (or the JSON, with `lookup_stopped` starting `you
 stopped them`), changes nothing, even with `--apply`, and exits `130`. A Discogs token it refuses
-stops the run with exit `1`. MusicBrainz is asked at most once a
-second, Discogs too; covers (the Cover Art Archive's 500-pixel front, or Discogs's
+stops the run with exit `1`. MusicBrainz is asked at most once every 1.1
+seconds, Discogs once a second; covers (the Cover Art Archive's 500-pixel front, or Discogs's
 main picture) are fetched only with `--apply` (the app fetches them when it checks), at most 4 MB, JPEG or PNG, kept in
 `Fix covers` in the settings folder (at the next lookup that fetches covers, any
 not used for 30 days are removed). JSON `source` is `musicbrainz` or `discogs`

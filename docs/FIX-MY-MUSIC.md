@@ -114,6 +114,11 @@ right is what it will say, and `(none)` means the tag is removed.
 - Under **Tick a whole kind at once**, each box ticks every fix of one kind (with
   how many there are), for example every album marked as a compilation that's
   really one artist's.
+- A looked-up fix that ends *it may not be this album, so check each change*
+  isn't ticked by the boxes above: tick it yourself once you've read it. You'll
+  see these for vinyl rips (see [Look albums up online](#look-albums-up-online)).
+  If in doubt, untick every tag box but the ones you're sure of. For a vinyl
+  rip, that's usually the year, and only if it matches your copy.
 - **Not sure?** Start with **Marked as a compilation, but one artist's**, which
   changes where the album is filed on your JB7, then track numbers, which change
   the order an album plays in. Missing years and cover art can wait: the JB7
@@ -526,7 +531,12 @@ you're happy.
   back, without asking: only for scripts, see Advanced.)
 - **`Lookups stopped: MusicBrainz can't be reached (is the computer online?), so
   12 albums weren't looked up`** (or `… is busy: try again in a few minutes`): the
-  rest of the check carries on without them. Look them up again later.
+  rest of the check carries on without them. Look them up again later. When
+  MusicBrainz is busy, it says `MusicBrainz is busy: still trying…` and keeps
+  trying for up to about 45 seconds each time it asks. If it's still busy, it notes `Passed over: MusicBrainz was busy, so look it up again later` under
+  that album and goes on to the next; it stops only when it's busy for three
+  albums in a row. Busy often? MusicBrainz turns many requests away when lots of
+  people are using it: try again at a quieter time of day, or use Discogs.
 - **`looking up on Discogs needs your Discogs personal access token …`**: paste
   your token into the app, or set `BRENNAN_DISCOGS_TOKEN` in the same terminal
   window (see [Look albums up online](#look-albums-up-online)).
@@ -586,19 +596,24 @@ brennan fix --lookup --apply --only no-year "/Users/sam/Music/My albums"
 A release is surely the same album when it has the same title and artist, the
 same number of tracks on each disc, and every track whose length both know (at
 least half of them) the same length to within 3 seconds. Up to 5 releases are
-tried: the first that fits is used, or, if none does, the closest.
+tried: the first that fits is used, or, if none does, the nearest one, for you
+to check.
 
-**Vinyl rips.** A rip's tracks start and end where the rip split them, so their
-lengths rarely match a release's. When the best release has the same title,
-artist and number of tracks, but not enough track lengths match (or the release
-doesn't list them), its fixes are
-still listed for you to check: the list says `Found on MusicBrainz, but not
-sure it's this one, so check its fixes before making them`, and each fix ends
-`it may not be this album, so check each change`. A track whose length doesn't
-match keeps its own title, artist and number; it can still get the album's year, genre
-and cover. Check the year above all: another pressing's can differ. With
-`--yes` these are left out, and the run says how many. In the app they're
-ticked one by one: the box that ticks a whole kind of fix leaves them out.
+**Ripped from vinyl?** Your tracks start and stop where you split them, so their
+lengths rarely match the album's listing online. Brennan Toolkit still offers
+the fixes, but marks each one *it may not be this album, so check each change*,
+and the list says `Found on MusicBrainz, but not sure it's this one, so check
+its fixes before making them`. That happens when a release has the same title,
+artist and number of tracks, but not enough of their lengths match (or the
+release doesn't list them).
+
+A track whose length doesn't match keeps its own title, artist and number, as it
+may be another song (some editions change the order). It can still get the
+album's year, genre and cover. Check the year above all: another edition's year
+can differ. If you know your copy's year (it's often on the label or sleeve),
+untick the year when it doesn't match. In the app, tick these fixes one by one:
+the boxes that tick a whole kind of fix leave them out. On the command line,
+`--yes` leaves them out.
 
 Otherwise the list says what was found and why it wasn't used: `Found on
 MusicBrainz, but not sure it's this one, so nothing is proposed: …` (another
@@ -612,15 +627,16 @@ Each album found gets up to two fixes:
   release's spelling. It can change titles and names you've set yourself, and
   replace cover art already in the files. Read it before you say yes.
 
-**Not sure?** Say yes only to the "Fill in" ones (for a release it's not sure
-of, check the year first).
+**Not sure?** Say yes only to the "Fill in" ones, and for one marked *it may
+not be this album*, only if the year is right for your copy.
 
-**How long it takes.** Each album takes up to about 7 seconds, as MusicBrainz
-asks for no more than one question a second, so 500 albums can take an hour. It
+**How long it takes.** Each album takes up to about 8 seconds, as MusicBrainz
+asks for no more than one question a second, so 500 albums can take over an
+hour (longer when it's busy). It
 says how long at the start:
 
 ```
-Looking up 180 albums on MusicBrainz: up to about 21 minutes, as it's asked a question a second.
+Looking up 180 albums on MusicBrainz: up to about 24 minutes, as it's asked about a question a second.
 ```
 
 So try it first on one album: drag in a single album's folder instead of your

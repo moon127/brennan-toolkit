@@ -55,3 +55,42 @@ func volumeID(path string) (string, error) {
 	}
 	return strings.ToUpper(windows.UTF16ToString(root)), nil
 }
+
+// ioctlPartitionInfoEx is IOCTL_DISK_GET_PARTITION_INFO_EX.
+const ioctlPartitionInfoEx = 0x70048
+
+// diskShape: the size of the volume holding path, and its partition scheme,
+// from the volume itself ("" if it can't be told, as for a volume mounted on
+// a folder).
+func diskShape(path string) (size uint64, scheme string) {
+	root, err := volumeRoot(path)
+	if err != nil {
+		return 0, ""
+	}
+	_ = windows.GetDiskFreeSpaceEx(&root[0], nil, &size, nil)
+	r := windows.UTF16ToString(root)
+	if len(r) != 3 || r[1] != ':' { // not a drive letter's root ("E:\")
+		return size, ""
+	}
+	dev, err := windows.UTF16PtrFromString(`\\.\` + r[:2])
+	if err != nil {
+		return size, ""
+	}
+	h, err := windows.CreateFile(dev, 0, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, nil, windows.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		return size, ""
+	}
+	defer windows.CloseHandle(h) //nolint:errcheck // a query
+	var info [144]byte           // PARTITION_INFORMATION_EX; its style comes first
+	var n uint32
+	if err := windows.DeviceIoControl(h, ioctlPartitionInfoEx, nil, 0, &info[0], uint32(len(info)), &n, nil); err != nil || n < 4 {
+		return size, ""
+	}
+	switch info[0] {
+	case 0:
+		return size, schemeMBR
+	case 1:
+		return size, schemeGPT
+	}
+	return size, ""
+}

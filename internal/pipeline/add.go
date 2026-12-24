@@ -275,7 +275,7 @@ func showPlan(say func(string, ...any), d *drive.Drive, plan transfer.Plan, exis
 	}
 	for _, w := range d.Warnings {
 		say("Warning: %s. If the %s doesn't find the albums, see \"If something goes wrong\" in the guide "+
-			"\"Add albums to your JB7\".\n", w, d.Profile.Name)
+			"\"%s\".\n", w, d.Profile.Name, d.Profile.Guide)
 	}
 	var todo []transfer.Item
 	var there []string

@@ -46,6 +46,7 @@ Terms used in these docs, in a line each.
 | **Fix log** | The folder where Brennan Toolkit notes what each file's tags were before a run changed them, so the run can be put back (**Put back a run…** in the app, or `brennan fix --undo`). It's in the [settings folder](#settings-folder). |
 | **FLAC** | A lossless, compressed audio format. Good for keeping your master copies; the JB7 can't play it. |
 | **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
+| **GPT (GUID partition scheme)** | A newer way of setting out a drive's partitions, used by Macs and big drives. The B2, B3, B3+ and BB1 need **MBR** instead. |
 | **Hard link** | A second name for the same file, in another folder. Changing the file through one name would leave the other with the old copy, so on a Mac or Linux `brennan fix` doesn't change such files. |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
 | **Hidden files** | Files a computer leaves on a drive for itself: `.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows. Their names start with a dot (or Windows hides them), so you don't normally see them. Brennan Toolkit removes them from a JB7 drive. |
@@ -60,6 +61,7 @@ Terms used in these docs, in a line each.
 | **Lossy** | A format that saves space by discarding sound you're unlikely to hear (MP3, AAC). |
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
+| **MBR (Master Boot Record)** | The older way of setting out a drive's partitions, used by most USB sticks. The B2, B3, B3+ and BB1 read drives set up this way. |
 | **MP3** | The lossy format the JB7 plays (as well as WAV). |
 | **MusicBrainz** | A free online database of music, kept by volunteers, which Brennan Toolkit can look albums up in for their details: for their `id` files when adding from Linux, and with `brennan fix --lookup`. Free to use, with no account. |
 | **NTFS** | The file system Windows uses for its own disks. The JB7 can't read it. |

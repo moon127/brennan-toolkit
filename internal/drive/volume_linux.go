@@ -2,6 +2,9 @@ package drive
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/unix"
 )
@@ -45,4 +48,36 @@ func volumeID(path string) (string, error) {
 		return "", err
 	}
 	return fmt.Sprint(st.Dev), nil
+}
+
+// udevData is where udev keeps what it knows of each block device.
+var udevData = "/run/udev/data"
+
+// diskShape: the size of the volume holding path, and its disk's partition
+// scheme, as udev recorded it ("" if it can't be told).
+func diskShape(path string) (size uint64, scheme string) {
+	var fs unix.Statfs_t
+	if err := unix.Statfs(path, &fs); err == nil {
+		size = fs.Blocks * uint64(fs.Bsize) //nolint:gosec // sizes are positive
+	}
+	var st unix.Stat_t
+	if err := unix.Stat(path, &st); err != nil {
+		return size, ""
+	}
+	b, err := os.ReadFile(filepath.Join(udevData, fmt.Sprintf("b%d:%d", unix.Major(st.Dev), unix.Minor(st.Dev))))
+	if err != nil {
+		return size, ""
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		// The disk's table, as udev copies it to each partition, or the
+		// partition's own entry's scheme.
+		line = strings.TrimPrefix(strings.TrimPrefix(line, "E:ID_PART_TABLE_TYPE="), "E:ID_PART_ENTRY_SCHEME=")
+		switch line {
+		case "dos":
+			return size, schemeMBR
+		case "gpt":
+			return size, schemeGPT
+		}
+	}
+	return size, ""
 }

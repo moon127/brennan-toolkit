@@ -82,7 +82,7 @@ func TestAddWithAUI(t *testing.T) {
 	// have scrolled out of sight.
 	s.Drive.Warnings = []string{"hardfi has a date"}
 	if err := s.Add(context.Background(), []*library.Album{a}, AddOptions{IDFiles: IDFromTags}, no); err != nil ||
-		asked != "Write 1 album folder to "+root+"? Warning: hardfi has a date." {
+		asked != "Warning: hardfi has a date. Write 1 album folder to "+root+"?" {
 		t.Errorf("%v: asked %q", err, asked)
 	}
 	s.Drive.Warnings = nil

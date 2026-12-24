@@ -19,7 +19,9 @@ func fakeFAT(t *testing.T, format string, err error) {
 	t.Helper()
 	old := volume
 	volume = func(string) (string, uint64, error) { return format, 1 << 30, err }
-	t.Cleanup(func() { volume = old })
+	oldShape := diskShapeOf // a small MBR drive, as these players need
+	diskShapeOf = func(string) (uint64, string) { return 8e9, schemeMBR }
+	t.Cleanup(func() { volume, diskShapeOf = old, oldShape })
 }
 
 // jb7Drive makes a drive with hardfi/music, dated as the JB7 leaves them.

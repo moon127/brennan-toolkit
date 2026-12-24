@@ -156,6 +156,7 @@ func Open(path string, p device.Profile) (*Drive, error) {
 	if !p.MakeMusicDir {
 		d.Warnings = madeByComputer(root, p.MusicDir)
 	}
+	d.Warnings = append(d.Warnings, shapeWarnings(root, p.MaxDrive, p.MBR)...)
 	return d, nil
 }
 

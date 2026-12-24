@@ -141,6 +141,22 @@ player you have. It helps everyone with one.
   Windows), choose **Export** or **Save As**, pick JPEG, and name it `cover`.
   Then follow
   [Change an album that's already on the player](#change-an-album-thats-already-on-the-player).
+- **Brennan Toolkit warns that the drive is over 2 TB, or set up with the
+  GUID (GPT) scheme.** These players read drives of 2 TB or less, set up with
+  the Master Boot Record (MBR) scheme. The albums are still added: if your
+  player finds them, nothing needs doing. If it doesn't:
+  - **Over 2 TB:** use a drive of 2 TB or less.
+  - **GUID (GPT):** format the drive again with the Master Boot Record scheme.
+    **Formatting erases everything on the drive**, including any music your
+    player exported to it: copy off anything you want to keep first. Let your
+    player format it (on Windows, that's the way), or on a Mac use Disk
+    Utility:
+    1. Choose **View > Show All Devices**, and select the drive's top line
+       (its maker's name), not the name indented below it.
+    2. Click **Erase**. Give it a name of up to 11 letters, such as `MUSIC`.
+    3. For **Format**, choose **MS-DOS (FAT)**. For **Scheme**, choose
+       **Master Boot Record** (it starts as GUID Partition Map).
+    4. Click **Erase**, then add your albums again.
 - **Brennan Toolkit says the drive holds a JB7 backup.** It has a `hardfi` folder. Use
   another drive for your player.
 - **Brennan Toolkit says that's a folder on the drive, not the drive itself.**
@@ -188,7 +204,9 @@ Master Boot Record (MBR) scheme. (On a Mac, Disk Utility asks for the scheme
 when you erase the whole drive.) Your player can format a drive itself. A drive
 your player has already exported its music to is fine: your albums go beside
 the player's, which are left as they are. Brennan Toolkit won't start a
-`b2Export` folder on a drive that holds a JB7 backup (a `hardfi` folder).
+`b2Export` folder on a drive that holds a JB7 backup (a `hardfi` folder). It
+warns, before writing, about a drive over 2 TB or set up with the GUID (GPT)
+scheme; when it can't tell a drive's scheme, it says nothing.
 
 **What's on the drive.** Albums go in `b2Export/music`, one folder for the
 artist and one inside it for the album:

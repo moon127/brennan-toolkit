@@ -9,3 +9,5 @@ func volumeInfo(string) (string, uint64, error) {
 }
 
 func volumeID(path string) (string, error) { return path, nil }
+
+func diskShape(string) (uint64, string) { return 0, "" }

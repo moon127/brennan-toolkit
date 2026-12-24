@@ -170,3 +170,21 @@ func TestAddPlayerKeepsADamagedFile(t *testing.T) {
 		t.Errorf("rewritten: %q %v", b, err)
 	}
 }
+
+// A drive warning names the chosen player and its guide.
+func TestAddB2DriveWarning(t *testing.T) {
+	f := newFakes(t)
+	pipeline.Env.OpenDrive = func(path string, p device.Profile) (*drive.Drive, error) {
+		return &drive.Drive{Root: path, Music: p.MusicPath(path), Format: "msdos", Free: 5 << 30, Profile: p,
+			Warnings: []string{"the drive is set up with the GUID (GPT) scheme"}}, nil
+	}
+	h, m := openAdd(t, f)
+	h.Add.Player.SetSelected(labelOf(playerChoices, "b2"))
+	test.Tap(h.Add.ChooseDrive)
+	m.until(t, "the warning", func() bool { return h.Window.Canvas().Overlays().Top() != nil })
+	got := text(h.Window.Canvas().Overlays().Top())
+	if !strings.Contains(got, "GPT") || !strings.Contains(got, `If the Brennan B2, B3, B3+ or BB1 doesn't find the albums`) ||
+		!strings.Contains(got, `"Put music on your B2, B3, B3+ or BB1"`) {
+		t.Errorf("%q", got)
+	}
+}

@@ -284,3 +284,26 @@ func TestAddToB2Covers(t *testing.T) {
 		t.Errorf("again: %v\n%s", err, out)
 	}
 }
+
+// A drive warning names the player and its guide, before anything is written.
+func TestAddToB2DriveWarning(t *testing.T) {
+	lib := t.TempDir()
+	makeFiles(t, lib, "Dido/No Angel/01 Hunter.mp3")
+	fakeEnv(t, fakeProber{infos: map[string]probe.Info{
+		"01 Hunter.mp3": {Codec: "mp3", Duration: time.Minute, Tags: probe.Tags{Title: "Hunter", Artist: "Dido", Album: "No Angel", Track: 1}},
+	}})
+	drv := fakeB2Drive(t)
+	open := pipeline.Env.OpenDrive
+	pipeline.Env.OpenDrive = func(path string, p device.Profile) (*drive.Drive, error) {
+		d, err := open(path, p)
+		if d != nil {
+			d.Warnings = []string{"the drive is 4.0 TB, and the player reads drives of 2 TB or less: use a smaller drive"}
+		}
+		return d, err
+	}
+	out, err := addRun(t, []string{lib}, addFlags{to: drv, dryRun: true, device: "b2"}, "")
+	if err != nil || !strings.Contains(out, "Warning: the drive is 4.0 TB") ||
+		!strings.Contains(out, `see "If something goes wrong" in the guide "Put music on your B2, B3, B3+ or BB1"`) {
+		t.Errorf("%v\n%s", err, out)
+	}
+}

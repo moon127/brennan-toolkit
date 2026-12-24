@@ -298,10 +298,11 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 		return nil
 	}
 	if ui.Confirm != nil {
-		q := fmt.Sprintf("Write %s to %s?", Plural(len(todo), "album folder"), d.Root)
-		for _, w := range d.Warnings { // said again: the plan's top may have scrolled out of sight
-			q += fmt.Sprintf(" Warning: %s.", w)
+		q := ""
+		for _, w := range d.Warnings { // said again, first: the plan's top may have scrolled out of sight
+			q += fmt.Sprintf("Warning: %s. ", w)
 		}
+		q += fmt.Sprintf("Write %s to %s?", Plural(len(todo), "album folder"), d.Root)
 		ok, err := ui.Confirm(ctx, q)
 		if err != nil {
 			return err

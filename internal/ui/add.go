@@ -668,11 +668,12 @@ func (s *Add) checkDrive(quiet bool) {
 				return
 			}
 			s.DriveInfo.SetText(pipeline.Size(int64(sess.Drive.Free)) + " free") //nolint:gosec // free space fits
-			if w := sess.Drive.Warnings; len(w) > 0 && quiet {
+			if w, dp := sess.Drive.Warnings, sess.Drive.Profile; len(w) > 0 && quiet {
 				s.DriveInfo.SetText(s.DriveInfo.Text + ", with a warning: choose it again to see it.")
 			} else if len(w) > 0 {
 				dialog.ShowInformation("About this drive", "Warning: "+strings.Join(w, ".\nWarning: ")+
-					".\nIf the JB7 doesn't find the albums, see \"If something goes wrong\" in the guide \"Add albums to your JB7\".", s.w)
+					fmt.Sprintf(".\nIf the %s doesn't find the albums, see \"If something goes wrong\" in the guide \"%s\".",
+						dp.Name, dp.Guide), s.w)
 			}
 		})
 	}()

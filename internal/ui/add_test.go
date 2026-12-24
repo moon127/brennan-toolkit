@@ -211,7 +211,7 @@ func TestAddFlow(t *testing.T) {
 		t.Fatal("not started")
 	}
 	m.until(t, "the question", run.Yes.Visible)
-	if !strings.HasPrefix(run.Question.Text, "Write 1 album folder to ") {
+	if !strings.HasPrefix(run.Question.Text, "Warning: hardfi has a date. Write 1 album folder to ") {
 		t.Errorf("question: %q", run.Question.Text)
 	}
 	test.Tap(run.Yes)

@@ -87,6 +87,14 @@ type Profile struct {
 	// and down (a bigger one is made smaller).
 	Cover     string
 	CoverSide int
+	// MaxDrive is the biggest drive the player reads, in bytes (0: no limit
+	// known), and MBR says it reads only drives with the Master Boot Record
+	// partition scheme: a drive that breaks either is warned about.
+	MaxDrive uint64
+	MBR      bool
+	// Guide is the title of the docs page for adding albums, named in
+	// warnings.
+	Guide string
 	// Unconfirmed: the profile's rules are from the maker's pages and not yet
 	// tested on a real player, so the app and docs say so.
 	Unconfirmed bool
@@ -110,6 +118,7 @@ func JB7() Profile {
 		DiscFormat:     " CD%d",
 		Paced:          true,
 		Load:           "USB Functions > Restore Music",
+		Guide:          "Add albums to your JB7",
 	}
 }
 
@@ -132,6 +141,9 @@ func B2() Profile {
 		MakeMusicDir:   true,
 		Cover:          "cover.jpg", // as the player's own export has it (Q-B2-5)
 		CoverSide:      500,         // Brennan: "jpg and not very much bigger than 500x500"
+		MaxDrive:       2 << 40,     // Brennan: "2TB or less" (2 TiB, MBR's limit, takes any drive sold as 2 TB)
+		MBR:            true,
+		Guide:          "Put music on your B2, B3, B3+ or BB1",
 		// Brennan's "Music Transfer & Backing Up" page; to check on the BB1 (L-B1).
 		Load: "USB Functions > Import USB C (on a B3 or BB1, with the drive in USB A: USB Functions > Browse USB A, " +
 			"choose the drive's b2Export folder, then Next)",

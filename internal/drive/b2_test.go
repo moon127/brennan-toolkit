@@ -356,3 +356,60 @@ func TestCoverOnlyWhereShown(t *testing.T) {
 		}
 	}
 }
+
+// A drive bigger than the player reads, or set up with the GPT scheme, is
+// warned about (not refused: the rules are still to be checked on a player);
+// what can't be read isn't. The JB7 has no such rules.
+func TestDriveShapeWarnings(t *testing.T) {
+	fakeFAT(t, "msdos", nil)
+	root := t.TempDir()
+	onOwnVolume(t, root)
+	for _, c := range []struct {
+		size   uint64
+		scheme string
+		want   []string
+	}{
+		{8e9, schemeMBR, nil},
+		{0, "", nil},
+		{2e12, schemeMBR, nil},    // sold as 2 TB
+		{2 << 40, schemeMBR, nil}, // the limit itself
+		{2<<40 + 1, schemeMBR, []string{"the drive is 2.2 TB"}},
+		{4e12, schemeMBR, []string{"the drive is 4.0 TB, and the player reads drives of 2 TB or less"}},
+		{64e9, schemeGPT, []string{"MBR) scheme: formatting the drive again with that scheme fixes it, but erases everything on it"}},
+		{3e12, schemeGPT, []string{"3.0 TB", "GPT"}},
+	} {
+		diskShapeOf = func(string) (uint64, string) { return c.size, c.scheme }
+		d, err := Open(root, device.B2())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(d.Warnings) != len(c.want) {
+			t.Errorf("%d %s: %q", c.size, c.scheme, d.Warnings)
+			continue
+		}
+		for i, w := range c.want {
+			if !strings.Contains(d.Warnings[i], w) {
+				t.Errorf("%d %s: %q, want %q", c.size, c.scheme, d.Warnings[i], w)
+			}
+		}
+	}
+	if sizeName(64e9) != "64 GB" {
+		t.Error(sizeName(64e9))
+	}
+	diskShapeOf = func(string) (uint64, string) { t.Fatal("the system asked for a JB7's drive"); return 0, "" }
+	if w := shapeWarnings(root, device.JB7().MaxDrive, device.JB7().MBR); w != nil {
+		t.Errorf("JB7: %q", w)
+	}
+}
+
+func TestPlistAndSchemes(t *testing.T) {
+	plist := []byte("<dict>\n\t<key>Content</key>\n\t<string>GUID_partition_scheme</string>\n\t<key>Other</key><string>x</string>\n</dict>")
+	if plistString(plist, "Content") != "GUID_partition_scheme" || plistString(plist, "Missing") != "" {
+		t.Error("plist read wrongly")
+	}
+	for content, want := range map[string]string{"FDisk_partition_scheme": schemeMBR, "GUID_partition_scheme": schemeGPT, "Windows_FAT_32": ""} {
+		if got := macScheme(content); got != want {
+			t.Errorf("%s: %q", content, got)
+		}
+	}
+}

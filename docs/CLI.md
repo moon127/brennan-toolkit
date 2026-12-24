@@ -336,7 +336,13 @@ What's different from the JB7:
   first album, so `DRIVE` must be the drive's top folder (or its `b2Export` or
   `b2Export/music` folder once they're there). The drive must still be FAT32 (or
   FAT16). A drive holding a JB7 backup (a `hardfi` folder) and no `b2Export/music`
-  folder is refused: Brennan advise against mixing the two on one drive.
+  folder is refused: Brennan advise against mixing the two on one drive. A
+  drive whose FAT volume is over 2 TB (the volume's size is checked, not the
+  whole disk's), or set up with the GUID (GPT) partition scheme rather than the
+  Master Boot Record (MBR) one, gets a warning in the plan (Brennan's rules for
+  these players), but isn't refused. The scheme is read from `diskutil` on a
+  Mac, udev on Linux, and the volume's partition information on Windows (not for
+  a drive mounted on a folder); when it can't be read, nothing is said.
 - **Names.** Every track name starts with its number in play order (`01`, or
   `001` for an album of 100 tracks or more), as these players play tracks in name
   order and read no tags: a compilation's tracks carry their artist
@@ -352,6 +358,10 @@ What's different from the JB7:
   become MP3. `--as auto` and `--as wav` also keep FLAC and M4A as they are, and
   make the rest MP3 (`auto`) or CD-quality WAV (`wav`); `--as mp3` makes
   everything MP3 except MP3s.
+- **Cover art.** Each album folder gets `cover.jpg`, made from a picture in the
+  album's folder or the tracks' own, at most 500 × 500 pixels (Brennan's
+  advice); see [Advanced](ADD-MUSIC-B2.md#advanced) in the guide for which
+  picture is used. When none can be, the plan says `no cover:` and why.
 - **Writing.** Each album is still written whole into a fresh folder,
   `b2Export/Brennan Toolkit unfinished album` (beside `music`, so the player's
   import never sees a half-written album), and then put in place, with no pause

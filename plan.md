@@ -715,12 +715,17 @@ first, then Phase 8 starts as 0.3.0-dev. The questions as asked:
   for the JB7.
 - **Q-B2-3 (compilations).** Artist folder `Various Artists`, and track names
   `01 Artist - Title`? (As no tags are read, the track artist must be in the
-  name.) Proposed: yes, checked on the BB1 in L-B1.
+  name.) Proposed: yes, checked on the BB1 in L-B1. **Answered (L-B2,
+  2026-12-24): the BB1's own backup names them so.**
 - **Q-B2-4 (multi-disc).** One folder per disc (`Album (Disc 2)`, numbered from
   01 each), or one folder with the discs in a row (`01`…`23`)? Proposed: one
-  folder per disc, as the JB7 does; to check how the BB1 shows them.
+  folder per disc, as the JB7 does; to check how the BB1 shows them. (L-B1
+  had only discs tagged as two albums, `… [Disc 1]`, which the BB1 keeps as
+  two: one album title over two discs is still to try.)
 - **Q-B2-5 (art).** `cover.jpg` beside the tracks, as the old export shows? Any
   size limit you know of? Proposed: `cover.jpg`, as it comes, checked in L-B1.
+  **Answered (L-B1, 2026-12-24): shown full size on the BB1** (made to fit 500
+  x 500, D67).
 - **Q-B2-6 (names).** Keep `_`, accents and other characters (the JB7 rules
   are JB7-only), unless the BB1 shows trouble? Proposed: yes.
 - **Q-B2-7 (when, and 1.0).** Phase 8 after Fix my music, as you said; before or
@@ -911,6 +916,7 @@ The questions as first asked:
 | D71 | Names read back from a drive are compared in one Unicode form (NFC, case aside): after writing (tidy, each wanted name counted once), and when looking for an album already there (Find, Holds). Found by the owner (B2 stick, macOS): "05 Sleepy Joe's Café.flac" failed the album as "unexpected". macOS's msdos driver stores what it's given as composed (NFC) UTF-16 in the long-name entries (checked on a FAT32 image), but lists names decomposed (NFD). The JB7 is untouched (its names are ASCII); Linux and Windows hand back the bytes written. Still open: on Linux, an album folder some other tool wrote in NFD would be looked up (Has) by its NFC name and so get a second folder beside it, nothing lost | The player reads composed names, so nothing changes in what's written; the check only stops refusing its own files | Accepted 2026-12-24 |
 | D72 | A looked-up release that isn't a sure match, but has the album's title, artist and tracks per disc (only the lengths are off: a vinyl rip's tracks rarely match), now gets its fixes proposed, marked (`Proposal.Unsure`; the fix's text ends "It may not be this album … check each change"), for a person to check: nothing is ticked in the app (as always), and `--yes` leaves them out (said). A track whose length is off already keeps its own title and number (it gets the album's year, genre, cover). Releases further off (another title, artist or track count) still propose nothing. MusicBrainz and Discogs alike (`fix.Fit`). When none is sure, `Lookup` puts close ones first, then the most lengths that fit. Close also covers "no lengths to compare" and 0 of N fitting. Code review (two agents) changed: the closest release taken, not the first fetched; a kind's box in the app leaves unsure fixes out (ticked one by one); a failed cover keeps the "not sure" note; JSON `unsure` and `replaces`; shorter wording, said once, that's right when no lengths are known; the note says tracks of another length keep their titles; `Plural` gives "fixes" (and "album folder is/are" is worded apart). Not done: covers are still fetched for unsure releases with `--apply --yes`, then not used Asked for by the owner (2026-12-24): a vinyl rip of Western Stars matched Discogs's in title and 13 tracks, but only 1 of 13 lengths | Lengths can't tell a right release from a wrong one for a rip, so a person decides; widening the 3 seconds would let another pressing's running order pass as sure | Accepted 2026-12-24 |
 | D73 | Lookups and a busy service (the owner found MusicBrainz "always busy", 2026-12-24). MusicBrainz is asked every 1.1 s (requests sent a second apart can arrive closer), and a busy answer is retried up to 10 times, waiting 1, 2, 4, then 5 s, each with up to 0.5 s at random (about 45 s; Retry-After still wins, over a minute gives up). A live test (2026-12-24, 28 requests, 1.1 to 4 s apart) found MusicBrainz refusing about three in four with 503 "Retry-After: 1" whatever the pace, its X-RateLimit headers showing a pool of 400 shared by all its users: it's busy as a whole, not limiting us, and refusals land at random, so short waits and more tries do better than long waits (at 3 in 4 refused, a request fails all 11 tries about 4% of the time). After the third refusal of a request, `fix` says "MusicBrainz is busy: still trying…", once an album (`Client.OnBusy`, via `fix.MusicBrainz.WhenBusy`). Still busy after that, the album is noted as passed over and the next tried; three busy albums in a row end the lookups, as one that can't be reached does at once (Discogs alike). A close release (D72) with nothing to add (and no cover, which `--apply` would offer) says so, not "check its fixes". The busy note reads "Passed over: MusicBrainz was busy, so look it up again later"; the third busy album in a row is counted with those not looked up. The estimate counts 1.1 s a MusicBrainz question. Code review (two agents, twice) changed: a line while it keeps trying (once an album), the nothing-to-add note kept from contradicting `--apply`, the estimate, the note's wording, the album-details guide's pacing | A busy spell passes; one album's bad luck shouldn't end a long run, and three in a row is a busy spell worth stopping for | Accepted 2026-12-24 |
+| D74 | The BB1 live tests (L-B1, L-B2, part of L-B5, 2026-12-24; `docs/dev/LIVE-TESTS.md`) confirm the `b2` profile over USB: the BB1 imports what `add` writes (FLAC, AAC, MP3, accents, `cover.jpg`, track order, titles from the tags), its own backup writes the same layout (`b2Export/music/Artist/Album/NN Title.ext`, `NN Artist - Title` on compilations), and its import copies the music in. Its NAS share (`music`, SMB, `root`/`brennan`) holds the same `Artist/Album` tree without `b2Export/music`, so B2-10 can write there with the same names. Found: the BB1's *Browse USB A* shows the drive's top, `.Spotlight-V100` included (the JB7 never looks there, D35); its backup once left tracks empty while saying "All Done", and a second backup doesn't replace files already on the stick; its web page has an undocumented upload. Decisions for the owner (proposed): take "not yet tested" off for the BB1; guide lines on the backup; whether to look at stopping `.Spotlight-V100`; NAS writing (B2-10) over SMB rather than the undocumented upload | What the player itself writes is the best evidence for what it reads | Proposed 2026-12-24 |
 
 ## 13. Status
 
@@ -1158,11 +1164,10 @@ The questions as first asked:
   B2 stick from a Mac no longer fail the album (D71). Lookups not sure of a release with the
   album's title, artist and tracks (a vinyl rip) now offer its fixes to check (D72). A busy MusicBrainz is waited for longer and skips one
   album rather than ending the lookups (D73). The owner accepted D66 to D73
-  (2026-12-24), keeping D68's warnings rather than refusals. To check on the
-  BB1: the `b2Export/music` layout against Brennan's own `Music/Artist/Album`, the
-  long-name entry of a `music` folder made from macOS or Windows (the
-  owner expects no trouble, as the players run Linux), and the BB1's *Browse USB A*
-  import of a `b2Export` folder.
+  (2026-12-24), keeping D68's warnings rather than refusals. The BB1 live
+  tests (L-B1, L-B2, part of L-B5, D74) passed over USB; the BB1's own backup writes
+  our layout. Still to try: one album title over two discs, a short all-lower-case
+  folder name, a GPT stick, a Linux-made stick, and copying into its NAS share.
 - **0.1.0's first tag failed its release**: the macOS tests found a bash-3.2-only
   script bug (D23 amended); its edge macOS job had been cancelled. The owner chose
   to re-tag `v0.1.0` on `main` once the fix is green. `ffmpeg/smoke-test.sh`'s

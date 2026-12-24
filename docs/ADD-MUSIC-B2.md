@@ -6,10 +6,10 @@ the folder layout these players make themselves when they export their music, an
 names each track with its number so it plays in the right order. Then the
 player's USB import copies the albums onto its own disk.
 
-> **Tested on a BB1.** A BB1 imported albums from Brennan Toolkit with their
-> covers, track order and names, and its own backup uses the same folders. The
-> B2, B3 and B3+ run the same software but haven't been tried yet: on one of
-> those, try one album first, as below, before adding the rest.
+> **Tested on a BB1** (with its May 2026 software). A BB1 imported albums from
+> Brennan Toolkit with their covers, track order and names. The B2, B3 and B3+
+> run the same software but haven't been tried yet: on one of those,
+> [try one album first](#try-one-album-first) before adding the rest.
 
 Adding only reads the music on your computer: it never changes, moves or deletes
 it. Everything it writes goes onto the USB drive.
@@ -132,16 +132,19 @@ player you have. It helps everyone with one.
 ## If something goes wrong
 
 - **The player lists `.Spotlight-V100` or `.fseventsd` beside `b2Export`.** A
-  Mac makes these hidden folders on every drive it uses, and Brennan Toolkit
-  can't always remove them while the drive is plugged in. They're harmless:
-  turn past them to `b2Export`.
-- **An album shows twice on the player while the drive is plugged in.** It's on
-  the player and on the drive, and the player lists both. Once the drive is
-  unplugged it shows once: the import copied the music onto the player.
+  Mac makes these hidden folders on every drive it uses, and won't let them be
+  removed while the drive is plugged into it. They're harmless: turn the knob
+  past them to `b2Export`.
+- **An album shows twice on the player while the drive is plugged into it.**
+  It's on the player and on the drive, and the player lists both. Unplug the
+  drive and it shows once: the import copied the music onto the player.
+- **An artist called *My Albums* with no albums appears.** It may show after a
+  **Scan Disk**: it's an empty folder the player makes itself, not something
+  Brennan Toolkit added. You can ignore it.
 - **The album doesn't appear on the player.** Check the drive is FAT32, and that
   it has a `b2Export` folder at its top with `music` inside it. If it does,
   please [tell us](https://github.com/moon127/brennan-toolkit/issues), with your
-  player's name: it's the first thing a real player will show us.
+  player's name.
 - **An album shows no cover.** When the album was added, the progress said why
   (`no cover: …`). Put the album's cover in its folder on your computer as a
   JPEG named `cover.jpg`: open the picture (in Preview on a Mac, or Paint on
@@ -229,8 +232,10 @@ b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
   artist, as the player's own backup names them.
 - Each disc of a multi-disc album gets its own folder. The player names albums
   by their folders, so each disc shows as an album of its own, such as
-  `The Beatles (Disc 2)`. Characters a FAT drive can't hold, such as `:`, are
-  left out of folder names, so they're left out of what the player shows too.
+  `The Beatles (Disc 2)`. That's expected: these players can't show a
+  multi-disc album as one album. Characters a USB drive can't use in folder
+  names, such as `:` and `?`, are left out, so the player shows the name
+  without them.
 - `cover.jpg` is the album's cover, for the player to show. Most albums need
   nothing from you: Brennan Toolkit finds the album's cover and makes it the
   right size. Brennan asks for a JPEG not much bigger than 500 × 500 pixels, so
@@ -274,12 +279,17 @@ b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
 **Options that are for the JB7 only.** `--pause` and `--id-files` are refused
 with `--device b2`. `--numbered` changes nothing, as tracks are always numbered.
 
-**Your player's own backup.** Brennan Toolkit doesn't need one, but if you back
-your player up to a USB drive (on a BB1, **Backup to USB A**), check the backup
-on your computer before you rely on it: a track file of 0 bytes is empty. A BB1
-once said *All Done* with some tracks left empty, on an old, slow drive. To
-back up again, erase the drive first: the player skips files already on it,
-even empty ones.
+**Your player's own backup.** You don't need a backup to add music, but if you
+back your player up to a USB drive (on a BB1, **Backup to USB A**), check the
+backup on your computer before you rely on it. Look for track files with no
+size: in Finder's list view their **Size** shows *Zero bytes*, and in File
+Explorer *0 KB*. A BB1 once said *All Done* with some tracks left empty, and a
+leftover empty file named `temp`, on an old, slow drive: use a newer, faster
+drive if you can. To back up again, erase the drive first (the player skips
+files already on it, even empty ones): see the erase steps under
+[If something goes wrong](#if-something-goes-wrong). Erasing removes everything
+on the drive, including the old backup and any albums you added but haven't
+imported yet, so copy off anything you want to keep.
 
 **Ejecting later.** `brennan eject DRIVE --device b2` tidies away the hidden
 files your computer leaves on the drive, and ejects it.

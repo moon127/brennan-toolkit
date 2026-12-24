@@ -22,7 +22,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 | `brennan add FOLDER... --to DRIVE` | Adds albums to a JB7 drive, in play order |
 | `brennan shrink FOLDER` | Converts music on your computer to take less space |
 | `brennan idfile FOLDER...` | Makes each album's `id` file in its folder on your computer, from its tags or MusicBrainz (`add` copies it to the JB7 only from Linux) |
-| `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album, and with `--apply` fixes them (FLAC and MP3), with an undo |
+| `brennan fix FOLDER` | Lists likely mistakes in a music folder's tags, album by album, and with `--apply` fixes them (FLAC, MP3, M4A and AIFF), with an undo |
 | `brennan eject DRIVE` | Tidies up a JB7 drive and ejects it, ready to unplug |
 | `brennan version` | Prints the version (as does `brennan --version`) |
 
@@ -515,8 +515,8 @@ if none) of objects with `dir` (the album's folder), `artist`, `title`, `kind`
 (a kind from the table, or `looked-up` for a lookup's fix), `source` (`tags`, from the album's or library's tags; `names`, from folder and file names; `musicbrainz` or `discogs`, looked up), `what` (the sentence), `cover` (a picture file to put in
 every track; absent if none, and never set for a looked-up fix, as `--json`
 doesn't fetch covers) and `changes` (empty for a cover-only fix), a list of
-`file`, `field`, `old` and `new`. It includes files `--apply` can't change (M4A,
-WAV and others); `--apply` leaves those out.
+`file`, `field`, `old` and `new`. It includes files `--apply` can't change (WAV,
+Ogg and others); `--apply` leaves those out.
 Keys may be added in later versions; `kind` values aren't renamed.
 
 **Applying.** Each fix proposed comes from the library alone: album artists and
@@ -527,7 +527,7 @@ too), and cover art from a picture in the album's folder (`cover`,
 `folder` or `front` first; never a back, disc, booklet, inlay or tray picture, nor
 one over 4 MB). `--apply` refuses, before reading anything, a folder on a JB7 drive,
 or the Music app's (or iTunes's) own folder, also when reached through a link.
-Files whose tags can't be written here (not FLAC or MP3, a FLAC or MP3 that's
+Files whose tags can't be written here (not FLAC, MP3, M4A or AIFF, a file that's
 really another kind, copy-protected, or with more than one audio stream) are
 counted with the reason, and their fixes aren't offered. Answers: `y`, `n` (or
 Return), `a` (all the rest), `s` (stop asking); anything else is asked again; then
@@ -535,14 +535,21 @@ a last `[y/N]` before anything is changed. Standard input closing counts as `s`,
 then no.
 
 Only the named tags change: FLAC Vorbis comments and cover pictures (types 3 and
-0), or MP3 ID3v2.2, 2.3 or 2.4 frames (the version is kept; an MP3 with no ID3v2
-tag gets a 2.3 one), with every other byte copied. A field's other spellings
+0); MP3 ID3v2.2, 2.3 or 2.4 frames (the version is kept; an MP3 with no ID3v2
+tag gets a 2.3 one); an AIFF's ID3v2 tag, in its `ID3 ` chunk (one is added at
+the end if there's none; `NAME` and other chunks are left alone); or an M4A's
+iTunes items in `moov/udta/meta/ilst` (made if there are none; an M4A's pictures
+have no types, so a new cover replaces all of them). Every other byte is copied,
+except that an M4A whose details come before its sound has its chunk offsets
+moved when they grow. A field's other spellings
 (`ALBUM ARTIST`, `TXXX:ALBUMARTIST` and the like) are replaced with it, under the
 name the file already used. A track or disc total (`/12`) is kept. A file whose
 tags can't be rewritten exactly is left as it was, with the reason: data after the
 last tag, unusual padding, an unsynchronised or compressed tag, an ID3 extended
-header or footer, a frame stored compressed or encrypted, or several different
-values in a field to set. A read-only file, a link, a file with more than one name
+header or footer, a frame stored compressed or encrypted, several different
+values in a field to set, an AIFF whose size doesn't match the file or with data
+after its last chunk, a fragmented (streamed) MP4, or an M4A field stored in an
+unexpected way. A read-only file, a link, a file with more than one name
 (a hard link, on macOS and Linux), and one already as wanted are left as they were
 too, and counted (`Left … as it was`). The new copy keeps the permissions, not the
 dates or extended attributes. Each new copy is checked (sound byte for byte and decoded, tags read back

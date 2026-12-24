@@ -23,7 +23,7 @@ same.
 It can also [find the mistakes](docs/FIX-MY-MUSIC.md) a
 library collects over the years, such as an album filed under "Various Artists"
 that's one artist's, or an artist spelt two ways, and fix many of them for you
-in FLAC and MP3 files, with a way to put them back.
+in FLAC, MP3, M4A and AIFF files, with a way to put them back.
 
 ![The Brennan Toolkit app: choose your music, tick albums, pick your JB7 drive, then Add to my JB7](docs/images/app-add.png)
 

@@ -41,7 +41,7 @@ func newFixCmd() *cobra.Command {
 			"or disc numbers missing or repeated, no year, no cover art, titles only in the file names.\n" +
 			"Where it can, it proposes a fix.\n\n" +
 			"On its own it changes nothing. With --apply it asks about each proposed fix, then changes\n" +
-			"the tags of FLAC and MP3 files (only the tags: the sound is copied exactly, and checked).\n" +
+			"the tags of FLAC, MP3, M4A and AIFF files (only the tags: the sound is copied exactly, and checked).\n" +
 			"Every run is logged, so it can be put back: --runs lists them, and --undo puts one back.\n" +
 			"With --lookup it also looks the albums up on MusicBrainz (or Discogs, with --lookup=discogs and your\n" +
 			"token in " + discogsTokenVar + "), proposing their tags from a release that surely fits: up to\n" +

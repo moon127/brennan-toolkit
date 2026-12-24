@@ -49,7 +49,7 @@ Terms used in these docs, in a line each.
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
 | **Hidden files** | Files a computer leaves on a drive for itself: `.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows. Their names start with a dot (or Windows hides them), so you don't normally see them. Brennan Toolkit removes them from a JB7 drive. |
 | **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names (it doesn't show the year or genre). Brennan Toolkit makes it when you add albums from Linux; from a Mac or Windows PC the JB7 can't read one, so none is made. |
-| **ID3** | The tags inside an MP3 file. A small old kind, ID3v1, is also kept at the end of some MP3s for very old players. |
+| **ID3** | The tags inside an MP3 file (and inside AIFF files too). A small old kind, ID3v1, is also kept at the end of some MP3s for very old players. |
 | **JB7 backup** | A USB drive the JB7 has backed music up to: a `hardfi` folder holding a folder per album. |
 | **JSON** | A text format for data that programs read, used by `brennan scan --json`. |
 | **LAME** | The MP3 encoder inside ffmpeg that Brennan Toolkit uses. |
@@ -69,7 +69,7 @@ Terms used in these docs, in a line each.
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Personal access token** | A long string of letters and digits a website gives you in place of your password, for a program to use. Discogs makes one under **Settings → Developers**. |
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
-| **Proposed fix** | A change to an album's tags that Brennan Toolkit's Fix my music (or `brennan fix`) suggests (from your own tags and file names or, with `--lookup`, from MusicBrainz or Discogs), and makes if you say yes (FLAC and MP3 files). |
+| **Proposed fix** | A change to an album's tags that Brennan Toolkit's Fix my music (or `brennan fix`) suggests (from your own tags and file names or, with `--lookup`, from MusicBrainz or Discogs), and makes if you say yes (FLAC, MP3, M4A and AIFF files). |
 | **Release (of Brennan Toolkit)** | A finished version you can download, such as 0.1.0. |
 | **Release (on MusicBrainz or Discogs)** | On MusicBrainz or Discogs, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |

@@ -1,16 +1,17 @@
 // Package tagwrite changes the tags (and cover art) of a music file without
 // touching anything else in it (FX-5, D58). It edits only the tag data, with
 // its own code (ffmpeg's rewrites lose tags, D58): a FLAC file's Vorbis
-// comments and pictures, or an MP3's ID3v2 frames. Every other block, frame
-// and byte of sound is copied as it was. The new file is made beside the
+// comments and pictures, an MP3's or AIFF's ID3v2 frames, or an M4A's iTunes
+// items (D63). Every other block, frame, chunk, atom and byte of sound is
+// copied as it was. The new file is made beside the
 // original under a hidden name, then checked: the sound byte for byte the
 // same, the wanted tags read back by ffprobe, and every other tag kept. Only
 // then does it replace the original. Any failure leaves the original as it
 // was. The tag items a change removes are returned, so Revert can put them
 // back exactly.
 //
-// FLAC and MP3 (ID3v2.3, 2.4) can be written. Others are refused with a
-// reason (Supported).
+// FLAC, MP3 (ID3v2.2, 2.3, 2.4), M4A (AAC, Apple Lossless) and AIFF can be
+// written. Others are refused with a reason (Supported).
 package tagwrite
 
 import (
@@ -187,7 +188,8 @@ type Change struct {
 type Edit struct {
 	Changes []Change
 	// Cover, if set, is a JPEG or PNG file to make the front cover, replacing
-	// any front cover (or unlabelled picture). Other pictures are kept.
+	// any front cover (or unlabelled picture). Other pictures are kept (an
+	// M4A's pictures have no types: all are covers, so all are replaced).
 	Cover string
 	// RemoveCover takes the front cover (and unlabelled pictures) out.
 	RemoveCover bool
@@ -277,15 +279,17 @@ func Supported(path string, in probe.Info) string {
 	switch {
 	case in.Protected:
 		return "it's copy-protected"
-	case ext == ".flac" && in.Codec == "flac" && in.Format == "flac", ext == ".mp3" && in.Codec == "mp3" && in.Format == "mp3":
-	case ext == ".flac" || ext == ".mp3":
+	case ext == ".flac" && in.Codec == "flac" && in.Format == "flac", ext == ".mp3" && in.Codec == "mp3" && in.Format == "mp3",
+		(ext == ".m4a" || ext == ".mp4" || ext == ".m4b") && strings.Contains(in.Format, "mp4") && (in.Codec == "aac" || in.Codec == "alac"),
+		(ext == ".aif" || ext == ".aiff" || ext == ".aifc") && in.Format == "aiff":
+	case (ext == ".m4a" || ext == ".mp4" || ext == ".m4b") && strings.Contains(in.Format, "mp4"):
+		return fmt.Sprintf("it holds %s sound, and only AAC and Apple Lossless M4A files can be changed", strings.ToUpper(in.Codec))
+	case slices.Contains([]string{".flac", ".mp3", ".m4a", ".mp4", ".m4b", ".aif", ".aiff", ".aifc"}, ext):
 		return fmt.Sprintf("it's named %s, but it's really %s", ext, what)
-	case ext == ".m4a" || ext == ".mp4" || ext == ".m4p":
-		return "M4A tags can't be changed here yet: change them in the Music app"
 	case ext == ".wav" || ext == ".wave":
 		return "WAV files have no standard tags: convert them to FLAC first"
 	default:
-		return fmt.Sprintf("only FLAC and MP3 tags can be changed, and it's %s", what)
+		return fmt.Sprintf("only FLAC, MP3, M4A and AIFF tags can be changed, and it's %s", what)
 	}
 	if in.AudioStreams != 1 {
 		return "it has more than one audio stream"
@@ -342,48 +346,6 @@ func Partial(path string) string {
 // maxHead is the most tag data read: more is refused.
 const maxHead = 64 << 20
 
-func isFLAC(path string) bool { return strings.EqualFold(filepath.Ext(path), ".flac") }
-
-// open reads a file's tags; audio is where its sound (the rest) begins, and
-// hash the SHA-256 of what comes before it.
-//
-// Its tags must come out of this code byte for byte as they went in when
-// nothing is changed, or they're refused: only then can a change be undone
-// exactly, and nothing in them be lost unseen (data past the last frame, a
-// frame size misread, padding in an unusual place).
-func open(path string) (ts tagSet, audio int64, hash []byte, err error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, 0, nil, plainOS(err)
-	}
-	defer func() { _ = f.Close() }()
-	head, err := readHead(f, isFLAC(path))
-	if err != nil {
-		return nil, 0, nil, plainOS(err)
-	}
-	var n int
-	if isFLAC(path) {
-		var t *flacTags
-		t, n, err = parseFLAC(head)
-		ts = t
-	} else {
-		var t *id3Tags
-		t, n, err = parseID3(head)
-		ts = t
-		if err == nil {
-			err = mpegAt(f, int64(n))
-		}
-	}
-	if err != nil {
-		return nil, 0, nil, fmt.Errorf("%w: %w", ErrUnsupported, err)
-	}
-	if again, err := ts.bytes(); err != nil || !bytes.Equal(again, head[:n]) {
-		return nil, 0, nil, fmt.Errorf("%w: they're laid out in a way this can't rewrite exactly "+
-			"(data after the last tag, or padding in an unusual place)", ErrUnsupported)
-	}
-	return ts, int64(n), sum(head[:n]), nil
-}
-
 // plainError is an error whose message is meant for people; the system's
 // own error is kept underneath, for errors.Is.
 type plainError struct {
@@ -407,57 +369,6 @@ func plainOS(err error) error {
 		return plainError{"it, or its folder, can't be written to (check its permissions, or whether it's locked)", err}
 	}
 	return plainError{"the disk gave an error: " + err.Error(), err}
-}
-
-// mpegAt checks MPEG audio starts at off: what follows an MP3's ID3 tag.
-func mpegAt(f *os.File, off int64) error {
-	b := make([]byte, 2)
-	if _, err := f.ReadAt(b, off); err != nil || b[0] != 0xff || b[1]&0xe0 != 0xe0 {
-		return errors.New("its sound doesn't start where its tags end, as an MP3's should")
-	}
-	return nil
-}
-
-// readHead reads the file's tag data: a FLAC file's metadata blocks, or an
-// ID3v2 tag.
-func readHead(f *os.File, flac bool) ([]byte, error) {
-	at := func(off int64, n int) ([]byte, error) {
-		b := make([]byte, n)
-		k, err := f.ReadAt(b, off)
-		if err != nil && !errors.Is(err, io.EOF) {
-			return nil, err
-		}
-		return b[:k], nil
-	}
-	if !flac {
-		h, err := at(0, 10)
-		if err != nil || len(h) < 10 || string(h[:3]) != "ID3" || syncsafe(h[6:10]) < 0 {
-			return h, err
-		}
-		n := 10 + syncsafe(h[6:10])
-		if n > maxHead {
-			return nil, fmt.Errorf("%w: they're over 64 MB", ErrUnsupported)
-		}
-		return at(0, n)
-	}
-	off := int64(4)
-	for {
-		h, err := at(off, 4)
-		if err != nil {
-			return nil, err
-		}
-		if len(h) < 4 {
-			break
-		}
-		off += 4 + (int64(h[1])<<16 | int64(h[2])<<8 | int64(h[3]))
-		if off > maxHead {
-			return nil, fmt.Errorf("%w: they're over 64 MB", ErrUnsupported)
-		}
-		if h[0]&0x80 != 0 {
-			break
-		}
-	}
-	return at(0, int(off))
 }
 
 // Write changes path's tags as e says; in is what Probe read from it. It
@@ -485,7 +396,7 @@ func (w Writer) Write(ctx context.Context, path string, in probe.Info, e Edit, c
 	if err != nil {
 		return fail(err)
 	}
-	ts, audio, hash, err := open(path)
+	ts, l, hash, err := open(path)
 	if err != nil {
 		return fail(err)
 	}
@@ -494,8 +405,8 @@ func (w Writer) Write(ctx context.Context, path string, in probe.Info, e Edit, c
 	// the places Undo keeps are all in the same list.
 	values := make([]string, len(e.Changes))
 	for i, c := range e.Changes {
-		if id, ok := ts.(*id3Tags); ok {
-			if err := id.check(c.Field); err != nil {
+		if ck, ok := ts.(interface{ check(Field) error }); ok {
+			if err := ck.check(c.Field); err != nil {
 				return fail(fmt.Errorf("%w: %w", ErrUnsupported, err))
 			}
 		}
@@ -539,14 +450,14 @@ func (w Writer) Write(ctx context.Context, path string, in probe.Info, e Edit, c
 	u.After = sum(head)
 	// The undo must work before anything is changed: tried on the new tags,
 	// it must give back the old ones exactly.
-	again, err := reparse(path, head)
+	again, err := l.reparse(head)
 	if err != nil {
 		return fail(fmt.Errorf("%w: its new tags didn't read back", ErrCheck))
 	}
 	if _, err := undoTags(again, u, nil); err != nil {
 		return fail(fmt.Errorf("%w: they couldn't be put back exactly afterwards, so they weren't changed", ErrUnsupported))
 	}
-	got, err := w.rewrite(ctx, path, before, head, audio, func(got probe.Info) error {
+	got, err := w.rewrite(ctx, path, before, head, l, func(got probe.Info) error {
 		if err := Check(in, got, e); err != nil {
 			return err
 		}
@@ -570,7 +481,7 @@ func (w Writer) Revert(ctx context.Context, path string, u Undo, dir string) err
 	if err != nil {
 		return err
 	}
-	ts, audio, hash, err := open(path)
+	ts, l, hash, err := open(path)
 	switch {
 	case err != nil:
 		return err
@@ -589,7 +500,7 @@ func (w Writer) Revert(ctx context.Context, path string, u Undo, dir string) err
 	if err != nil {
 		return err
 	}
-	_, err = w.rewrite(ctx, path, before, head, audio, func(got probe.Info) error {
+	_, err = w.rewrite(ctx, path, before, head, l, func(got probe.Info) error {
 		if !maps.Equal(got.Raw, u.Raw) {
 			return fmt.Errorf("%w: its tags didn't come back as they were (%s)", ErrCheck, diff(u.Raw, got.Raw))
 		}
@@ -657,16 +568,6 @@ func undoTags(ts tagSet, u Undo, read func(name string) ([]byte, error)) ([]byte
 		return nil, fmt.Errorf("%w: its tags can't be put back exactly as they were", ErrCheck)
 	}
 	return head, nil
-}
-
-// reparse reads tag data made for path back into a tag set.
-func reparse(path string, head []byte) (tagSet, error) {
-	if isFLAC(path) {
-		t, _, err := parseFLAC(head)
-		return t, err
-	}
-	t, _, err := parseID3(head)
-	return t, err
 }
 
 func sum(b []byte) []byte {
@@ -742,28 +643,25 @@ func readPicture(path string) (picture, error) {
 	return p, nil
 }
 
-// rewrite makes the new file: the tag data head, then the original's sound from
-// audio on, copied. It checks the sound came through byte for byte and that
-// check accepts the file as read back, then puts it in place of the original
-// if the original hasn't changed meanwhile.
-func (w Writer) rewrite(ctx context.Context, path string, before os.FileInfo, head []byte, audio int64, check func(probe.Info) error) (probe.Info, error) {
-	// The new tag data must read back as whole: the sound starting right
-	// after it.
-	var n int
-	var err error
-	if isFLAC(path) {
-		_, n, err = parseFLAC(head)
-	} else {
-		_, n, err = parseID3(head)
-	}
-	if err != nil || n != len(head) {
+// rewrite makes the new file from the new tag data head, put in place of the
+// old as l says, and the rest of the original, copied. It checks what was
+// copied came through byte for byte and that check accepts the file as read
+// back, then puts it in place of the original if the original hasn't
+// changed meanwhile.
+func (w Writer) rewrite(ctx context.Context, path string, before os.FileInfo, head []byte, l layout, check func(probe.Info) error) (probe.Info, error) {
+	// The new tag data must read back as whole.
+	if _, err := l.reparse(head); err != nil {
 		return probe.Info{}, fmt.Errorf("%w: its new tags didn't read back whole", ErrCheck)
+	}
+	parts, err := l.pieces(head)
+	if err != nil {
+		return probe.Info{}, fmt.Errorf("%w: %w", ErrUnsupported, err)
 	}
 	tmp := Partial(path)
 	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return probe.Info{}, plainOS(err)
 	}
-	got, err := w.make(ctx, path, tmp, head, audio, before, check)
+	got, err := w.make(ctx, path, tmp, parts, before, check)
 	if err != nil {
 		_ = os.Remove(tmp)
 		return probe.Info{}, plainOS(err)
@@ -771,7 +669,7 @@ func (w Writer) rewrite(ctx context.Context, path string, before os.FileInfo, he
 	return got, nil
 }
 
-func (w Writer) make(ctx context.Context, path, tmp string, head []byte, audio int64, before os.FileInfo, check func(probe.Info) error) (probe.Info, error) {
+func (w Writer) make(ctx context.Context, path, tmp string, parts []piece, before os.FileInfo, check func(probe.Info) error) (probe.Info, error) {
 	src, err := os.Open(path)
 	if err != nil {
 		return probe.Info{}, err
@@ -781,10 +679,28 @@ func (w Writer) make(ctx context.Context, path, tmp string, head []byte, audio i
 		_ = src.Close()
 		return probe.Info{}, err
 	}
+	// want hashes what's copied from the original; at is where each copied
+	// part lands in the new file.
 	want := sha256.New()
-	_, err = out.Write(head)
-	if err == nil {
-		_, err = io.Copy(out, io.TeeReader(ctxReader{ctx, io.NewSectionReader(src, audio, before.Size()-audio)}, want))
+	var at []int64
+	var copied, off int64
+	for _, p := range parts {
+		if err != nil {
+			break
+		}
+		if p.data != nil || p.to == p.from {
+			_, err = out.Write(p.data)
+			off += int64(len(p.data))
+			continue
+		}
+		at = append(at, off)
+		var n int64
+		n, err = io.Copy(out, io.TeeReader(ctxReader{ctx, io.NewSectionReader(src, p.from, p.to-p.from)}, want))
+		if err == nil && n != p.to-p.from {
+			err = fmt.Errorf("%w: it's shorter than it was", ErrCheck)
+		}
+		copied += n
+		off += n
 	}
 	// Closed now: Windows won't replace a file that's open.
 	_ = src.Close()
@@ -800,18 +716,32 @@ func (w Writer) make(ctx context.Context, path, tmp string, head []byte, audio i
 	if err != nil {
 		return probe.Info{}, err
 	}
-	// The sound, read back from the new file, is the original's byte for byte.
+	// What was copied, read back from the new file, is the original's byte
+	// for byte, and nothing follows it.
 	back, err := os.Open(tmp)
 	if err != nil {
 		return probe.Info{}, err
 	}
 	got := sha256.New()
-	n, err := io.Copy(got, ctxReader{ctx, io.NewSectionReader(back, int64(len(head)), 1<<62)})
+	var n int64
+	k := 0
+	for _, p := range parts {
+		if p.data != nil || p.to == p.from {
+			continue
+		}
+		var m int64
+		if m, err = io.Copy(got, ctxReader{ctx, io.NewSectionReader(back, at[k], p.to-p.from)}); err != nil {
+			break
+		}
+		n += m
+		k++
+	}
+	st, serr := back.Stat()
 	_ = back.Close()
 	if err != nil {
 		return probe.Info{}, err
 	}
-	if n != before.Size()-audio || !bytes.Equal(got.Sum(nil), want.Sum(nil)) {
+	if serr != nil || n != copied || st.Size() != off || !bytes.Equal(got.Sum(nil), want.Sum(nil)) {
 		return probe.Info{}, fmt.Errorf("%w: its sound didn't copy exactly", ErrCheck)
 	}
 	if w.Decode != nil {

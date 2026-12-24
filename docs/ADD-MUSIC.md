@@ -552,8 +552,8 @@ genre, and any characters a file name can't hold, such as `?`. On a Mac or Windo
 PC, `--id-files` has no effect. The rest of this section is about adding from
 Linux, where the JB7 should be able to read the file (not yet tried on a JB7).
 
-The JB7 shows each album's names, year and genre from a small file called `id`
-in its folder. Each album gets an `id` file made from the tags in its tracks:
+The JB7 shows each album's names from a small file called `id` in its folder
+(which also holds the year and genre, though the JB7 doesn't show them). Each album gets an `id` file made from the tags in its tracks:
 artist and album, year and genre (from the first track that has them) and the
 titles of the tracks being copied, in the JB7's own format
 ([details](HOW-THE-JB7-WORKS.md#the-id-file)). Each disc of a multi-disc set gets

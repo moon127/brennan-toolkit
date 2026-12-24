@@ -138,7 +138,8 @@ Sleeper / What Do I Do Now?
 ```
 
 - Line 1: `Artist / Album`, or `Various / Album` for a compilation.
-- Line 2: the year. Line 3: the genre. Either may be empty.
+- Line 2: the year. Line 3: the genre. Either may be empty. The JB7 keeps them
+  but doesn't show them or search by them.
 - Then one line per track: the title, or `Track Artist / Title` on a compilation.
 
 The JB7's own `id` files list every track on the CD, even tracks that aren't on

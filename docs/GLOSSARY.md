@@ -5,6 +5,7 @@ Terms used in these docs, in a line each.
 | Term | Meaning |
 |---|---|
 | **`~`** | Short for your home folder on a Mac or Linux: `~/Music` is `/Users/sam/Music` on a Mac. |
+| **64-bit** | How most computers made in the last 15 years work; `x64` is the 64-bit version of the usual PC processor. |
 | **8.3 name** | The old DOS-style short name FAT32 keeps for every file and folder: up to 8 characters plus a 3-character extension, stored in capitals, alongside any long name. |
 | **AAC** | A lossy audio format used by Apple Music and iTunes, usually in `.m4a` files. The JB7 can't play it. |
 | **ALAC** | Apple Lossless: a lossless format, also in `.m4a` files. The JB7 can't play it. |
@@ -12,11 +13,14 @@ Terms used in these docs, in a line each.
 | **Album details file** | What the app calls the `id` file (see **`id` file** below). |
 | **Album folder** | On the JB7, a folder named `Artist   Album` (three spaces between them) holding one album's tracks. |
 | **Apple Music** | Both Apple's music app on a Mac (which replaced iTunes) and Apple's music subscription. Songs downloaded with the subscription are copy-protected. |
+| **Apple silicon** | The chips in Macs made since late 2020 (M1, M2 and later). Older Macs have Intel chips. The Mac download works on both. |
+| **ARM** | A kind of processor used in Raspberry Pis, phones and Apple silicon Macs; `arm64` is its 64-bit version. |
 | **Back up (on the JB7)** | The JB7 copies music from its internal disk to a USB drive. Nothing on the JB7 is deleted. |
 | **Bit depth** | How finely each sample of the sound is measured: 16-bit for a CD, often 24-bit for vinyl recordings. |
 | **Bit rate** | How much data a second of a lossy file uses, e.g. 320k (kilobits a second). Higher means better quality and bigger files. |
 | **Brennan B2, B3, BB1** | Brennan's later players. They play FLAC as well as MP3 and use a different drive layout. Support is planned for later. |
 | **Brennan's CD database (`MYDB`)** | Brennan's file of CD track listings, which the JB7 uses to name the CDs it rips. Brennan publishes updates twice a year. (Not the same as the online CDDB service.) |
+| **Checksum (SHA-256)** | A long number worked out from a file's contents. If your download's checksum matches the published one, the file is exactly the one that was built. |
 | **CBR** | Constant bit rate: every second of an MP3 uses the same amount of data. Brennan Toolkit makes CBR MP3s. |
 | **CD quality** | 16-bit, 44.1 kHz stereo: the sound of an audio CD. The JB7 plays WAV only at CD quality; other WAVs (for example 24-bit or 96 kHz vinyl recordings, or mono) are converted when they're added: to MP3, or to CD-quality WAV if you choose. |
 | **Codec** | The method a file's sound is stored with, such as MP3, AAC or FLAC. A file's extension doesn't always say: an `.m4a` file can hold AAC or ALAC. |
@@ -39,12 +43,13 @@ Terms used in these docs, in a line each.
 | **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
 | **Hidden files** | Files a computer leaves on a drive for itself: `.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows. Their names start with a dot (or Windows hides them), so you don't normally see them. Brennan Toolkit removes them from a JB7 drive. |
-| **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names. Brennan Toolkit makes it when you add albums from Linux; from a Mac or Windows PC the JB7 can't read one, so none is made. |
+| **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names (it doesn't show the year or genre). Brennan Toolkit makes it when you add albums from Linux; from a Mac or Windows PC the JB7 can't read one, so none is made. |
 | **JB7 backup** | A USB drive the JB7 has backed music up to: a `hardfi` folder holding a folder per album. |
 | **JSON** | A text format for data that programs read, used by `brennan scan --json`. |
 | **LAME** | The MP3 encoder inside ffmpeg that Brennan Toolkit uses. |
 | **Lossless** | A format that keeps every bit of the original sound (WAV, FLAC, ALAC). |
 | **Lossy** | A format that saves space by discarding sound you're unlikely to hear (MP3, AAC). |
+| **Link (symlink)** | A small file that points at another, so the program can be run from somewhere else while staying in its own folder. |
 | **Long name (LFN)** | The full file or folder name FAT32 stores alongside the 8.3 name. The JB7 only recognises names stored this way. |
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
@@ -54,12 +59,16 @@ Terms used in these docs, in a line each.
 | **Option** | Extra words after a command that change what it does, such as `--dry-run`. They start with `--`. |
 | **Original** | The file you started with, as opposed to the copy converted from it. Brennan Toolkit deletes an original only when you ask it to, and only once the copy is checked. |
 | **Path** | The address of a file or folder, such as `/Users/sam/Music` on a Mac or `C:\Users\sam\Music` on Windows. |
+| **`PATH`** | The list of folders a terminal looks in for commands, so you can type `brennan` instead of its full path. (Called `Path` on Windows.) |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
-| **Release** | On MusicBrainz, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
+| **Release (on MusicBrainz)** | On MusicBrainz, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
+| **Release (of Brennan Toolkit)** | A finished version you can download, such as 0.1.0. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
 | **Rip** | Copy the tracks from an audio CD into files. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |
+| **SSH** | A way to use another computer's terminal over the network, for example a Raspberry Pi with no screen. |
+| **`sudo`** | On a Mac or Linux, runs one command as the system's administrator: it asks for your login password. |
 | **Tags** | The details stored inside a music file: title, artist, album, track number and so on. You can see them in your music app (in the Music app: select a track, then Get Info). Some files, such as WAV recordings, have few or none. |
 | **Tag editor** | A program for changing the tags in music files, such as Mp3tag (Windows, Mac) or Kid3 (Mac, Windows, Linux). The Music app and iTunes can change tags too, with Get Info. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |

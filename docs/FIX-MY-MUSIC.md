@@ -100,6 +100,12 @@ list only those:
 brennan fix --only one-artist-compilation,artist-spelling,track-numbers "/Users/sam/Music/Music/Media.localized/Music"
 ```
 
+On Windows:
+
+```
+brennan fix --only one-artist-compilation,artist-spelling,track-numbers "C:\Users\sam\Music\iTunes\iTunes Media\Music"
+```
+
 In the Music app, select an album and choose **Get Info** to change all its
 tracks at once: most fixes are on the **Details** tab, and cover art on the
 **Artwork** tab. Select a single track to change just that one.

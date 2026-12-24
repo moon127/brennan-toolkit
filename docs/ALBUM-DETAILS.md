@@ -1,7 +1,9 @@
 # Get the right album details on your JB7
 
-Your JB7 shows each album's artist, title, year and genre, and the name of every
-track. It can read them from a small file called `id` in the album's folder. When
+Your JB7 shows each album's artist and title, and the name of every track. It
+can read them from a small file called `id` in the album's folder, which also
+holds the year and genre (the JB7 stores those but doesn't show them or let you
+search by them). When
 you add albums from Linux, Brennan Toolkit makes that file for you, from the
 details stored in your music files (their **tags**).
 
@@ -187,7 +189,7 @@ On the computer, each album says `id file written, from MusicBrainz (…)` (with
 `with the year from its tags` when MusicBrainz had none), and the
 last line is `Done:`, with the number of files written. Once you've added the
 albums from Linux and done [Restore Music](ADD-MUSIC.md#3-load-them-onto-your-jb7)
-on the JB7, it should show the artist, album, year and genre from the `id` file, and each
+on the JB7, it should show the artist and album from the `id` file, and each
 track's name in order. An `id` file made with `brennan idfile` stays in the
 album's folder on your computer, so the next time you add the album, the same
 details go with it.

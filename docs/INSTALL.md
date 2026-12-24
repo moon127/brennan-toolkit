@@ -27,6 +27,9 @@ and, under **Assets**, click the file for your computer:
 | Linux on a PC | `brennan-linux-x64.tar.gz` |
 | Linux on a Raspberry Pi or other ARM computer | `brennan-linux-arm64.tar.gz` |
 
+Not sure which Linux? On a Raspberry Pi choose `arm64`; otherwise `x64`.
+Windows on an ARM PC isn't tested, but the Windows download may run there.
+
 Leave the other files alone: the `.sha256` files are for
 [checking the download](#check-the-download), and the `ffmpeg` source is there
 for its licence.
@@ -39,7 +42,7 @@ for its licence.
    your **Applications** folder.
 3. Double-click **Brennan Toolkit** in Applications. The first time, your Mac
    says it can't check it for malware, because Brennan Toolkit isn't registered
-   with Apple. Click **Done** (or **OK**).
+   with Apple. Click **Done** (or **OK**). Don't click **Move to Trash**.
 4. Open **System Settings → Privacy & Security**, scroll down to the message
    about Brennan Toolkit, and click **Open Anyway**. Enter your password if
    asked, then click **Open Anyway** again.
@@ -58,7 +61,8 @@ do?", with **Add music to my JB7**. From then on it opens with a double-click, l
 2. Windows makes a `brennan-windows-x64` folder with another
    `brennan-windows-x64` folder inside it. Move the inner one somewhere to keep
    it, such as your Documents folder. Keep everything in it together.
-3. Double-click **Brennan Toolkit** (`Brennan Toolkit.exe`) in that folder. The
+3. Double-click **Brennan Toolkit** (`Brennan Toolkit.exe`) in that folder, not
+   **brennan**, the command-line version (Windows may hide the `.exe`). The
    first time, Windows may say "Windows protected your PC", because Brennan
    Toolkit is new and not from a registered publisher. Click **More info**, then
    **Run anyway**.
@@ -78,22 +82,27 @@ close it.
    tar -xzf ~/Downloads/brennan-linux-x64.tar.gz -C ~
    ```
 
-   Keep everything in the folder together.
+   On a Raspberry Pi, the file and folder are `brennan-linux-arm64` instead,
+   here and below. Keep everything in the folder together.
 2. Start the app with `~/brennan-linux-x64/brennan` (`brennan-linux-arm64` on a
    Raspberry Pi). With no command after it, it opens the app's window.
 
-**Success** looks like the Brennan Toolkit window. Over SSH, or on a computer
-with no desktop, use the [commands](CLI.md) instead.
+**Success** looks like the Brennan Toolkit window. The window needs a desktop
+session: over SSH, or on a computer with no desktop, use the
+[commands](CLI.md) instead. There's no menu entry for it yet: start it from a
+terminal, or add one with your desktop's menu editor.
 
 ## Use the `brennan` command in a terminal
 
-Some things, such as [checking your library](CHECK-YOUR-LIBRARY.md) and
+Only the command-line pages need this: the app works without it. Some things,
+such as [checking your library](CHECK-YOUR-LIBRARY.md) and
 [finding mistakes in your tags](FIX-MY-MUSIC.md), are done with the `brennan`
 command for now. Set it up once, so typing `brennan` works in any terminal
 window:
 
 - **Mac:** open **Terminal** (in Applications → Utilities) and paste this, then
-  press **Return** and enter your password (nothing shows as you type it):
+  press **Return** and enter your Mac login password (nothing shows as you type
+  it; `sudo` asks for it because `/usr/local/bin` belongs to the system):
 
   ```
   sudo mkdir -p /usr/local/bin && sudo ln -sf "/Applications/Brennan Toolkit.app/Contents/MacOS/brennan" /usr/local/bin/brennan
@@ -104,7 +113,10 @@ window:
 - **Windows:** in the `brennan-windows-x64` folder, click the address bar, type
   `cmd` and press **Enter**. A Command Prompt opens there, and `brennan` works
   in it. Type `brennan version` to check. (In PowerShell, type `.\brennan`
-  instead. To have `brennan` in every window, add the folder to your `Path`.)
+  instead. To have `brennan` in every window, add the folder to your `Path`:
+  search the Start menu for **Edit environment variables for your account**,
+  select **Path**, click **Edit**, then **New**, and paste the folder's
+  location.)
 - **Linux:** link it into a folder on your `PATH`, then open a new terminal:
 
   ```
@@ -127,6 +139,21 @@ keeps working. On a Mac you may need to click **Open Anyway** again.
 
 `brennan version` shows the version you have.
 
+## Uninstall it
+
+Delete the app (Mac: drag **Brennan Toolkit** from Applications to the Bin) or
+its folder (Windows, Linux), and the `brennan` link if you made one
+(`sudo rm /usr/local/bin/brennan` on a Mac, `rm ~/.local/bin/brennan` on Linux).
+Your music, and any USB drives you added to, aren't touched.
+
+Your settings are kept in a `Brennan Toolkit` folder, in case you install it
+again. To remove them too, delete that folder:
+
+- Mac: `~/Library/Application Support/Brennan Toolkit`
+- Windows: `%AppData%\Brennan Toolkit` (type it into File Explorer's address
+  bar)
+- Linux: `~/.config/Brennan Toolkit`
+
 ## If something goes wrong
 
 - **Mac: "Brennan Toolkit is damaged and can't be opened"**: the download was
@@ -137,7 +164,9 @@ keeps working. On a Mac you may need to click **Open Anyway** again.
   **Privacy & Security** straight away.
 - **Mac: typing `brennan` in Terminal says it can't be opened, or `zsh: killed`**:
   open the app once with a double-click first, as in [Install it on a Mac](#install-it-on-a-mac),
-  so your Mac allows it.
+  so your Mac allows it. `zsh: killed` also means the `brennan` program was
+  copied out of the app: link it instead, as in
+  [Use the `brennan` command](#use-the-brennan-command-in-a-terminal).
 - **Windows: "Windows protected your PC" with no Run anyway button**: click
   **More info** first. If your PC is managed by work or school, it may not let
   you run new programs.
@@ -161,10 +190,10 @@ file you downloaded, put both in one folder and run:
 
 - Mac: `shasum -a 256 -c brennan-macos-universal.zip.sha256`
 - Linux: `sha256sum -c brennan-linux-x64.tar.gz.sha256`
-- Windows (PowerShell): `Get-FileHash brennan-windows-x64.zip`, and compare it
-  with the `.sha256` file's contents.
+- Windows (PowerShell):
+  `(Get-FileHash brennan-windows-x64.zip).Hash -eq (Get-Content brennan-windows-x64.zip.sha256).Split()[0]`
 
-`OK` (or matching values) means the file is exactly the one that was built.
+`OK` (or `True` on Windows) means the file is exactly the one that was built.
 
 ### Why the warnings
 

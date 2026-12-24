@@ -14,7 +14,9 @@ exe=""
 ff=$bin/ffmpeg$exe
 fp=$bin/ffprobe$exe
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/ffsmoke.XXXXXX")
-trap 'rm -rf "$tmp"' EXIT
+# Under macOS's bash 3.2 an expansion error exits 0 with an EXIT trap, so the
+# trap fails the run unless it reached the end.
+trap 'rm -rf "$tmp"; [[ -n ${finished:-} ]] || exit 1' EXIT
 fails=0
 
 check() { # check <description> <command...>
@@ -101,7 +103,7 @@ done
 art() { # art <file>: has an attached picture with a real width
   local w
   w=$(probe -select_streams v -show_entries stream=width "$1" | head -1)
-  [[ -n $w && $w -gt 0 ]]
+  [[ $w =~ ^[0-9]+$ ]] && ((w > 0))
 }
 for f in "$testdata"/*-art.*; do
   b=$(basename "$f")
@@ -124,6 +126,7 @@ check "no video encoders" hasnt -encoders '^ V[.A-Z]{5} [a-z0-9_]'
 check "no network protocols" hasnt -protocols '^ *(https?|tcp|udp|rtmp)$'
 check "no libfdk_aac (nonfree)" hasnt -encoders 'libfdk'
 
+finished=1
 if [[ $fails -gt 0 ]]; then
   echo "$fails smoke test(s) failed"
   exit 1

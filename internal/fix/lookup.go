@@ -381,6 +381,8 @@ func SaveCover(ctx context.Context, s Service, r Release, dir string) (string, e
 	for _, ext := range []string{".jpg", ".png"} {
 		if b, err := os.ReadFile(base + ext); err == nil {
 			if t := http.DetectContentType(b); t == "image/jpeg" || t == "image/png" {
+				now := time.Now()
+				_ = os.Chtimes(base+ext, now, now) // used again: kept as long again (PruneCovers)
 				return base + ext, nil
 			}
 			_ = os.Remove(base + ext) // cut short (a crash as it was saved): fetch it again
@@ -395,6 +397,37 @@ func SaveCover(ctx context.Context, s Service, r Release, dir string) (string, e
 		return "", err
 	}
 	return path, nil
+}
+
+// CoverAge is how long a looked-up cover is kept after it was last fetched or
+// used: long enough for a review left open, then it's only taking space (the
+// files it went into have their own copy).
+const CoverAge = 30 * 24 * time.Hour
+
+// PruneCovers removes from dir the looked-up covers (as SaveCover names them)
+// not fetched or used for CoverAge before now, and says how many. Anything
+// else in dir is left alone.
+func PruneCovers(dir string, now time.Time) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, e := range entries {
+		name, ext := e.Name(), strings.ToLower(filepath.Ext(e.Name()))
+		ours := strings.HasPrefix(name, string(FromMusicBrainz)+"-") || strings.HasPrefix(name, string(FromDiscogs)+"-")
+		if !ours || ext != ".jpg" && ext != ".png" || !e.Type().IsRegular() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || now.Sub(info.ModTime()) < CoverAge {
+			continue
+		}
+		if os.Remove(filepath.Join(dir, name)) == nil {
+			n++
+		}
+	}
+	return n
 }
 
 // safeName keeps letters, digits and dashes: an ID made safe as a file name.

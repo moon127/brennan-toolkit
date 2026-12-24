@@ -174,13 +174,22 @@ func (f *Fix) logDir() (string, error) {
 	return fix.LogDir(f.env.Settings.Dir), nil
 }
 
-// fixNotes say what stopping a check or a fix leaves.
+// fixNotes say what stopping a fix leaves.
 var fixNotes = runNotes{
 	stopping: "Stopping… (a file being changed is finished or left as it was)",
 	stopped:  "Stopped. The files already changed stay changed, and can be put back like any other run.",
 	closing:  "A file being changed is finished or left as it was, never half-changed.",
 	declined: "Nothing was changed.",
 	partly:   "Finished, but some files couldn't be changed: see the end of the report.",
+}
+
+// checkNotes say what stopping a check leaves: nothing changed.
+var checkNotes = runNotes{
+	stopping: "Stopping…",
+	stopped:  "Stopped. Nothing was changed.",
+	closing:  "Nothing has been changed.",
+	declined: "Nothing was changed.",
+	partly:   "Finished.",
 }
 
 // check checks the choices, then reads and checks the folder on the run
@@ -220,7 +229,7 @@ func (f *Fix) check() {
 	f.setReview(nil)
 	env, ff := f.env, strings.TrimSpace(f.FFmpeg.Text)
 	covers := filepath.Join(env.Settings.Dir, "Fix covers")
-	run, content := newRun(f.w, "Checking "+root, fixNotes, func() {
+	run, content := newRun(f.w, "Checking "+root, checkNotes, func() {
 		if f.Review != nil {
 			f.w.SetContent(f.Review.Content)
 			return
@@ -255,7 +264,7 @@ func (f *Fix) check() {
 				return !slices.ContainsFunc(a.Tracks, func(t *library.Track) bool { return t.Err == nil && tagwrite.Supported(t.Path, t.Info) == "" })
 			})
 			lk := pipeline.LookupService{Service: env.Lookup(source, token), Covers: covers, TokenFrom: tokenFrom}
-			if looked, err = pipeline.LookUp(ctx, lk, albums, true, ui.Say); err != nil {
+			if looked, err = pipeline.LookUp(ctx, lk, albums, true, ui.Say); err != nil && !errors.Is(err, context.Canceled) {
 				return err
 			}
 			props = fix.PreferOwnCovers(fix.Limit(append(props, looked.Props...), nil))
@@ -274,6 +283,9 @@ func (f *Fix) check() {
 		}
 		if looked.Stopped != "" {
 			ui.Say("Lookups stopped: %s.\n", looked.Stopped)
+		}
+		if ctx.Err() != nil {
+			return ctx.Err() // stopped: what was found is listed, and nothing more
 		}
 		if !listed {
 			return nil

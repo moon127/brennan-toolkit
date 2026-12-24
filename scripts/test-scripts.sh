@@ -373,6 +373,19 @@ brokensmoke() {
 }
 expect 0 "ffmpeg smoke test: fails its guards when ffmpeg can't run" brokensmoke
 
+# A picture's width that isn't a number fails its check, not the whole run
+# (bash 3.2 would end the script with 0 at "[[ N/A -gt 0 ]]").
+mkdir -p "$tmp/ffnowidth"
+printf '#!/bin/sh\necho N/A\n' >"$tmp/ffnowidth/ffprobe"
+printf '#!/bin/sh\nexit 0\n' >"$tmp/ffnowidth/ffmpeg"
+chmod +x "$tmp/ffnowidth/ffmpeg" "$tmp/ffnowidth/ffprobe"
+nowidth() {
+  local out
+  out=$(ffmpeg/smoke-test.sh "$tmp/ffnowidth" 2>&1) && return 1
+  grep -q "FAIL: art: .* keeps the picture" <<<"$out" && grep -q "smoke test(s) failed" <<<"$out"
+}
+expect 0 "ffmpeg smoke test: a width that isn't a number fails its check" nowidth
+
 # check-linkage.sh against canned objdump/otool output.
 fakebin="$tmp/fakelink"
 mkdir -p "$fakebin/bin"

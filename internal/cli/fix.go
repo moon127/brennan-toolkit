@@ -189,6 +189,7 @@ func runFix(ctx context.Context, dir string, f fixFlags, stdin io.Reader, stdout
 	}
 	props := fix.Propose(lib, ps)
 	var looked pipeline.LookupResult
+	var stopped error // Ctrl-C during the lookups
 	if f.lookup != "" {
 		var err error
 		albums := pipeline.WithProblems(ps)
@@ -202,17 +203,28 @@ func runFix(ctx context.Context, dir string, f fixFlags, stdin io.Reader, stdout
 				return !slices.ContainsFunc(a.Tracks, func(t *library.Track) bool { return t.Err == nil && tagwrite.Supported(t.Path, t.Info) == "" })
 			})
 		}
+		// Stopped with Ctrl-C: what was found is still reported, then the
+		// run stops there, changing nothing.
 		if looked, err = pipeline.LookUp(ctx, lk, albums, f.apply, func(format string, a ...any) { _, _ = fmt.Fprintf(stderr, format, a...) }); err != nil {
-			return err
+			if !errors.Is(err, context.Canceled) {
+				return err
+			}
+			stopped = err
 		}
 		props = fix.PreferOwnCovers(fix.Limit(append(props, looked.Props...), kinds(f.only)))
 	}
 	if f.json {
-		return writeFixJSON(stdout, lib, ps, props, looked)
+		if err := writeFixJSON(stdout, lib, ps, props, looked); err != nil {
+			return err
+		}
+		return stopped
 	}
 	writeFixReport(stdout, lib, ps, props, looked.Notes, len(f.only) > 0, f.apply)
 	if looked.Stopped != "" {
 		_, _ = fmt.Fprintf(stdout, "Lookups stopped: %s.\n", looked.Stopped)
+	}
+	if stopped != nil {
+		return stopped
 	}
 	if f.apply {
 		return applyFixes(ctx, lib, props, f.yes, backup, prober, tools.FFmpeg, stdin, stdout)

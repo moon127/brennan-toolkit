@@ -617,7 +617,8 @@ password: Brennan Toolkit sends it only to Discogs and never shows it.
 **Cover art.** On the command line, looked-up cover art is fetched only with
 `--apply` (so it's shown only then: not in the list without `--apply`, nor in
 `--json`); the app fetches it when it checks. It's kept in a `Fix covers` folder
-in the [settings folder](GLOSSARY.md#settings-folder). If the album's folder
+in the [settings folder](GLOSSARY.md#settings-folder), and removed once it
+hasn't been used for 30 days (the files it went into have their own copy). If the album's folder
 already has a picture of the cover (such as `cover.jpg` or `folder.jpg`), that's
 used instead of one found online. With `--yes`, a looked-up fix only fills in
 empty tags: one that would change tags already set is left out, so you see it
@@ -643,7 +644,10 @@ stop).
 
 **Stopping part way.** If you stop a run with Ctrl-C, the files already changed
 stay changed, and the run can be put back like any other. The file being changed
-at that moment is either changed or as it was, never half-changed.
+at that moment is either changed or as it was, never half-changed. Stopping while
+albums are being looked up (Ctrl-C, or **Stop** in the app) changes nothing: the
+list still shows what was found so far, with the rest marked `Not looked up`,
+and ends `Lookups stopped: you stopped them, so 12 albums weren't looked up.`
 
 **What's kept.** Only the tags a fix names are changed: every other tag (ratings,
 MusicBrainz IDs, sort names, lyrics), the other pictures, and the sound itself are

@@ -265,6 +265,48 @@ func TestSaveCover(t *testing.T) {
 	}
 }
 
+func TestPruneCovers(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s := &fakeService{cover: []byte("\xff\xd8\xff\xe0 a picture")}
+	old := time.Now().Add(-CoverAge - time.Hour)
+	write := func(name string) string {
+		p := filepath.Join(dir, name)
+		touch(t, p)
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	stale := write("discogs-1.png")
+	mine := write("my-own.jpg") // not one of ours: left alone
+	used := write("musicbrainz-2.jpg")
+	if err := os.WriteFile(used, s.cover, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(used, old, old); err != nil {
+		t.Fatal(err)
+	}
+	// Used again: kept as long again.
+	if p, err := SaveCover(ctx, s, Release{Source: FromMusicBrainz, ID: "2", HasCover: true}, dir); p != used || err != nil || s.covers != 0 {
+		t.Fatalf("%q %v %d", p, err, s.covers)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "discogs-3.jpg"), 0o700); err != nil { // a folder: left alone
+		t.Fatal(err)
+	}
+	if n := PruneCovers(dir, time.Now()); n != 1 {
+		t.Errorf("pruned %d", n)
+	}
+	for p, want := range map[string]bool{stale: false, mine: true, used: true, filepath.Join(dir, "discogs-3.jpg"): true} {
+		if _, err := os.Stat(p); (err == nil) != want {
+			t.Errorf("%s there: %v", filepath.Base(p), err == nil)
+		}
+	}
+	if n := PruneCovers(filepath.Join(dir, "none"), time.Now()); n != 0 {
+		t.Error(n)
+	}
+}
+
 // The services' adapters, against fake servers with their own test data.
 func TestMusicBrainzAdapter(t *testing.T) {
 	ctx := context.Background()

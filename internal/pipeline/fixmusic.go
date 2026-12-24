@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/discogs"
 	"github.com/moon127/brennan-toolkit/internal/fix"
@@ -176,7 +177,8 @@ func plainLookupError(err error) string {
 
 // LookUp looks up each album that has problems. Releases sure to be the
 // album give proposals; the rest get a note. A service that stops answering
-// ends the lookups (the run goes on); a token it refuses is an error. Covers
+// ends the lookups (the run goes on); a token it refuses is an error. When
+// ctx is cancelled, what was found so far is returned with ctx's error. Covers
 // are fetched only if covers is set (when they'll be used: when applying).
 func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, covers bool, say func(format string, a ...any)) (LookupResult, error) {
 	res := LookupResult{Notes: map[*library.Album]LookupNote{}}
@@ -184,6 +186,9 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 		return res, nil
 	}
 	s, dir := lk.Service, lk.Covers
+	if covers && dir != "" {
+		fix.PruneCovers(dir, time.Now())
+	}
 	name := s.Source().Label()
 	minutes := (len(albums)*(LookupLimit+2) + 59) / 60
 	say("Looking up %s on %s: up to about %s, as it's asked a question a second.\n", Plural(len(albums), "album"), name, Plural(minutes, "minute"))
@@ -197,7 +202,7 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 		}
 		ms, err := fix.Lookup(ctx, s, a, LookupLimit)
 		if ctx.Err() != nil {
-			return res, ctx.Err()
+			return stoppedAt(res, albums[i:]), ctx.Err() // what was found is kept, for the report
 		}
 		switch {
 		case errors.Is(err, discogs.ErrBadToken), errors.Is(err, discogs.ErrNoToken):
@@ -233,7 +238,10 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 		if covers {
 			if cover, err = fix.SaveCover(ctx, s, m.Release, dir); err != nil {
 				if ctx.Err() != nil {
-					return res, ctx.Err()
+					// Stopped as its cover was fetched: found, without it.
+					res.Notes[a] = LookupNote{LookupFound, name + "'s cover art wasn't fetched, as the lookups were stopped"}
+					res.Props = append(res.Props, fix.FromRelease(a, m, "")...)
+					return stoppedAt(res, albums[i+1:]), ctx.Err()
 				}
 				cover = ""
 				res.Notes[a] = LookupNote{LookupFound, fmt.Sprintf("%s's cover art couldn't be fetched (%s)", name, plainLookupError(err))}
@@ -242,6 +250,17 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 		res.Props = append(res.Props, fix.FromRelease(a, m, cover)...)
 	}
 	return res, nil
+}
+
+// stoppedAt marks the albums left when the lookups were stopped.
+func stoppedAt(res LookupResult, rest []*library.Album) LookupResult {
+	n := len(rest)
+	res.Stopped = fmt.Sprintf("you stopped them, so %s %s looked up", Plural(n, "album"),
+		map[bool]string{true: "wasn't", false: "weren't"}[n == 1])
+	for _, a := range rest {
+		res.Notes[a] = LookupNote{LookupNotLookedUp, "Not looked up"}
+	}
+	return res
 }
 
 // WithProblems is the albums with problems, in order.

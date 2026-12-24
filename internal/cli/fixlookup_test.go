@@ -232,3 +232,84 @@ func TestFixLookupApplyFirst(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// stopping is a lookup that's stopped (as by Ctrl-C) at search number at.
+type stopping struct {
+	*fakeLookup
+	stop  func()
+	n, at int
+}
+
+func (s *stopping) Search(ctx context.Context, artist, title string) ([]fix.Candidate, error) {
+	if s.n++; s.n == s.at {
+		s.stop()
+		return nil, ctx.Err()
+	}
+	return s.fakeLookup.Search(ctx, artist, title)
+}
+
+func TestFixLookupStopped(t *testing.T) {
+	root, _, _ := fakeFix(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &stopping{fakeLookup: &fakeLookup{release: lifeForRent(time.Minute)}, stop: cancel, at: 1}
+	fakeLookups(t, s.fakeLookup)
+	lookupEnv.service = func(string) (fix.Service, error) { return s, nil }
+	var out, errOut strings.Builder
+	err := runFix(ctx, root, fixFlags{kind: string(library.KindAuto), lookup: lookupMusicBrainz}, strings.NewReader(""), &out, &errOut)
+	// What was found is reported; the run then stops, changing nothing.
+	if !errors.Is(err, context.Canceled) || !strings.Contains(out.String(), "Checked 3 albums") ||
+		!strings.Contains(out.String(), "Lookups stopped: you stopped them, so 1 album wasn't looked up.") ||
+		!strings.Contains(out.String(), "    Not looked up\n") {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+	// The same as JSON.
+	s.n = 0
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	s.stop = cancel
+	out.Reset()
+	err = runFix(ctx, root, fixFlags{kind: string(library.KindAuto), lookup: lookupMusicBrainz, json: true}, strings.NewReader(""), &out, &errOut)
+	if !errors.Is(err, context.Canceled) || !strings.Contains(out.String(), `"lookup_stopped": "you stopped them`) {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+	// With --apply nothing is asked or changed.
+	s.n = 0
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	s.stop = cancel
+	out.Reset()
+	err = runFix(ctx, root, fixFlags{kind: string(library.KindAuto), lookup: lookupMusicBrainz, apply: true}, strings.NewReader("a\ny\n"), &out, &errOut)
+	if !errors.Is(err, context.Canceled) || strings.Contains(out.String(), "Make this change") || strings.Contains(out.String(), "Changed") {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+}
+
+// stopCover stops the run (as by Ctrl-C) as a cover is fetched.
+type stopCover struct {
+	*fakeLookup
+	stop func()
+}
+
+func (s *stopCover) CoverArt(ctx context.Context, _ fix.Release) ([]byte, string, error) {
+	s.stop()
+	return nil, "", ctx.Err()
+}
+
+func TestFixLookupStoppedAtACover(t *testing.T) {
+	root, _, _ := fakeFix(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &stopCover{fakeLookup: &fakeLookup{release: lifeForRent(time.Minute)}, stop: cancel}
+	fakeLookups(t, s.fakeLookup)
+	lookupEnv.service = func(string) (fix.Service, error) { return s, nil }
+	var out, errOut strings.Builder
+	err := runFix(ctx, root, fixFlags{kind: string(library.KindAuto), lookup: lookupMusicBrainz, apply: true}, strings.NewReader("a\ny\n"), &out, &errOut)
+	// Found, without its cover; then stopped, asking and changing nothing.
+	if !errors.Is(err, context.Canceled) || !strings.Contains(out.String(), "cover art wasn't fetched, as the lookups were stopped") ||
+		!strings.Contains(out.String(), "Proposed: Fill in what's missing from MusicBrainz") ||
+		!strings.Contains(out.String(), "Lookups stopped: you stopped them, so 0 albums weren't looked up.") ||
+		strings.Contains(out.String(), "Make this change") {
+		t.Errorf("%v\n%s", err, out.String())
+	}
+}

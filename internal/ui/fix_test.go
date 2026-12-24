@@ -606,6 +606,43 @@ func TestFixKeepsTheToken(t *testing.T) {
 	}
 }
 
+// stopAt is a lookup service that presses Stop at its second search.
+type stopAt struct {
+	lookupService
+	stop func()
+	n    int
+}
+
+func (s *stopAt) Search(ctx context.Context, artist, title string) ([]fix.Candidate, error) {
+	if s.n++; s.n == 2 {
+		s.stop()
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return s.lookupService.Search(ctx, artist, title)
+}
+
+func TestFixLookupStopped(t *testing.T) {
+	// Stopped during the lookups: what was found is listed, no review.
+	f, _ := fixFakes(t)
+	h, m := openFix(t, f)
+	x := h.Fix
+	s := &stopAt{lookupService: lookupService{release: fix.Release{Source: fix.FromDiscogs, ID: "1", Title: "No Angel", Artist: "Dido",
+		Year: "1999", Discs: [][]fix.ReleaseTrack{{{Title: "Here With Me", Artist: "Dido", Length: time.Minute}}}}}}
+	s.stop = func() { onMain(func() { test.Tap(x.Run.Stop) }) }
+	f.env.Lookup = func(string, string) fix.Service { return s }
+	x.env = f.env
+	x.Folder.SetText(f.music)
+	x.Lookup.SetSelected(lookupChoices[1].label)
+	test.Tap(x.Check)
+	m.until(t, "the check", x.Run.Close.Visible)
+	out := x.Run.Text()
+	if x.Run.Status.Text != checkNotes.stopped || x.Review != nil || !strings.Contains(out, "Lookups stopped: you stopped them, so 1 album wasn't looked up.") ||
+		!strings.Contains(out, "Proposed: Fill in what's missing from Discogs's “No Angel”") {
+		t.Errorf("%q\n%s", x.Run.Status.Text, out)
+	}
+}
+
 func TestSaveSettingsKeepsAnUnreadableFile(t *testing.T) {
 	m := fakeMain(t)
 	w := test.NewTempApp(t).NewWindow("")

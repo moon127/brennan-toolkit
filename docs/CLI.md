@@ -359,8 +359,10 @@ What's different from the JB7:
   first album fails, the `b2Export/music` folders made for it are removed again. An album already there is found as for the JB7 by its
   track names, in any format, so adding a FLAC album again as MP3 with
   `--existing replace` replaces it.
-- **Afterwards**, on the player: *USB Functions > Import USB C* (the menu on a B2;
-  it may differ on the other players). The import copies only what the player
+- **Afterwards**, on the player: on a B2, *USB Functions > Import USB C*; on a
+  B3 or BB1, with the drive in USB A, *USB Functions > Browse USB A*, then choose
+  the `b2Export` folder and press *Next* (Brennan's guide doesn't name the B3+'s).
+  *Restore* is for JB7 backups. The import copies only what the player
   hasn't got, by name: to change an album that's already on the player, delete it
   there first. A `--suffix` is part of the album's folder name, so the player
   shows it in the album's name.

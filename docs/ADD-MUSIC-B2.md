@@ -67,10 +67,12 @@ Words you don't know are in the [glossary](GLOSSARY.md).
    ready to unplug at the end. It shows the plan again and asks before writing:
    type `y` and press Enter.
 4. When it says `Ejected: you can unplug the drive.`, plug the drive into your
-   player.
-5. On the player, start its import from USB. On a B2 it's
-   **USB Functions > Import USB C**. On the other players, look for the import
-   in the USB menu.
+   player: into **USB C** on a B2, or **USB A** on a B3 or BB1.
+5. On the player, import the music. Choose **Import** or **Browse**, not
+   **Restore**, which is for JB7 backups.
+   - On a B2: **USB Functions > Import USB C**.
+   - On a B3 or BB1: **USB Functions > Browse USB A**, turn the knob to the
+     drive's `b2Export` folder, then press **Next** to start the import.
 
 **It worked if** the album appears on the player under its artist, with the
 tracks in order and their names right. Then add the rest of your albums the same

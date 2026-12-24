@@ -98,7 +98,7 @@ func TestAddToB2(t *testing.T) {
 		targets["03 Venus.wav"] != encode.CDWAV || len(targets) != 3 {
 		t.Errorf("converted %v", targets)
 	}
-	if !strings.Contains(out, "on the Brennan B2, B3, B3+ or BB1: USB Functions > Import USB C.") || strings.Contains(out, "id file") {
+	if !strings.Contains(out, "on the Brennan B2, B3, B3+ or BB1: USB Functions > Import USB C (on a B3 or BB1, with the drive in USB A: USB Functions > Browse USB A") || strings.Contains(out, "id file") {
 		t.Errorf("\n%s", out)
 	}
 	// Added again: nothing to do.

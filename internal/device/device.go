@@ -125,8 +125,10 @@ func B2() Profile {
 		DiscFormat:     " (Disc %d)",
 		MaxName:        175, // Brennan: names "should not exceed 175 characters"
 		MakeMusicDir:   true,
-		Load:           "USB Functions > Import USB C", // Brennan's B2 guide; to check on the BB1 (L-B1)
-		Unconfirmed:    true,
+		// Brennan's "Music Transfer & Backing Up" page; to check on the BB1 (L-B1).
+		Load: "USB Functions > Import USB C (on a B3 or BB1, with the drive in USB A: USB Functions > Browse USB A, " +
+			"choose the drive's b2Export folder, then Next)",
+		Unconfirmed: true,
 	}
 }
 

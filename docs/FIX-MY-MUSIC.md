@@ -10,7 +10,9 @@ This page shows you how to have Brennan Toolkit find those mistakes, album by
 album, with why each one looks wrong. On its own it only reads your files. For
 many of the mistakes it can also propose a fix and, if you say yes, make it for
 you in FLAC, MP3, M4A and AIFF files, with a way to put everything back. Or you fix the tags
-in the program you keep your music in. Either way, you then add the albums again.
+in the program you keep your music in. If your music is in the Music app or
+iTunes, it finds the mistakes, but you fix them in the Music app: it doesn't change
+the Music app's own files. Either way, you then add the albums again.
 You can do it in the Brennan Toolkit app (the **Fix my music** button) or with
 the `brennan fix` command.
 
@@ -36,8 +38,9 @@ Words you don't know are in the [glossary](GLOSSARY.md).
   app or iTunes, or a [tag editor](GLOSSARY.md) such as Mp3tag (Windows, Mac) or
   Kid3 (Mac, Windows, Linux).
 - **To have fixes made for you** (optional): your music as FLAC, MP3, M4A or AIFF files, in
-  a folder you look after yourself (for example a VinylStudio export), not the
-  Music app's or iTunes's folder. Not sure which you have? Just check your music:
+  a folder you look after yourself (for example a VinylStudio export). Music you
+  bought or ripped in the Music app or iTunes doesn't count: it's in the Music
+  app's own folder, so fix those tags in the Music app. Not sure which you have? Just check your music:
   if it can't make fixes there, it says why.
 - **Somewhere for a backup copy** (optional, but a good idea the first time):
   another drive, such as a USB stick or external drive, or a folder outside your
@@ -89,6 +92,9 @@ things:
   the end of the list says why the fixes can't be made (for example
   `3 files can't be changed here: …` for WAV files, or that this is the Music
   app's own folder, or on a JB7 drive). Fix those tags in the program you keep your music in.
+
+Lookups taking too long? Click **Stop**: nothing is changed, and the list keeps
+what was found so far, with the rest marked `Not looked up`.
 
 ### Choose the fixes to make
 
@@ -312,10 +318,13 @@ you've fixed some albums, add those albums to your JB7 again, then
 
 ### Have the fixes made for you
 
-**Is your music in the Music app or iTunes?** Then skip this section: make the
-fixes in the Music app (select the tracks, then **Get Info**). The Music app keeps
+**Is your music in the Music app or iTunes?** If it's in the Music app's own
+folder (the usual case for music bought or ripped there), skip this section and
+make the fixes in the Music app (select the tracks, then **Get Info**): it keeps
 its own copy of the tags, so changing the files behind its back would leave it
-showing the old ones. This section is for FLAC, MP3, M4A and AIFF files in a folder you look
+showing the old ones. If the Music app only plays the files from a folder of
+yours, you can fix them here, then select those tracks in the Music app and
+choose **Get Info** so it shows the new tags. This section is for FLAC, MP3, M4A and AIFF files in a folder you look
 after yourself, such as a VinylStudio export or a folder of downloads. Not sure
 which formats you have? [Check your music library](CHECK-YOUR-LIBRARY.md) lists
 them, or look at the end of the file names (`.flac`, `.mp3`, `.m4a`, `.aif` or `.aiff`).
@@ -420,9 +429,8 @@ Your music file is replaced by a corrected copy, so a few things about the file
 itself (not the music) aren't kept: the dates it was created and last changed (so
 backup and sync programs will see it as changed), and any extended attributes,
 such as coloured Finder tags and Finder comments on a Mac. Its permissions, the
-sound and all the other tags are kept. In an AIFF file, the tags are written in
-its ID3 tag; any older title kept in the file's own `NAME` part is left as it
-was.
+sound and all the other tags are kept. Players, and the copies Brennan Toolkit
+makes for your JB7, use the new tags.
 
 ### Put the changes back
 
@@ -660,12 +668,14 @@ list still shows what was found so far, with the rest marked `Not looked up`,
 and ends `Lookups stopped: you stopped them, so 12 albums weren't looked up.`
 
 **What's kept.** Only the tags a fix names are changed: every other tag (ratings,
-MusicBrainz IDs, sort names, lyrics), the other pictures (an M4A file's pictures
-are all covers, so a new cover replaces them), and the sound itself are copied as
+MusicBrainz IDs, sort names, lyrics), the other pictures (an M4A file keeps only
+cover pictures, so a new cover replaces the old one), and the sound itself are copied as
 they were. The new copy is checked (the sound byte for byte and played
 back the same, the tags read back) before it replaces the file, so a file is never
 left half-changed. An MP3's old ID3v1 tag, which only very old players read, isn't
-updated. On a Mac or Linux, a file with more than one name (a hard link) isn't
+updated. In an AIFF file the tags go in its ID3 tag; an older title kept in the
+file's own `NAME` part is left as it was (ffmpeg, and so your JB7 copies, read
+the ID3 tag over it). On a Mac or Linux, a file with more than one name (a hard link) isn't
 changed, as changing it would part the names. Windows doesn't say, so there it's
 changed and the other name keeps the old copy. Putting a run back makes a new copy
 too: the tags come back byte for byte, the dates don't.

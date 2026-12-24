@@ -527,8 +527,10 @@ too), and cover art from a picture in the album's folder (`cover`,
 `folder` or `front` first; never a back, disc, booklet, inlay or tray picture, nor
 one over 4 MB). `--apply` refuses, before reading anything, a folder on a JB7 drive,
 or the Music app's (or iTunes's) own folder, also when reached through a link.
-Files whose tags can't be written here (not FLAC, MP3, M4A or AIFF, a file that's
-really another kind, copy-protected, or with more than one audio stream) are
+Files whose tags can't be written here (not FLAC, MP3, M4A (`.m4a`, `.mp4`,
+`.m4b`) or AIFF (`.aif`, `.aiff`, `.aifc`, AIFF-C too); an M4A that isn't AAC or
+Apple Lossless; a file that's really another kind; copy-protected; or with more
+than one audio stream) are
 counted with the reason, and their fixes aren't offered. Answers: `y`, `n` (or
 Return), `a` (all the rest), `s` (stop asking); anything else is asked again; then
 a last `[y/N]` before anything is changed. Standard input closing counts as `s`,
@@ -540,8 +542,9 @@ tag gets a 2.3 one); an AIFF's ID3v2 tag, in its `ID3 ` chunk (one is added at
 the end if there's none; `NAME` and other chunks are left alone); or an M4A's
 iTunes items in `moov/udta/meta/ilst` (made if there are none; an M4A's pictures
 have no types, so a new cover replaces all of them). Every other byte is copied,
-except that an M4A whose details come before its sound has its chunk offsets
-moved when they grow. A field's other spellings
+except when an M4A's tags outgrow their padding: then the atoms holding them
+grow (with 2 KB of new padding), and if its details come before its sound, its
+chunk offsets move with it. A field's other spellings
 (`ALBUM ARTIST`, `TXXX:ALBUMARTIST` and the like) are replaced with it, under the
 name the file already used (in an M4A, always the standard iTunes item: a
 numbered `gnre` genre becomes `©gen`, a free-form `ALBUMARTIST` becomes `aART`). A track or disc total (`/12`) is kept. A file whose
@@ -549,7 +552,9 @@ tags can't be rewritten exactly is left as it was, with the reason: data after t
 last tag, unusual padding, an unsynchronised or compressed tag, an ID3 extended
 header or footer, a frame stored compressed or encrypted, several different
 values in a field to set, an AIFF whose size doesn't match the file or with data
-after its last chunk, a fragmented (streamed) MP4, or an M4A field stored in an
+after its last chunk, an AIFF with two ID3 chunks (or an empty one), a fragmented
+(streamed) MP4, an M4A with two sets of iTunes tags or with them outside `udta`,
+an M4A whose chunk offsets would pass 4 GB, or an M4A field stored in an
 unexpected way. A read-only file, a link, a file with more than one name
 (a hard link, on macOS and Linux), and one already as wanted are left as they were
 too, and counted (`Left … as it was`). The new copy keeps the permissions, not the
@@ -574,11 +579,14 @@ folder picture proposed for the album wins over a looked-up cover. A track whose
 length is another's gets the album's tags but not its title, artist or number.
 Releases not sure, none found, or another error for one album are noted under it;
 a service that can't be reached or is busy ends the lookups (`Lookups stopped:`
-after the report), and the rest of the run goes on. A Discogs token it refuses
+after the report), and the rest of the run goes on. Ctrl-C during the lookups
+still prints the report so far (or the JSON, with `lookup_stopped` starting `you
+stopped them`), changes nothing, even with `--apply`, and exits `130`. A Discogs token it refuses
 stops the run with exit `1`. MusicBrainz is asked at most once a
 second, Discogs too; covers (the Cover Art Archive's 500-pixel front, or Discogs's
 main picture) are fetched only with `--apply` (the app fetches them when it checks), at most 4 MB, JPEG or PNG, kept in
-`Fix covers` in the settings folder. JSON `source` is `musicbrainz` or `discogs`
+`Fix covers` in the settings folder (at the next lookup that fetches covers, any
+not used for 30 days are removed). JSON `source` is `musicbrainz` or `discogs`
 for these, and `lookups` lists each album looked up, with `dir`, `result`
 (`found`, `not-sure`, `not-found`, `not-looked-up` or `failed`) and `why`;
 `lookup_stopped` says why lookups stopped, if they did.

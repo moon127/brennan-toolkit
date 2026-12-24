@@ -2,7 +2,7 @@
 package version
 
 // Version is overridden with -ldflags "-X github.com/moon127/brennan-toolkit/internal/version.Version=1.2.3".
-var Version = "0.3.0-dev"
+var Version = "0.3.1-dev"
 
 // Disclaimer is shown in the app and the CLI help: this is a community tool, not Brennan's.
 const Disclaimer = "Unofficial: not made by, endorsed by or affiliated with Brennan."

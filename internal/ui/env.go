@@ -8,8 +8,6 @@ import (
 
 	"fyne.io/fyne/v2"
 
-	"github.com/ncruces/zenity"
-
 	"github.com/moon127/brennan-toolkit/internal/discogs"
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/ffmpeg"
@@ -67,25 +65,6 @@ func DefaultEnv() Env {
 		e.Settings = &st
 	}
 	return e
-}
-
-// pickFolder shows the system's own folder dialog (D28).
-func pickFolder(title, start string) (string, error) {
-	path, err := zenity.SelectFile(folderOptions(title, start)...)
-	if errors.Is(err, zenity.ErrCanceled) {
-		return "", nil
-	}
-	return path, err
-}
-
-// folderOptions are the folder dialog's options: its title, where it starts,
-// and what this system needs (pickerOptions).
-func folderOptions(title, start string) []zenity.Option {
-	opts := append([]zenity.Option{zenity.Title(title), zenity.Directory()}, pickerOptions()...)
-	if start != "" {
-		opts = append(opts, zenity.Filename(start))
-	}
-	return opts
 }
 
 // findTools finds ffmpeg and ffprobe and checks ffprobe runs.

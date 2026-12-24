@@ -192,18 +192,6 @@ func TestRunSomeNotConverted(t *testing.T) {
 	}
 }
 
-// The folder dialog gets its title, folders only, this system's options and,
-// when given, where to start.
-func TestFolderOptions(t *testing.T) {
-	base := 2 + len(pickerOptions())
-	if got := len(folderOptions("t", "")); got != base {
-		t.Errorf("no start: %d options, want %d", got, base)
-	}
-	if got := len(folderOptions("t", "/music")); got != base+1 {
-		t.Errorf("start: %d options, want %d", got, base+1)
-	}
-}
-
 // Thousands of lines and counts reach the window as a few updates, not one
 // each, and the window shows the end of a long report (the whole is kept).
 func TestRunKeepsUp(t *testing.T) {

@@ -505,7 +505,7 @@ func TestAddToShare(t *testing.T) {
 	if !strings.Contains(out.String(), "deletes the player's own copy, then writes this one") {
 		t.Errorf("replace:\n%s", out.String())
 	}
-	if ejected || strings.Contains(out.String(), "Eject") || !strings.Contains(out.String(), "Then, on the Brennan B2, B3, B3+ or BB1: Settings > Maintenance > Scan Disk.") {
+	if ejected || strings.Contains(out.String(), "Eject") || !strings.Contains(out.String(), "Then, on the Brennan B2, B3, B3+ or BB1: Scan Disk, under Settings & Tools > Maintenance (on a B2, under Settings).") {
 		t.Errorf("ejected %v:\n%s", ejected, out.String())
 	}
 }

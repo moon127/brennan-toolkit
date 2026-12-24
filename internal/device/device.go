@@ -158,7 +158,7 @@ func B2() Profile {
 }
 
 // B2Share is the same players written to over the network: the share their
-// NAS mode offers (Settings > Maintenance > Start NAS), "music", holds the
+// NAS mode offers (Settings & Tools > Maintenance > Start NAS), "music", holds the
 // same Artist/Album folders as b2Export/music (L-B5, D75).
 func B2Share() Profile {
 	p := B2()
@@ -167,7 +167,7 @@ func B2Share() Profile {
 	p.MakeMusicDir = false
 	p.MaxDrive, p.MBR = 0, false
 	p.Share = true
-	p.Load = "Settings > Maintenance > Scan Disk"
+	p.Load = "Scan Disk, under Settings & Tools > Maintenance (on a B2, under Settings)"
 	p.Tested, p.Untried = "", "B2, B3, B3+ or BB1" // not yet run on a real share (L-B6)
 	return p
 }

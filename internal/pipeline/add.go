@@ -184,17 +184,19 @@ func driveError(path string, p device.Profile, err error) error {
 			"drive into the %s and start USB Functions > Backup Music; once it has started copying the\n"+
 			"first album, hold Stop. Then try again", path, music, p.Name, p.Name, p.Name)
 	case errors.Is(err, drive.ErrNotShare):
-		return fmt.Errorf("%w.\nOn the %s, turn on NAS mode (Settings > Maintenance > Start NAS), and connect to it, using its\n"+
+		return fmt.Errorf("%w.\nOn the %s, turn on NAS mode (Start NAS, under Settings & Tools > Maintenance;\n"+
+			"on a B2, Settings > Maintenance), and connect to it, using its "+
 			"network address (a BB1 shows it at the bottom left of its display), the name root and the password brennan: on a Mac, in\n"+
 			"Finder choose Go > Connect to Server and enter smb:// then the address, then /music; on Windows, type \\\\ then\n"+
 			"the address, then \\music in File Explorer's address bar; on Linux, in Files choose Other Locations and enter\n"+
 			"smb:// then the address, then /music. Then give the share, such as /Volumes/music on a Mac", err, p.Name)
 	case errors.Is(err, drive.ErrOtherShare):
-		return fmt.Errorf("%w.\nThe %s's share is called music: connect to it (Settings > Maintenance > Start NAS on the player),\n"+
+		return fmt.Errorf("%w.\nThe %s's share is called music: connect to it (Start NAS on the player, under Settings & Tools >\n"+
+			"Maintenance; on a B2, Settings > Maintenance), "+
 			"and choose that. Another computer's share, or a NAS's, isn't written to", err, p.Name)
 	case errors.Is(err, fs.ErrNotExist) && p.Share:
-		return fmt.Errorf("can't find %s: is the %s's music share connected? Turn on its NAS mode (Settings > Maintenance >\n"+
-			"Start NAS), connect to it again, then choose it", path, p.Name)
+		return fmt.Errorf("can't find %s: is the %s's music share connected? Turn on its NAS mode (Start NAS, under Settings &\n"+
+			"Tools > Maintenance; on a B2, Settings > Maintenance), connect to it again, then choose it", path, p.Name)
 	case errors.Is(err, drive.ErrShareFolder):
 		return fmt.Errorf("%w.\nThe %s lists the folders at the top of its share as artists", err, p.Name)
 	case errors.Is(err, drive.ErrIsShare):

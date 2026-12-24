@@ -382,7 +382,8 @@ What's different from the JB7:
 ### Over the network
 
 With `--device b2-share`, `add` writes straight onto the player, through the
-network share its NAS mode offers (*Settings > Maintenance > Start NAS*): an SMB
+network share its NAS mode offers (*Start NAS*, under *Settings & Tools >
+Maintenance*; on a B2, *Settings > Maintenance*): an SMB
 share called `music`, with the name `root` and the password `brennan`. Connect
 to it first (on a Mac, Finder's *Go > Connect to Server*, `smb://ADDRESS/music`),
 then give the share as `DRIVE`:
@@ -411,8 +412,8 @@ named as above. What's different from `--device b2`:
   one it copied from a CD, and yours written in its place: the plan says
   `deletes the player's own copy` beside each.
 - There's nothing to eject: `--eject` is refused, and so is
-  `brennan eject --device b2-share`. Instead, on the player, run *Settings >
-  Maintenance > Scan Disk*: albums appear only after it. `--existing replace`
+  `brennan eject --device b2-share`. Instead, on the player, run *Scan Disk*
+  (under *Settings & Tools > Maintenance*; on a B2, under *Settings*): albums appear only after it. `--existing replace`
   replaces an album on the player itself, so there's no need to delete it first.
 - Free space is the player's, as the share reports it.
 

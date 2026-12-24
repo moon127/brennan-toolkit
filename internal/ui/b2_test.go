@@ -169,7 +169,7 @@ func TestAddForShare(t *testing.T) {
 	m.until(t, "the question", run.Yes.Visible)
 	test.Tap(run.Yes)
 	m.until(t, "the end", run.Close.Visible)
-	if !strings.Contains(run.Text(), "Settings > Maintenance > Scan Disk") || strings.Contains(run.Text(), "Eject") {
+	if !strings.Contains(run.Text(), "Scan Disk, under Settings & Tools > Maintenance") || strings.Contains(run.Text(), "Eject") {
 		t.Errorf("end:\n%s", run.Text())
 	}
 	if _, err := os.Stat(filepath.Join(f.drive, "Moby", "Play", "02 Two.mp3")); err != nil {

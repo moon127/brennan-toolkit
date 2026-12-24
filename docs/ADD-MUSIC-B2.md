@@ -151,11 +151,11 @@ albums are being copied.
   it at the bottom left of its display. On another player, your router's list of
   connected devices shows it.
 
-1. **Turn on the player's NAS mode**: on the player, choose **Settings >
-   Maintenance > Start NAS** (on a B3, **Settings & Tools > Maintenance > Start
-   NAS**). It says `NAS mode started`. Brennan say a B2 or B3 restarts to do
-   this, and you only need to do it once: NAS mode stays on until you choose
-   **Stop NAS** in the same menu.
+1. **Turn on the player's NAS mode**: on the player, choose **Settings & Tools >
+   Maintenance > Start NAS** (on a B2, **Settings > Maintenance > Start NAS**).
+   It says `NAS mode started`. You only need to do it once: NAS mode stays on
+   until you turn it off in the same menu (Brennan say a B2 or B3 restarts to
+   turn it on).
 2. **Connect to it from your computer.**
    - On a Mac: in Finder, choose **Go > Connect to Server**, type `smb://`, the
      player's address and `/music` (such as `smb://192.168.1.50/music`), and
@@ -188,7 +188,8 @@ albums are being copied.
 
    On Windows, give the share as `\\192.168.1.50\music`, or as the letter it was
    given if you mapped it to one.
-4. **On the player, choose Settings > Maintenance > Scan Disk.** The albums appear
+4. **On the player, choose Settings & Tools > Maintenance > Scan Disk** (on a
+   B2, **Scan Disk** is under **Settings**). The albums appear
    only after the scan. Don't start one while albums are still being added.
 
 **It worked if** the album appears on the player under its artist after the

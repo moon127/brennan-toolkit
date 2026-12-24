@@ -246,6 +246,13 @@ func openShare(path, abs string, p device.Profile) (*Drive, error) {
 	return &Drive{Root: abs, Music: abs, Format: format, Free: free, Profile: p, run: rand.Text()[:8], stillShare: still}, nil
 }
 
+// OnPlayerShare: path is on a network share called music, as a B2-family
+// player's is in NAS mode (a NAS's share of that name looks the same).
+func OnPlayerShare(path string) bool {
+	name, err := share(path)
+	return err == nil && strings.EqualFold(name, PlayerShare)
+}
+
 // PlayerShare is the name of the share the B2-family players offer in NAS
 // mode (D74).
 const PlayerShare = "music"

@@ -314,7 +314,7 @@ func undoRun(ctx context.Context, which string, yes bool, ffmpeg string, stdin i
 		say("The run of %s in %s has been put back already.\n", runTime(l), l.Root)
 		return nil
 	}
-	if d := pipeline.PlayerDrive(l.Root); d != "" {
+	if d := pipeline.USBPlayerDrive(l.Root); d != "" {
 		return fmt.Errorf("%s is on %s, and fix doesn't change the tags there", l.Root, d)
 	}
 	files := 0

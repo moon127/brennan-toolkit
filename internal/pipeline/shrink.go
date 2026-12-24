@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/moon127/brennan-toolkit/internal/drive"
 	"github.com/moon127/brennan-toolkit/internal/encode"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/shrink"
@@ -22,14 +23,14 @@ type ShrinkConverter interface {
 	Check(ctx context.Context, targets []encode.Target) error
 }
 
-// OnJB7: the path is inside a player's drive's music (a JB7's hardfi folder,
-// or a B2, B3, B3+ or BB1's b2Export), or is a drive holding a JB7's (as a scan
-// would find it).
-func OnJB7(p string) bool { return PlayerDrive(p) != "" }
+// ShareTerm is how PlayerDrive names a player's network share: a NAS's share
+// called music can't be told from it, so it says so.
+const ShareTerm = "a network share called music, as a B2, B3, B3+ or BB1 offers (a NAS's share of that name looks the same)"
 
-// PlayerDrive names the drive the path is on, as OnJB7 finds it ("a JB7
-// drive"), or "".
-func PlayerDrive(p string) string {
+// USBPlayerDrive is PlayerDrive without the network share: putting fixes
+// back is allowed there, as runs made before the share was refused can't
+// harm the player's library by being undone.
+func USBPlayerDrive(p string) string {
 	if p == "" {
 		return ""
 	}
@@ -41,6 +42,29 @@ func PlayerDrive(p string) string {
 	}
 	if filepath.Clean(library.Root(p)) != filepath.Clean(p) {
 		return "a JB7 drive"
+	}
+	return ""
+}
+
+// onPlayerShare is drive.OnPlayerShare, replaceable in tests.
+var onPlayerShare = drive.OnPlayerShare
+
+// OnJB7: the path is inside a player's drive's music (a JB7's hardfi folder,
+// or a B2, B3, B3+ or BB1's b2Export), or is a drive holding a JB7's (as a scan
+// would find it).
+func OnJB7(p string) bool { return PlayerDrive(p) != "" }
+
+// PlayerDrive names the drive the path is on, as OnJB7 finds it ("a JB7
+// drive"), or "".
+func PlayerDrive(p string) string {
+	if d := USBPlayerDrive(p); d != "" || p == "" {
+		return d
+	}
+	if real, err := filepath.EvalSymlinks(p); err == nil {
+		p = real // a link to a drive's folder is judged by where it leads
+	}
+	if onPlayerShare(p) { // the player's own library, over the network (D75)
+		return ShareTerm
 	}
 	return ""
 }
@@ -59,8 +83,9 @@ func throughPlayer(p string) string {
 	return ""
 }
 
-// JB7Albums refuses a scan that found albums in a JB7 drive's hardfi folder:
-// a drive whose top folder holds other things too is scanned as it is.
+// JB7Albums refuses a scan that found albums in a JB7 drive's hardfi folder
+// (a drive whose top folder holds other things too is scanned as it is), a
+// B2-family drive's b2Export, or a player's network share mounted inside it.
 func JB7Albums(albums []*library.Album, advice string) error {
 	for _, a := range albums {
 		dir := a.Dir
@@ -69,6 +94,9 @@ func JB7Albums(albums []*library.Album, advice string) error {
 		}
 		if d := throughPlayer(dir); d != "" {
 			return fmt.Errorf("%s is on %s. %s", a.Dir, d, advice)
+		}
+		if onPlayerShare(dir) { // the player's share mounted inside the folder scanned
+			return fmt.Errorf("%s is on %s. %s", a.Dir, ShareTerm, advice)
 		}
 	}
 	return nil

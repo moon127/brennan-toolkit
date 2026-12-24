@@ -15,6 +15,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
 	"github.com/moon127/brennan-toolkit/internal/probe"
+	"github.com/moon127/brennan-toolkit/internal/shrink"
 )
 
 // fakeDrive is a drive with a JB7-made music folder, and Env faked around it.
@@ -522,6 +523,34 @@ func TestPlayerDrive(t *testing.T) {
 			t.Errorf("%s: %q", path, got)
 		}
 	}
+	// The player's music share, over the network: its own library.
+	share := filepath.Join(root, "Volumes", "music")
+	old := onPlayerShare
+	t.Cleanup(func() { onPlayerShare = old })
+	onPlayerShare = func(p string) bool { return Within(p, share) }
+	if got := PlayerDrive(filepath.Join(share, "Dido")); got != ShareTerm || USBPlayerDrive(share) != "" {
+		t.Errorf("share: %q", got)
+	}
+	if err := RefuseFix(&library.Library{Root: share, Albums: []*library.Album{{Dir: filepath.Join(share, "Dido", "No Angel")}}}); err == nil ||
+		!strings.Contains(err.Error(), "network share called music") {
+		t.Errorf("fix's scan: %v", err)
+	}
+	if err := CheckShrink(shrink.Options{Root: share}, Terms{}); err == nil || !strings.Contains(err.Error(), "network share") {
+		t.Errorf("shrink: %v", err)
+	}
+	if _, err := CheckFix(share, ""); err == nil || !strings.Contains(err.Error(), "network share") {
+		t.Errorf("fix: %v", err)
+	}
+	// Mounted inside a folder of the computer's: each album is judged.
+	in := &library.Album{Dir: filepath.Join(share, "Dido", "No Angel")}
+	local := &library.Album{Dir: filepath.Join(root, "Music", "Moby", "Play")}
+	if err := JB7Albums([]*library.Album{local, in}, "advice"); err == nil || !strings.Contains(err.Error(), "looks the same). advice") {
+		t.Errorf("mounted inside: %v", err)
+	}
+	if err := JB7Albums([]*library.Album{local}, "advice"); err != nil {
+		t.Errorf("local: %v", err)
+	}
+	onPlayerShare = old
 	a := &library.Album{Dir: filepath.Join(root, "b2Export", "music", "Dido", "No Angel")}
 	if err := JB7Albums([]*library.Album{a}, "advice"); err == nil || !strings.Contains(err.Error(), "B2, B3, B3+ or BB1 drive. advice") {
 		t.Errorf("%v", err)

@@ -359,3 +359,16 @@ func TestUnfinishedName(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestOnPlayerShare(t *testing.T) {
+	for name, want := range map[string]bool{"music": true, "Music": true, "Media": false, "": false} {
+		fakeShare(t, name, nil)
+		if OnPlayerShare("/x") != want {
+			t.Errorf("%q", name)
+		}
+	}
+	fakeShare(t, "music", errors.New("gone"))
+	if OnPlayerShare("/x") {
+		t.Error("an error read as the share")
+	}
+}

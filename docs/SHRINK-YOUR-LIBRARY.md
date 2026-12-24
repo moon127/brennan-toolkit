@@ -349,6 +349,10 @@ and keep everything together (on Windows, extract the whole zip), or click
 - **"is on a JB7 drive"**: shrink is only for the music on your computer. To make
   albums on a JB7 drive smaller, add them again from your computer with
   `brennan add --as mp3 --existing replace` ([Add albums](ADD-MUSIC.md)).
+- **"is on a network share called music"**: that's how a B2, B3, B3+ or BB1
+  shares its own music over your network, and shrink leaves a player's music
+  alone. A NAS's share called `music` looks the same, so it's refused too: shrink
+  the music on a share of another name, or on the computer itself.
 - **"its copy would take its name"**: an Apple Lossless `.m4a` converted to AAC
   would also be an `.m4a`. Use `--out` to put the copies in another folder. (With
   `--delete-originals`, the AAC copy would replace your Apple Lossless file, which

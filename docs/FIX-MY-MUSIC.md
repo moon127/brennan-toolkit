@@ -91,7 +91,7 @@ things:
 - **Done**: there's nothing it can change here. Either nothing looks wrong, or
   the end of the list says why the fixes can't be made (for example
   `3 files can't be changed here: …` for WAV files, or that this is the Music
-  app's own folder, or on a JB7 drive). Fix those tags in the program you keep your music in.
+  app's own folder, or on a player's drive or network share). Fix those tags in the program you keep your music in.
 
 Lookups taking too long? Click **Stop**: nothing is changed, and the list keeps
 what was found so far, with the rest marked `Not looked up`.
@@ -133,7 +133,7 @@ to change.
 Click **Make the changes…**. A box says how many files will change and where the
 backup copies go. Click **Make the changes** to go ahead, or **Not now** to go
 back to your ticks. If the backup folder can't be used (it's inside your music
-folder, or on a JB7 drive, or can't be made), it says why first: click **Back**,
+folder, or on a player's drive or network share, or can't be made), it says why first: click **Back**,
 choose another backup folder, then **Review the fixes**. Your ticks are kept.
 
 Each file is listed if it can't be changed, and at the end:
@@ -427,8 +427,12 @@ without copying), it won't notice the changes made here. Fix them in the Music
 app instead, or after fixing them here, select the tracks there and choose
 **Get Info** so it reads them again.
 
-A folder on a JB7 drive isn't changed at all: fix the tags on your computer, then
-add the albums again.
+A folder on a JB7 drive, or on a B2, B3, B3+ or BB1 (a USB drive for one, or
+the player's own music over your network), isn't changed at all: fix the tags on
+your computer, then add the albums again. A NAS's share called `music` can't
+be told from a player's, so it's refused too: fix the music on a share of another
+name, or on the computer itself. Putting back an earlier run is still allowed on
+a network share.
 
 Your music file is replaced by a corrected copy, so a few things about the file
 itself (not the music) aren't kept: the dates it was created and last changed (so

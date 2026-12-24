@@ -437,7 +437,9 @@ folders under `--out` (made as needed). A copy whose name would be its original'
 (Apple Lossless `.m4a` to AAC) is left out, unless `--delete-originals` is given:
 then the checked copy is renamed over the original. FOLDER and `--out` are refused
 on a player's drive (a path through a `hardfi` or `b2Export` folder, after
-following links, or a drive whose scan would go into a `hardfi` folder), and so
+following links, or a drive whose scan would go into a `hardfi` folder) or on a
+network share called `music` (a B2, B3, B3+ or BB1's own library, in NAS mode; a
+NAS's share of that name is refused too), and so
 is a scan that finds any album in a `hardfi` or `b2Export` folder.
 
 **Converting.** As many tracks at once as the computer has processors. Each copy
@@ -494,7 +496,7 @@ keeps it; if `add` wouldn't use the file (see *The `id` file*, and a folder of
 several discs), `idfile` says why. There's no `--json` output yet.
 A folder holding several discs is left alone, since each disc needs its own
 `id` file on the JB7: `add --id-files musicbrainz` makes those. A FOLDER on a
-JB7 drive is refused, as for `shrink`. The file is new, never written over one:
+player's drive, or on a network share called `music`, is refused, as for `shrink`. The file is new, never written over one:
 `Artist / Album`, year, genre, then a line per track, in the JB7's format (see
 *The `id` file* under `add`).
 
@@ -635,7 +637,7 @@ disagreeing tags from the most common value, track and disc numbers and titles f
 file and folder names (and, for an album with no tags at all, its artist and title
 too), and cover art from a picture in the album's folder (`cover`,
 `folder` or `front` first; never a back, disc, booklet, inlay or tray picture, nor
-one over 4 MB). `--apply` refuses, before reading anything, a folder on a player's drive (a JB7's or a B2, B3, B3+ or BB1's),
+one over 4 MB). `--apply` refuses, before reading anything, a folder on a player's drive (a JB7's or a B2, B3, B3+ or BB1's) or on a network share called `music` (a B2, B3, B3+ or BB1's in NAS mode),
 or the Music app's (or iTunes's) own folder, also when reached through a link.
 Files whose tags can't be written here (not FLAC, MP3, M4A (`.m4a`, `.mp4`,
 `.m4b`) or AIFF (`.aif`, `.aiff`, `.aifc`, AIFF-C too); an M4A that isn't AAC or

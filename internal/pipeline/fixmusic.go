@@ -456,7 +456,7 @@ func (n notPutBack) Is(target error) bool { return target == ErrNotFixed }
 // UndoFixes puts the run l back, saying any file it can't. It's an error if
 // any couldn't be.
 func UndoFixes(ctx context.Context, l *fix.Log, r FixRun, say func(string, ...any)) error {
-	if d := PlayerDrive(l.Root); d != "" {
+	if d := USBPlayerDrive(l.Root); d != "" {
 		return fmt.Errorf("%s is on %s, and fixes aren't put back there", l.Root, d)
 	}
 	ap := fix.Applier{Writer: r.Writer, Probe: r.Probe, LogDir: r.LogDir, Root: l.Root}

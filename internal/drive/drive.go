@@ -600,8 +600,11 @@ func (d *Drive) Anchor() string {
 // unfinished is the Unfinished folder's name here: hidden on a player's network
 // share, whose top folders the player lists as artists when it scans.
 func (d *Drive) unfinished() string {
-	if d.Profile.Share {
+	switch {
+	case d.Profile.Share && d.run != "":
 		return "." + Unfinished + " " + d.run
+	case d.Profile.Share: // never a trailing space: Windows drops it
+		return "." + Unfinished
 	}
 	return Unfinished
 }

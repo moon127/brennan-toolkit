@@ -343,3 +343,19 @@ func TestShareStaleAndClean(t *testing.T) {
 		t.Errorf("the player's album was tidied: %q", got)
 	}
 }
+
+// A share's Drive made without a run's code (as callers' tests make one) has
+// no trailing space in its unfinished folder's name, which Windows drops.
+func TestUnfinishedName(t *testing.T) {
+	d := &Drive{Profile: device.B2Share()}
+	if got := d.unfinished(); got != ".Brennan Toolkit unfinished album" {
+		t.Errorf("%q", got)
+	}
+	d.run = "ABCDEFGH"
+	if got := d.unfinished(); got != ".Brennan Toolkit unfinished album ABCDEFGH" {
+		t.Errorf("%q", got)
+	}
+	if got := (&Drive{Profile: device.B2()}).unfinished(); got != Unfinished {
+		t.Errorf("%q", got)
+	}
+}

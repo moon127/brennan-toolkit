@@ -556,3 +556,31 @@ func TestMakeBestFLACPlayer(t *testing.T) {
 		t.Errorf("converts %v", conv)
 	}
 }
+
+// A disc's own folder picture comes before the album's; a picture that can't
+// be read is passed over.
+func TestCoverForADisc(t *testing.T) {
+	dir := t.TempDir()
+	jpeg := []byte{0xff, 0xd8, 0xff, 0xe0}
+	for name, b := range map[string][]byte{"CD1/folder.jpg": jpeg, "cover.jpg": jpeg} {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one, two := mp3("01 A.mp3", "A", 1), mp3("01 B.mp3", "B", 1)
+	one.Path, one.Disc = filepath.Join(dir, "CD1", "01 A.mp3"), 1
+	two.Path, two.Disc = filepath.Join(dir, "CD2", "01 B.mp3"), 2
+	a := &library.Album{Dir: dir, Artist: "Moby", Title: "Play", Tracks: []*library.Track{one, two}}
+	plan := Make([]*library.Album{a}, device.B2(), Options{})
+	if len(plan.Items) != 2 || plan.Items[0].Album.Cover.Source != filepath.Join(dir, "CD1", "folder.jpg") ||
+		plan.Items[1].Album.Cover.Source != filepath.Join(dir, "cover.jpg") || plan.Items[1].Album.Cover.Name != "cover.jpg" {
+		t.Errorf("%+v", plan.Items)
+	}
+	if isJPEG(filepath.Join(dir, "none.jpg")) {
+		t.Error("a missing file read as a JPEG")
+	}
+}

@@ -247,6 +247,9 @@ type Album struct {
 	Dir   string // the folder's name, in the music folder
 	Info  []byte // the profile's info file (a JB7 "id" file); nil for none
 	Files []File // in play order
+	// Cover, if its Source is set, is the album's picture, written after the
+	// tracks (the profile's Cover).
+	Cover File
 	// Match is the info file it would have, never written: when Info is nil
 	// (the player can't read one written from here), it still tells the same
 	// album on the drive from another (D55).
@@ -262,7 +265,7 @@ type File struct {
 
 // Size is the album's total bytes.
 func (a Album) Size() int64 {
-	n := int64(len(a.Info))
+	n := int64(len(a.Info)) + a.Cover.Size
 	for _, f := range a.Files {
 		n += f.Size
 	}
@@ -500,6 +503,15 @@ func (d *Drive) write(ctx context.Context, dir string, a Album, opt Options) err
 			case <-time.After(opt.Pause):
 			}
 		}
+	}
+	if a.Cover.Source != "" && d.Profile.Cover != "" { // never for a player that shows none (the JB7)
+		if err := checkName(a.Cover.Name); err != nil {
+			return err
+		}
+		if err := copyFile(ctx, dir, a.Cover); err != nil {
+			return err
+		}
+		want[a.Cover.Name] = true
 	}
 	return tidy(dir, want)
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/moon127/brennan-toolkit/internal/layout"
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/musicbrainz"
+	"github.com/moon127/brennan-toolkit/internal/tagwrite"
 	"github.com/moon127/brennan-toolkit/internal/transfer"
 )
 
@@ -571,12 +572,31 @@ func (p *preparing) discard() {
 // nothing to convert comes back as it is, with no folder. On an error, nothing
 // is left behind.
 func convert(ctx context.Context, say func(string, ...any), conv Converter, it transfer.Item) (drive.Album, string, error) {
-	if len(it.Convert) == 0 {
+	var art []byte // the cover from a track's tags, for a player that shows one
+	for _, t := range it.CoverFrom {
+		if art = tagwrite.CoverJPEG(t); len(art) > 0 && len(art) <= library.MaxFolderImage {
+			break
+		}
+		art = nil
+	}
+	if len(it.Convert) == 0 && art == nil {
 		return it.Album, "", nil
 	}
 	stage, err := Env.Staging()
 	if err != nil {
 		return drive.Album{}, "", fmt.Errorf("can't make a folder to convert in: %w", err)
+	}
+	album := it.Album
+	if art != nil {
+		path := filepath.Join(stage, "cover.jpg")
+		if err := os.WriteFile(path, art, 0o600); err == nil {
+			album.Cover = drive.File{Source: path, Name: it.Album.Cover.Name, Size: int64(len(art))}
+		} else { // the album goes without its cover, rather than not at all
+			say("  no cover: it can't be kept in %s: %v\n", stage, err)
+		}
+	}
+	if len(it.Convert) == 0 {
+		return album, stage, nil
 	}
 	var need int64
 	for _, c := range it.Convert {
@@ -603,7 +623,6 @@ func convert(ctx context.Context, say func(string, ...any), conv Converter, it t
 		_ = os.RemoveAll(stage)
 		return drive.Album{}, "", err
 	}
-	album := it.Album
 	album.Files = slices.Clone(it.Album.Files)
 	for i, c := range it.Convert {
 		album.Files[c.File].Source = jobs[i].Out

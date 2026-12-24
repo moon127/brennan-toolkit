@@ -245,6 +245,7 @@ type tagSet interface {
 	add(f Field, value string)
 	removeCovers() []item
 	covers() [][]byte
+	jpeg(cover []byte) []byte // a cover's picture, if it says it's a JPEG
 	addPicture(p picture) []byte
 	restore(it item) error
 	removePicture(data []byte) bool
@@ -885,3 +886,31 @@ func Writable(path string) error {
 	_, err := writable(path)
 	return err
 }
+
+// CoverJPEG is the front cover kept in a file's tags (FLAC, MP3, M4A or
+// AIFF) as a JPEG's bytes, or nil if it has none, it isn't a JPEG (by the
+// type its tags give, and its first bytes), or the tags can't be read here.
+func CoverJPEG(path string) []byte {
+	ts, _, _, err := open(path)
+	if err != nil {
+		return nil
+	}
+	for _, c := range ts.covers() {
+		if b := ts.jpeg(c); bytes.HasPrefix(b, jpegStart) {
+			return b
+		}
+	}
+	return nil
+}
+
+// isJPEGType: a picture's MIME type, or iTunes-style name, is a JPEG's.
+func isJPEGType(mime string) bool {
+	switch strings.ToLower(mime) {
+	case "image/jpeg", "image/jpg", "jpg", "jpeg":
+		return true
+	}
+	return false
+}
+
+// jpegStart is how a JPEG file begins.
+var jpegStart = []byte{0xff, 0xd8, 0xff}

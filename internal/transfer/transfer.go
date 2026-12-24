@@ -11,6 +11,7 @@ package transfer
 import (
 	"cmp"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -132,6 +133,10 @@ type Item struct {
 	Part library.Part
 	// KeptInfo: Album.Info is the album's own info file, kept as it is (ID-2).
 	KeptInfo bool
+	// CoverFrom are the tracks whose own cover may become Album.Cover (the
+	// first that's a JPEG), when the profile writes one and no picture in the
+	// album's folder will do.
+	CoverFrom []string
 }
 
 // Convert is one file converted on the way.
@@ -195,6 +200,9 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 			in, kept := info(a, part, len(parts), p, opt)
 			it := Item{Source: a, Disc: part.Disc, Album: drive.Album{Dir: dir, Info: in, Files: fs}, Convert: conv,
 				Part: part, KeptInfo: kept}
+			if p.Cover != "" {
+				it.Album.Cover, it.CoverFrom = cover(a, part, p.Cover)
+			}
 			if i == 0 {
 				it.Left = left
 			}
@@ -202,6 +210,50 @@ func Make(albums []*library.Album, p device.Profile, opt Options) Plan {
 		}
 	}
 	return plan
+}
+
+// cover finds the picture for a part's folder on a player that shows one
+// (Profile.Cover): a JPEG in the part's own folder (a disc's), else in the
+// album's, named as a cover ideally (library.FolderImages); or else a track
+// whose tags hold one. Our ffmpeg makes no pictures, so a PNG isn't used.
+func cover(a *library.Album, part library.Part, name string) (drive.File, []string) {
+	dirs := []string{a.Dir}
+	if len(part.Tracks) > 0 {
+		if d := filepath.Dir(part.Tracks[0].Path); d != a.Dir {
+			dirs = []string{d, a.Dir}
+		}
+	}
+	for _, dir := range dirs {
+		for _, img := range library.FolderImages(dir) {
+			path := filepath.Join(dir, img)
+			// A plain file (not a link to a big scan, nor a pipe), within the limit.
+			if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() && st.Size() <= library.MaxFolderImage && isJPEG(path) {
+				return drive.File{Source: path, Name: name, Size: st.Size()}, nil
+			}
+		}
+	}
+	var from []string
+	for _, t := range part.Tracks {
+		if t.Info.HasCover {
+			from = append(from, t.Path)
+		}
+	}
+	if from == nil {
+		return drive.File{}, nil
+	}
+	return drive.File{Name: name}, from // its Source once it's taken out
+}
+
+// isJPEG: the file starts as a JPEG does.
+func isJPEG(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	b := make([]byte, 3)
+	_, err = io.ReadFull(f, b)
+	return err == nil && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff
 }
 
 // leaveOut splits off the tracks that can't be added in any form: copy-

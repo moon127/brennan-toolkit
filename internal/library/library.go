@@ -750,3 +750,46 @@ func leadingDigits(s string) string {
 	}
 	return s[:i]
 }
+
+// FolderImages names the album pictures in dir, best first: cover, folder or
+// front, then any other picture that isn't named as another part of the art
+// (a back, disc or booklet), nor bigger than MaxFolderImage.
+func FolderImages(dir string) []string {
+	entries, _ := os.ReadDir(dir)
+	var found []string
+	for _, e := range entries {
+		switch strings.ToLower(filepath.Ext(e.Name())) {
+		case ".jpg", ".jpeg", ".png":
+			info, err := e.Info()
+			if e.IsDir() || strings.HasPrefix(e.Name(), ".") || err != nil || info.Size() > MaxFolderImage || notFront(e.Name()) {
+				continue
+			}
+			found = append(found, e.Name())
+		}
+	}
+	rank := func(f string) int {
+		for i, name := range []string{"cover", "folder", "front"} {
+			if strings.EqualFold(strings.TrimSuffix(f, filepath.Ext(f)), name) {
+				return i
+			}
+		}
+		return 3
+	}
+	slices.SortStableFunc(found, func(a, b string) int { return rank(a) - rank(b) })
+	return found
+}
+
+// MaxFolderImage is the biggest album picture used: a bigger one is a scan,
+// too big to copy into each track, or for a player to show.
+const MaxFolderImage = 4 << 20
+
+// notFront: a picture's name says it's another part of the album's art.
+func notFront(name string) bool {
+	n := strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
+	for _, w := range []string{"back", "cd", "disc", "disk", "booklet", "inside", "inlay", "tray", "rear", "label", "spine", "insert"} {
+		if strings.Contains(n, w) {
+			return true
+		}
+	}
+	return false
+}

@@ -330,6 +330,44 @@ func (t *id3Tags) covers() [][]byte {
 	return out
 }
 
+// jpeg is a picture frame's data, if its format is a JPEG's (and the frame is
+// stored plainly).
+func (t *id3Tags) jpeg(fr []byte) []byte {
+	h := t.hdr()
+	if t.apicType(fr) < 0 {
+		return nil
+	}
+	body := fr[h:]
+	if t.ver == 2 { // encoding, a 3-letter format, the type, a description
+		if len(body) < 5 || !strings.EqualFold(string(body[1:4]), "JPG") {
+			return nil
+		}
+		return afterText(body[0], body[5:])
+	}
+	i := bytes.IndexByte(body[1:], 0) // the MIME type ends with a NUL
+	if !isJPEGType(string(body[1 : 1+i])) {
+		return nil
+	}
+	return afterText(body[0], body[2+i+1:])
+}
+
+// afterText is what follows a NUL-ended text in encoding enc (two NULs, on a
+// two-byte boundary, for UTF-16), or nil if it doesn't end.
+func afterText(enc byte, b []byte) []byte {
+	if enc == 1 || enc == 2 {
+		for i := 0; i+1 < len(b); i += 2 {
+			if b[i] == 0 && b[i+1] == 0 {
+				return b[i+2:]
+			}
+		}
+		return nil
+	}
+	if i := bytes.IndexByte(b, 0); i >= 0 {
+		return b[i+1:]
+	}
+	return nil
+}
+
 func (t *id3Tags) addPicture(p picture) []byte {
 	body := append([]byte{0}, p.mime...)
 	body = append(body, 0)

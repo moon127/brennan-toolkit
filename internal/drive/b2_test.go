@@ -333,3 +333,26 @@ func TestB2MakeFails(t *testing.T) {
 		t.Error("wrote into a read-only folder")
 	}
 }
+
+// A cover goes only to a player that shows one: never into a JB7's album.
+func TestCoverOnlyWhereShown(t *testing.T) {
+	for _, p := range []device.Profile{device.JB7(), device.B2()} {
+		music := t.TempDir()
+		d := &Drive{Root: music, Music: music, Profile: p}
+		files := source(t, "01 Hunter.mp3")
+		a := Album{Dir: "Dido   No Angel", Files: files, Cover: File{Source: files[0].Source, Name: "cover.jpg", Size: files[0].Size}}
+		if p.Nested {
+			a.Dir = "Dido/No Angel"
+		}
+		if _, err := d.WriteAlbum(context.Background(), a, Options{}); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"01 Hunter.mp3"}
+		if p.Cover != "" {
+			want = append(want, "cover.jpg")
+		}
+		if got := names(t, filepath.Join(music, filepath.FromSlash(a.Dir))); !slices.Equal(got, want) {
+			t.Errorf("%s: %q", p.ID, got)
+		}
+	}
+}

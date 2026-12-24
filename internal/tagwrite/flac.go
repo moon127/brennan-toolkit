@@ -198,6 +198,30 @@ func (t *flacTags) covers() [][]byte {
 	return out
 }
 
+// jpeg is a PICTURE block's data, if its MIME type is a JPEG's.
+func (t *flacTags) jpeg(c []byte) []byte {
+	field := func(at int) (int, bool) { // a length at at, and where its bytes end
+		if at+4 > len(c) {
+			return 0, false
+		}
+		end := at + 4 + int(binary.BigEndian.Uint32(c[at:]))
+		return end, end <= len(c) && end >= at+4
+	}
+	mimeEnd, ok := field(4)
+	if !ok || !isJPEGType(string(c[8:mimeEnd])) {
+		return nil
+	}
+	descEnd, ok := field(mimeEnd)
+	if !ok {
+		return nil
+	}
+	dataEnd, ok := field(descEnd + 16)
+	if !ok {
+		return nil
+	}
+	return c[descEnd+20 : dataEnd]
+}
+
 func (t *flacTags) addPicture(p picture) []byte {
 	var b bytes.Buffer
 	w := func(v uint32) { _ = binary.Write(&b, binary.BigEndian, v) }

@@ -180,6 +180,7 @@ artist and one inside it for the album:
 
 ```
 b2Export/music/Dido/No Angel/01 Here With Me.flac
+b2Export/music/Dido/No Angel/cover.jpg
 b2Export/music/Various Artists/Now 1/01 Dido - White Flag.mp3
 b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
 ```
@@ -187,10 +188,21 @@ b2Export/music/The Beatles/The Beatles (Disc 2)/01 Birthday.flac
 - A compilation goes under `Various Artists`, and each track's name carries its
   artist, as the player reads names, not tags.
 - Each disc of a multi-disc album gets its own folder.
-- Tracks are numbered 01, 02 and so on in play order, even where the tags skip
-  a number (001 on for a disc of 100 tracks or more).
-- Names are kept to 175 characters, Brennan's limit. Characters a FAT drive
-  can't hold (such as `/`, `?` and `:`) are left out; accents and `_` are kept.
+- `cover.jpg` is the album's cover, for the player to show. It's copied as it
+  is, not resized. Brennan Toolkit uses:
+  - a JPEG picture in the album's folder (for an album split into disc
+    folders, the disc's folder first). One named `cover`, `folder` or `front`
+    (any case) comes first; any other JPEG comes next. Pictures whose name
+    contains a word such as back, CD, disc, booklet, inlay or tray are skipped,
+    and so is any picture over 4 MB;
+  - or else the picture built into the tracks (the one your music app shows):
+    the first track whose picture is a JPEG of 4 MB or less, in a FLAC, MP3,
+    M4A or AIFF file.
+
+  A picture counts as a JPEG by what's inside it, whatever its name ends in, so
+  an album whose only picture is a PNG gets no `cover.jpg`. To give it one, save
+  the picture as a JPEG named `cover.jpg` in the album's folder, then follow
+  [Change an album that's already on the player](#change-an-album-thats-already-on-the-player).
 - Brennan Toolkit makes the `b2Export` and `music` folders when it writes the
   first album.
 - A `--suffix` is added to the album's folder name, so the player shows it as

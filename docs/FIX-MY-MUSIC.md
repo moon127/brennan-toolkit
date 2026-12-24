@@ -590,11 +590,12 @@ tried: the first that fits is used, or, if none does, the closest.
 
 **Vinyl rips.** A rip's tracks start and end where the rip split them, so their
 lengths rarely match a release's. When the best release has the same title,
-artist and number of tracks, but the lengths don't all match, its fixes are
+artist and number of tracks, but not enough track lengths match (or the release
+doesn't list them), its fixes are
 still listed for you to check: the list says `Found on MusicBrainz, but not
 sure it's this one, so check its fixes before making them`, and each fix ends
 `it may not be this album, so check each change`. A track whose length doesn't
-match keeps its own title and number; it can still get the album's year, genre
+match keeps its own title, artist and number; it can still get the album's year, genre
 and cover. Check the year above all: another pressing's can differ. With
 `--yes` these are left out, and the run says how many. In the app they're
 ticked one by one: the box that ticks a whole kind of fix leaves them out.

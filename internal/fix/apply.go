@@ -30,7 +30,7 @@ type FileChange struct {
 }
 
 // changedSince is why a file whose tags changed after the check is left.
-const changedSince = "its tags have changed since they were checked: check again"
+const changedSince = "the tags have changed since they were checked, so check again"
 
 // Status is what happened to a file in a run.
 type Status string

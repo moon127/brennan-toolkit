@@ -95,9 +95,8 @@ terminal, or add one with your desktop's menu editor.
 ## Use the `brennan` command in a terminal
 
 Only the command-line pages need this: the app works without it. Some things,
-such as [checking your library](CHECK-YOUR-LIBRARY.md) and
-[finding mistakes in your tags](FIX-MY-MUSIC.md), are done with the `brennan`
-command for now. Set it up once, so typing `brennan` works in any terminal
+such as [checking your library](CHECK-YOUR-LIBRARY.md), are done with the
+`brennan` command for now. Set it up once, so typing `brennan` works in any terminal
 window:
 
 - **Mac:** open **Terminal** (in Applications → Utilities) and paste this, then

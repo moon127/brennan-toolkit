@@ -39,7 +39,8 @@ var lookupEnv = struct {
 		switch {
 		case token == "":
 			return nil, errors.New("looking up on Discogs needs your Discogs personal access token " +
-				"(make one at discogs.com/settings/developers), in the " + discogsTokenVar + " environment variable")
+				"(make one at discogs.com/settings/developers), in the " + discogsTokenVar + " environment variable, " +
+				"or saved in the app (Fix my music, Look albums up online)")
 		case !settings.ValidToken(token):
 			return nil, fmt.Errorf("the Discogs token in %s isn't one: a token is only letters and digits (no quotes or spaces)", from)
 		}

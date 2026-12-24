@@ -44,9 +44,10 @@ Open Brennan Toolkit and click **Fix my music**. The screen has three parts:
 
 1. **Your music**: click **Choose…** and pick your music folder (or one album's
    or one artist's folder, to try it out).
-2. **Look albums up online**: leave it at **No: just check the tags** the first
-   time. Looking up asks MusicBrainz or Discogs about each album with a problem,
-   which takes a few seconds an album
+2. **Look albums up online**: leave it at **No: just check the tags
+   (recommended)** the first time. Looking up asks MusicBrainz or Discogs about
+   each album with a problem that has FLAC or MP3 files, which takes up to about
+   7 seconds an album (the app fetches looked-up cover art then too)
    ([Advanced](#advanced)). For Discogs, paste your Discogs token into the box
    that appears.
 3. **Backup**: click **Choose…** and pick a new, empty folder on another drive
@@ -60,19 +61,24 @@ it proposes, as in [Read the list](#read-the-list). Nothing has been changed yet
 
 - **Review the fixes** at the bottom right: there are fixes it can make. Click
   it to choose which.
-- **Done**: there's nothing it can change here. The end of the list says why
-  (for example, the files are M4A, or this is the Music app's own folder). Fix
-  the tags in the program you keep your music in.
+- **Done**: there's nothing it can change here. Either nothing looks wrong, or
+  the end of the list says why the fixes can't be made (for example
+  `3 files can't be changed here: …` for M4A files, or that this is the Music
+  app's own folder). Fix those tags in the program you keep your music in.
 
 ### Choose the fixes to make
 
 ![The review: a whole kind of fix ticked at once, and one fix with its two changes](images/app-fix-review.png)
 
-Nothing is ticked at first. Each fix shows the album's folder, what the fix does,
-and a line for each tag it changes: the left of the arrow is what the tag says
+Only fixes it can make (in FLAC and MP3 files) are listed, and nothing is ticked
+at first. Each fix shows the album's folder, what the fix does, and a box for each
+tag it changes, with that tag's changes beside it (for titles and track numbers,
+the first three, then how many more): the left of the arrow is what the tag says
 now, the right is what it will say, and `(none)` means the tag is removed.
 
-- Tick a fix to make it. Untick one of its lines to leave that tag alone. A
+- Tick a fix to make it. Its tag boxes start ticked: untick one to leave that
+  tag alone. A fix marked *This changes tags that are set already* replaces tags
+  you have: check each line. A
   cover art line says which picture: one from the album's folder, by name, or
   the one found online.
 - **Tick a whole kind at once** ticks every fix of one kind, for example every
@@ -411,6 +417,12 @@ you're happy.
   outside your music folder, ideally on another drive.
 - **`the backup folder … is on a JB7 drive`**: choose a folder on the computer or
   another drive.
+- **`Left … as it was: the tags have changed since they were checked, so check
+  again`**: the file's tags were changed (by you or another program) after
+  Brennan Toolkit checked them, so it left the file alone rather than overwrite
+  that change. Check again, and review the fixes again.
+- **`… is on a JB7 drive, and fixes aren't put back there`**: the run's folder is
+  now a JB7 drive. Fix the tags on your computer, then add the albums again.
 - **`couldn't put back …: its tags have changed since`**: the file was changed
   again after the run. If you still want it as it was and you made a backup, find
   the file in the backup folder (inside the folder named by the run's date and
@@ -475,7 +487,7 @@ account under **Settings → Developers**, then set it before running `brennan`:
 or `$env:BRENNAN_DISCOGS_TOKEN = "yourtoken"` in PowerShell. If you've pasted
 your token into the app, the command line uses that one when
 `BRENNAN_DISCOGS_TOKEN` isn't set. The token is sent only to Discogs, and never
-shown. Looked-up cover art is fetched only with
+shown. On the command line, looked-up cover art is fetched only with
 `--apply` (so it's shown only then: not in the list without `--apply`, nor in
 `--json`), and kept in a `Fix covers` folder in the settings folder. A looked-up
 fix can replace cover art already in the files: read it before you say yes. A folder

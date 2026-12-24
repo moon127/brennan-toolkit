@@ -706,7 +706,7 @@ func writable(path string) (os.FileInfo, error) {
 		return nil, fmt.Errorf("%w: it's read-only", ErrUnsupported)
 	case nameLen(filepath.Base(Partial(path))) > 255:
 		return nil, fmt.Errorf("%w: its name is too long to make a new copy beside it", ErrUnsupported)
-	case links(st) > 1:
+	case linked(st):
 		return nil, fmt.Errorf("%w: it has more than one name (a hard link), and changing it would part them", ErrUnsupported)
 	}
 	return st, nil

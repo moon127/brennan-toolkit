@@ -207,10 +207,12 @@ func LogDir(settingsDir string) string { return filepath.Join(settingsDir, "Fix 
 // can't be read. A missing dir is no runs.
 func Logs(dir string) (logs []*Log, unreadable []string, err error) {
 	entries, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil, nil
-	}
 	if err != nil {
+		// No folder yet is no runs yet. (Windows says a file isn't there
+		// too, when it's asked to read it as a folder.)
+		if _, serr := os.Stat(dir); errors.Is(serr, os.ErrNotExist) {
+			return nil, nil, nil
+		}
 		return nil, nil, err
 	}
 	for _, e := range entries {

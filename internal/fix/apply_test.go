@@ -396,8 +396,8 @@ func TestApplyEdges(t *testing.T) {
 		}
 	})
 	t.Run("a backup path in another case", func(t *testing.T) {
-		if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
-			t.Skip("case-sensitive names")
+		if runtime.GOOS != "darwin" {
+			t.Skip("Linux names are case-sensitive; Windows paths compare without case")
 		}
 		f := newFiles()
 		backup := t.TempDir()

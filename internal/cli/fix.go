@@ -310,6 +310,10 @@ type jsonProposal struct {
 	What    string       `json:"what"`
 	Changes []jsonChange `json:"changes"`
 	Cover   string       `json:"cover,omitempty"`
+	// Unsure: from a looked-up release that may not be the album; Replaces:
+	// it changes tags that are set. Neither is made with --yes.
+	Unsure   bool `json:"unsure,omitempty"`
+	Replaces bool `json:"replaces,omitempty"`
 }
 
 type jsonChange struct {
@@ -333,7 +337,8 @@ func writeFixJSON(w io.Writer, lib *library.Library, ps []fix.Problem, props []f
 		out.Problems = append(out.Problems, jsonProblem{p.Album.Dir, p.Album.Artist, p.Album.Title, string(p.Kind), p.Why})
 	}
 	for _, p := range props {
-		jp := jsonProposal{Dir: p.Album.Dir, Kind: string(p.Kind), Source: string(p.Source), What: p.What, Cover: p.Cover, Changes: []jsonChange{}}
+		jp := jsonProposal{Dir: p.Album.Dir, Kind: string(p.Kind), Source: string(p.Source), What: p.What, Cover: p.Cover, Changes: []jsonChange{},
+			Unsure: p.Unsure, Replaces: p.Replaces}
 		for _, c := range p.Changes {
 			jp.Changes = append(jp.Changes, jsonChange{c.Track.Path, string(c.Field), c.Old, c.New})
 		}

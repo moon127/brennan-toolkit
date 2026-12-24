@@ -337,6 +337,9 @@ func (d *Drive) WriteAlbum(ctx context.Context, a Album, opt Options) (Result, e
 	if err != nil {
 		return 0, err
 	}
+	if len(parts) > 1 {
+		parts[0] = d.artistFolder(parts[0]) // the artist's folder already there, in whichever Unicode form
+	}
 	dir := filepath.Join(d.Music, filepath.Join(parts...))
 	result := Written
 	if st, err := os.Lstat(dir); err == nil {
@@ -564,6 +567,9 @@ func (d *Drive) Find(a Album) string {
 	if i := strings.LastIndex(a.Dir, "/"); i >= 0 && d.Profile.Nested {
 		up, own = a.Dir[:i+1], a.Dir[i+1:]
 	}
+	if up != "" {
+		up = d.artistFolder(strings.TrimSuffix(up, "/")) + "/"
+	}
 	entries, err := os.ReadDir(filepath.Join(d.Music, up))
 	if err != nil {
 		return ""
@@ -637,6 +643,22 @@ func (d *Drive) Holds(dir string, a Album) bool {
 		}
 	}
 	return there > 0 && there*2 >= len(a.Files)
+}
+
+// artistFolder is the name on the drive of the music folder's folder named
+// name, in whichever Unicode form it was written (Linux and Windows look
+// names up byte for byte); name itself if there's none.
+func (d *Drive) artistFolder(name string) string {
+	if st, err := os.Stat(filepath.Join(d.Music, name)); err == nil && st.IsDir() {
+		return name
+	}
+	entries, _ := os.ReadDir(d.Music)
+	for _, e := range entries {
+		if e.IsDir() && sameName(e.Name(), name) {
+			return e.Name()
+		}
+	}
+	return name
 }
 
 // stem is a file's name without its extension, to compare: lower case, in

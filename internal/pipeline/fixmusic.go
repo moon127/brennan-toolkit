@@ -229,27 +229,41 @@ func LookUp(ctx context.Context, lk LookupService, albums []*library.Album, cove
 			continue
 		}
 		m := ms[0]
-		if !m.Sure {
+		switch {
+		case m.Close:
+			res.Notes[a] = LookupNote{LookupNotSure, "Found on " + name + ", but not sure it's this one, so check its fixes before making them " +
+				"(a track whose length doesn't match keeps its own title and number)"}
+		case !m.Sure:
 			res.Notes[a] = LookupNote{LookupNotSure, fmt.Sprintf("Found on %s, but not sure it's this one, so nothing is proposed: %s (%s)", name, m.Release.Title, m.Why)}
 			continue
+		default:
+			res.Notes[a] = LookupNote{LookupFound, ""}
 		}
-		res.Notes[a] = LookupNote{LookupFound, ""}
 		cover := ""
 		if covers {
 			if cover, err = fix.SaveCover(ctx, s, m.Release, dir); err != nil {
 				if ctx.Err() != nil {
 					// Stopped as its cover was fetched: found, without it.
-					res.Notes[a] = LookupNote{LookupFound, name + "'s cover art wasn't fetched, as the lookups were stopped"}
+					res.Notes[a] = addNote(res.Notes[a], name+"'s cover art wasn't fetched, as the lookups were stopped")
 					res.Props = append(res.Props, fix.FromRelease(a, m, "")...)
 					return stoppedAt(res, albums[i+1:]), ctx.Err()
 				}
 				cover = ""
-				res.Notes[a] = LookupNote{LookupFound, fmt.Sprintf("%s's cover art couldn't be fetched (%s)", name, plainLookupError(err))}
+				res.Notes[a] = addNote(res.Notes[a], fmt.Sprintf("%s's cover art couldn't be fetched (%s)", name, plainLookupError(err)))
 			}
 		}
 		res.Props = append(res.Props, fix.FromRelease(a, m, cover)...)
 	}
 	return res, nil
+}
+
+// addNote adds why to an album's lookup note, keeping its result (found, or
+// not sure).
+func addNote(n LookupNote, why string) LookupNote {
+	if n.Why != "" {
+		why = n.Why + ". " + why
+	}
+	return LookupNote{n.Result, why}
 }
 
 // stoppedAt marks the albums left when the lookups were stopped.

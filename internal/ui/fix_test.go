@@ -532,6 +532,41 @@ func TestFixReviewFitsTheWindow(t *testing.T) {
 	}
 }
 
+// A fix from a release it isn't sure of says so (once), as one changing set
+// tags does; neither starts ticked.
+func TestFixReviewWarns(t *testing.T) {
+	f, _ := fixFakes(t)
+	h, _ := openFix(t, f)
+	lib, err := library.Scan(context.Background(), f.music, library.Options{Prober: &tagFiles{infos: map[string]probe.Info{}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := lib.Albums[0]
+	change := []fix.TrackChange{{Track: a.Tracks[0], Field: tagwrite.Year, New: "2019"}}
+	props := []fix.Proposal{
+		{Album: a, Kind: fix.LookedUp, What: "Fill in (it may not be this album, so check each change)", Changes: change, Unsure: true, Replaces: true},
+		{Album: a, Kind: fix.LookedUp, What: "Change what differs", Changes: change, Replaces: true},
+	}
+	r := newReview(h.Fix, lib, props, nil, "")
+	got := text(r.Content)
+	if strings.Count(got, "check each") != 2 || !strings.Contains(got, "Change what differs. This changes tags that are set already") ||
+		strings.Contains(got, "check each change. This changes") || r.Items[0].On.Checked || r.Items[1].On.Checked {
+		t.Error(got)
+	}
+	// A kind's box leaves out the unsure one: it's ticked after a look.
+	if len(r.Kinds) != 1 || !strings.Contains(r.Kinds[0].Text, "(1 fix)") {
+		t.Fatalf("kinds %d", len(r.Kinds))
+	}
+	r.Kinds[0].SetChecked(true)
+	if r.Items[0].On.Checked || !r.Items[1].On.Checked {
+		t.Error("the kind's box ticked the unsure fix")
+	}
+	only := newReview(h.Fix, lib, props[:1], nil, "")
+	if len(only.Kinds) != 0 {
+		t.Error("a box for unsure fixes alone")
+	}
+}
+
 func TestFixBadBackupKeepsTheReview(t *testing.T) {
 	f, _ := fixFakes(t)
 	h, m := openFix(t, f)

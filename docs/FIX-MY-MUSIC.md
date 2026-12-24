@@ -583,13 +583,26 @@ changes, run it again with `--apply` added (it looks them up again):
 brennan fix --lookup --apply --only no-year "/Users/sam/Music/My albums"
 ```
 
-A release is used only when it's surely the same album: the same title and
-artist, the same number of tracks on each disc, and every track whose length
-both know (at least half of them) the same length to within 3 seconds. Up to 5
-releases are tried, and the first that fits is used. Otherwise the list says
-what was found and why it wasn't used: `Found on MusicBrainz, but not sure it's
-this one, so nothing is proposed: …`, or `Not found on MusicBrainz`. Fix those
-by hand, or try Discogs.
+A release is surely the same album when it has the same title and artist, the
+same number of tracks on each disc, and every track whose length both know (at
+least half of them) the same length to within 3 seconds. Up to 5 releases are
+tried: the first that fits is used, or, if none does, the closest.
+
+**Vinyl rips.** A rip's tracks start and end where the rip split them, so their
+lengths rarely match a release's. When the best release has the same title,
+artist and number of tracks, but the lengths don't all match, its fixes are
+still listed for you to check: the list says `Found on MusicBrainz, but not
+sure it's this one, so check its fixes before making them`, and each fix ends
+`it may not be this album, so check each change`. A track whose length doesn't
+match keeps its own title and number; it can still get the album's year, genre
+and cover. Check the year above all: another pressing's can differ. With
+`--yes` these are left out, and the run says how many. In the app they're
+ticked one by one: the box that ticks a whole kind of fix leaves them out.
+
+Otherwise the list says what was found and why it wasn't used: `Found on
+MusicBrainz, but not sure it's this one, so nothing is proposed: …` (another
+title or artist, or another number of tracks), or `Not found on MusicBrainz`.
+Fix those by hand, or try Discogs.
 
 Each album found gets up to two fixes:
 
@@ -598,7 +611,8 @@ Each album found gets up to two fixes:
   release's spelling. It can change titles and names you've set yourself, and
   replace cover art already in the files. Read it before you say yes.
 
-**Not sure?** Say yes only to the "Fill in" ones.
+**Not sure?** Say yes only to the "Fill in" ones (for a release it's not sure
+of, check the year first).
 
 **How long it takes.** Each album takes up to about 7 seconds, as MusicBrainz
 asks for no more than one question a second, so 500 albums can take an hour. It

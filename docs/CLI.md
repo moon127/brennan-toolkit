@@ -572,7 +572,7 @@ one with more capitals and accents, then the first alphabetically.
 | `--apply` | off | After the list, asks about each proposed fix, then makes the ones said yes to (below). Needs a terminal, or `--yes` |
 | `--yes`, `-y` | off | With `--apply`, makes every proposed fix without asking; with `--undo`, puts the run back without asking |
 | `--backup FOLDER` | none | With `--apply`, first copies each file to be changed into a folder of the run's own in `FOLDER` (made if needed; not inside `FOLDER`'s music folder, nor holding it, nor on a JB7 drive) |
-| `--lookup[=SOURCE]` | off | Also looks up each album with problems on `musicbrainz` (`--lookup` alone) or `discogs` (`--lookup=discogs`, with the `=`; needs a token in `BRENNAN_DISCOGS_TOKEN`, letters and digits only, or one saved in the app), and proposes its tags from a release that surely fits (below) |
+| `--lookup[=SOURCE]` | off | Also looks up each album with problems on `musicbrainz` (`--lookup` alone) or `discogs` (`--lookup=discogs`, with the `=`; needs a token in `BRENNAN_DISCOGS_TOKEN`, letters and digits only, or one saved in the app), and proposes its tags from a release that surely fits, or, marked for you to check, from one with the same title, artist and tracks whose lengths don't all fit (below) |
 | `--runs` | off | Lists the runs that changed tags, newest first, with how to put each back. Takes no folder |
 | `--undo RUN` | none | Puts back a run's changes: `RUN` is its name (as `--runs` shows it), its number in `--runs`, or `latest` (the newest with something to put back). Asks first, unless `--yes`. Takes no folder |
 | `--kind KIND` | `auto` | As for `scan` |
@@ -645,16 +645,22 @@ albums with a file that can be changed, and none in a refused folder), the
 service is searched by the album's artist (none for a compilation) and title,
 and up to 5 releases whose tracks per disc could fit are fetched, stopping at the
 first sure one. An album with no title (`Unknown Album`) isn't looked up. A count
-is printed on standard error every 10 albums. A release is used only if
-it's sure: the title and artist (or both compilations) agree, the tracks per disc
-match, and every track length both know, at least half the tracks, is within 3
-seconds. It gives two proposals: one filling in empty tags (and cover art, when no
+is printed on standard error every 10 albums. A release is sure when
+the title and artist (or both compilations) agree, the tracks per disc match,
+and every track length both know, at least half the tracks, is within 3
+seconds; one that isn't sure is used only as below. It gives up to two proposals: one filling in empty tags (and cover art, when no
 track has any), one changing tags that differ (and the cover, when tracks have
 one; the second is left out with `--yes`). With `--only`, only the fields of those
 kinds are kept (`no-year`: the year; `no-cover-art`: the cover; and so on). A
 folder picture proposed for the album wins over a looked-up cover. A track whose
 length is another's gets the album's tags but not its title, artist or number.
-Releases not sure, none found, or another error for one album are noted under it;
+When no release is sure, the closest is taken (the same title, artist and tracks
+per disc first, then the most lengths that fit). One with the same title, artist
+and tracks per disc, but lengths that don't all fit (as for a vinyl rip), still
+gets its fixes, each ending `it may not be this album, so check each change`,
+and JSON `"unsure": true` (`"replaces": true` marks a fix changing tags that are
+set); `--yes` leaves them out, and the run says how many. A release that's
+further off is only noted. Releases not sure, none found, or another error for one album are noted under it;
 a service that can't be reached or is busy ends the lookups (`Lookups stopped:`
 after the report), and the rest of the run goes on. Ctrl-C during the lookups
 still prints the report so far (or the JSON, with `lookup_stopped` starting `you

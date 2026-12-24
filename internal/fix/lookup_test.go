@@ -36,22 +36,23 @@ func rt(title string, d time.Duration) ReleaseTrack {
 func TestFit(t *testing.T) {
 	album := alb("/m/Album", tr(1, "A", "One", long(60*time.Second)), tr(2, "A", "Two", long(90*time.Second)))
 	for _, c := range []struct {
-		name string
-		a    *library.Album
-		r    Release
-		sure bool
-		why  string
+		name  string
+		a     *library.Album
+		r     Release
+		sure  bool
+		why   string
+		close bool // not sure, but only the lengths are off
 	}{
-		{"exact", album, rel("Album", "A", []ReleaseTrack{rt("One", 61*time.Second), rt("Two", 88*time.Second)}), true, "the same tracks, 2 of 2 the same length"},
-		{"lengths off", album, rel("Album", "A", []ReleaseTrack{rt("One", 10*time.Second), rt("Two", 88*time.Second)}), false, "only 1 of 2"},
-		{"no lengths", album, rel("Album", "A", []ReleaseTrack{rt("One", 0), rt("Two", 0)}), false, "no lengths to compare"},
-		{"other names", album, rel("Other", "B", []ReleaseTrack{rt("One", 60*time.Second), rt("Two", 90*time.Second)}), false, "but it's “Other” by “B”"},
-		{"more tracks", album, rel("Album", "A", []ReleaseTrack{rt("One", 0), rt("Two", 0), rt("Three", 0)}), false, "it has 3 tracks where the album has 2"},
-		{"two discs", album, rel("Album", "A", []ReleaseTrack{rt("One", 0)}, []ReleaseTrack{rt("Two", 0)}), false, "it has 2 discs"},
+		{"exact", album, rel("Album", "A", []ReleaseTrack{rt("One", 61*time.Second), rt("Two", 88*time.Second)}), true, "the same tracks, 2 of 2 the same length", false},
+		{"lengths off", album, rel("Album", "A", []ReleaseTrack{rt("One", 10*time.Second), rt("Two", 88*time.Second)}), false, "only 1 of 2", true},
+		{"no lengths", album, rel("Album", "A", []ReleaseTrack{rt("One", 0), rt("Two", 0)}), false, "no lengths to compare", true},
+		{"other names", album, rel("Other", "B", []ReleaseTrack{rt("One", 60*time.Second), rt("Two", 90*time.Second)}), false, "but it's “Other” by “B”", false},
+		{"more tracks", album, rel("Album", "A", []ReleaseTrack{rt("One", 0), rt("Two", 0), rt("Three", 0)}), false, "it has 3 tracks where the album has 2", false},
+		{"two discs", album, rel("Album", "A", []ReleaseTrack{rt("One", 0)}, []ReleaseTrack{rt("Two", 0)}), false, "it has 2 discs", false},
 	} {
 		m := Fit(c.a, c.r)
-		if m.Sure != c.sure || !strings.Contains(m.Why, c.why) {
-			t.Errorf("%s: sure %v, why %q", c.name, m.Sure, m.Why)
+		if m.Sure != c.sure || m.Close != c.close || !strings.Contains(m.Why, c.why) {
+			t.Errorf("%s: sure %v, close %v, why %q", c.name, m.Sure, m.Close, m.Why)
 		}
 	}
 
@@ -136,6 +137,17 @@ func TestLookup(t *testing.T) {
 	if strings.Join(s.fetched, ",") != "meh,good" || len(ms) != 2 || !ms[0].Sure || ms[1].Sure || s.artist != "A" {
 		t.Errorf("fetched %v, matches %+v, artist %q", s.fetched, ms, s.artist)
 	}
+	// None sure: close ones (only lengths off) first, the most lengths that
+	// fit first among them; another title last.
+	off := rel("Album", "A", []ReleaseTrack{rt("One", 3*time.Minute), rt("Two", 3*time.Minute)})
+	half := rel("Album", "A", []ReleaseTrack{rt("One", time.Minute), rt("Two", 3*time.Minute)})
+	other := rel("Album Live", "A", []ReleaseTrack{rt("One", time.Minute), rt("Two", time.Minute)})
+	unsure := &fakeService{cands: []Candidate{{ID: "other"}, {ID: "off"}, {ID: "half"}},
+		releases: map[string]Release{"other": other, "off": off, "half": half}}
+	if ms, err := Lookup(ctx, unsure, album, 5); err != nil || len(ms) != 3 || ms[0].Release.Title != "Album" || !ms[0].Close ||
+		!strings.Contains(ms[0].Why, "1 of 2") || ms[2].Release.Title != "Album Live" {
+		t.Errorf("%v %+v", err, ms)
+	}
 	// A compilation is searched by title alone.
 	comp := alb("/m/Hits", tr(1, "X", "a", compilation), tr(2, "Y", "b", compilation))
 	if _, err := Lookup(ctx, s, comp, 1); err != nil || s.artist != "" {
@@ -176,13 +188,19 @@ func TestFromRelease(t *testing.T) {
 	bad.Err = errors.New("unreadable")
 	a := paths(alb("/m/Album", tr(1, "B", "One", noYear, func(i *probe.Info) { i.Tags.Genre = "Rock" }), tr(0, "A", "", noCover, noYear), bad))
 	r := rel("Album", "A", []ReleaseTrack{rt("One", 0), rt("Two", 0), rt("Three", 0)})
-	ps := FromRelease(a, Match{Release: r, Why: "the same tracks"}, "/c/cover.jpg")
+	ps := FromRelease(a, Match{Release: r, Why: "the same tracks", Sure: true}, "/c/cover.jpg")
 	if len(ps) != 2 {
 		t.Fatalf("proposals %+v", ps)
 	}
 	fill, differ := ps[0], ps[1]
-	if fill.Replaces || !differ.Replaces {
-		t.Errorf("replaces: fill %v, differ %v", fill.Replaces, differ.Replaces)
+	if fill.Replaces || !differ.Replaces || fill.Unsure || differ.Unsure || strings.Contains(fill.What, "may not be") {
+		t.Errorf("replaces: fill %v, differ %v; unsure %v %v", fill.Replaces, differ.Replaces, fill.Unsure, differ.Unsure)
+	}
+	// From a release it isn't sure of: the same fixes, each marked, and says so.
+	for _, p := range FromRelease(a, Match{Release: r, Why: "only 1 of 3", Close: true}, "/c/cover.jpg") {
+		if !p.Unsure || !strings.Contains(p.What, "(only 1 of 3: it may not be this album, so check each change)") {
+			t.Errorf("unsure: %v %q", p.Unsure, p.What)
+		}
 	}
 	if fill.Kind != LookedUp || fill.Source != FromMusicBrainz || !strings.Contains(fill.What, "Fill in what's missing from MusicBrainz's “Album” (the same tracks)") {
 		t.Errorf("fill %q", fill.What)
@@ -203,7 +221,7 @@ func TestFromRelease(t *testing.T) {
 	comp := paths(alb("/m/Hits", onDisc(tr(1, "X", "a", noCover), 1), onDisc(tr(1, "Y", "b", noCover), 2)))
 	cr := rel("Hits", "Various", []ReleaseTrack{rt("a", 0)}, []ReleaseTrack{rt("b", 0)})
 	cr.Compilation = true
-	ps = FromRelease(comp, Match{Release: cr}, "/c/x.jpg")
+	ps = FromRelease(comp, Match{Release: cr, Sure: true}, "/c/x.jpg")
 	all := changes(ps[0])
 	if len(ps) > 1 {
 		all += "; " + changes(ps[1])

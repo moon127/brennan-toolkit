@@ -61,6 +61,9 @@ type Proposal struct {
 	// release's), not only filling in empty ones, so a person should see it
 	// first.
 	Replaces bool
+	// Unsure: from a looked-up release that may not be this album (its
+	// lengths don't all fit): a person must check it.
+	Unsure bool
 }
 
 // Fields lists the fields the proposal changes, in tagwrite.Fields order.

@@ -90,12 +90,28 @@ func TestFixLookup(t *testing.T) {
 		t.Errorf("cover not fetched for --apply: %v", err)
 	}
 
-	// Not sure: noted, nothing proposed; and in the JSON.
+	// Not sure, as the lengths differ (a vinyl rip): noted, and its fixes
+	// proposed for a person to check, never made with --yes.
 	s.release = lifeForRent(3 * time.Minute)
-	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 || !strings.Contains(out, "Found on MusicBrainz, but not sure it's this one, so nothing is proposed: Life for Rent") ||
+	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 ||
+		!strings.Contains(out, "Found on MusicBrainz, but not sure it's this one, so check its fixes before making them (a track whose length") ||
+		!strings.Contains(out, "Proposed: Fill in what's missing from MusicBrainz's “Life for Rent” (the same number of tracks, but only 0 of 2 the same length: it may not be this album, so check each change)") {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	out, err = fixRun(t, root, fixFlags{apply: true, yes: true, lookup: lookupMusicBrainz}, "")
+	if err != nil || !strings.Contains(out, "from a looked-up release that may not be the album were left out with --yes") ||
+		!strings.Contains(out, "2 fixes from") || p.infos["01 White Flag.flac"].Tags.Year != 0 {
+		t.Errorf("%v\n%s", err, out)
+	}
+	// Not sure, and another album's name: noted, nothing proposed.
+	other := lifeForRent(3 * time.Minute)
+	other.Title = "No Angel"
+	s.release = other
+	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 || !strings.Contains(out, "Found on MusicBrainz, but not sure it's this one, so nothing is proposed: No Angel") ||
 		strings.Contains(out, "MusicBrainz's") {
 		t.Errorf("code %d\n%s", code, out)
 	}
+	s.release = lifeForRent(3 * time.Minute)
 	if code, out, _ := run(t, []string{"fix", "--lookup", "--json", root}, nil); code != 0 || !strings.Contains(out, `"lookups": [`) || !strings.Contains(out, `"result": "not-sure"`) {
 		t.Errorf("code %d\n%s", code, out)
 	}
@@ -133,6 +149,18 @@ func TestFixLookupEdges(t *testing.T) {
 		!strings.Contains(out, "cover art couldn't be fetched (no picture)") || !strings.Contains(out, "MusicBrainz's") {
 		t.Errorf("%v\n%s", err, out)
 	}
+	// Not sure, and no cover: still "not sure", with the cover's failure.
+	// (On a fresh copy: the run above changed this one.)
+	fresh, _, _ := fakeFix(t)
+	s.release = lifeForRent(3 * time.Minute)
+	if code, out, _ := run(t, []string{"fix", "--lookup", "--json", fresh}, nil); code != 0 || !strings.Contains(out, `"unsure": true`) {
+		t.Errorf("code %d\n%s", code, out)
+	}
+	if out, err := fixRun(t, fresh, fixFlags{apply: true, yes: true, lookup: lookupMusicBrainz}, ""); err != nil ||
+		!strings.Contains(out, "not sure it's this one, so check its fixes") || !strings.Contains(out, "cover art couldn't be fetched") {
+		t.Errorf("%v\n%s", err, out)
+	}
+	s.release = lifeForRent(time.Minute)
 	// Nothing found.
 	s.none = true
 	if code, out, _ := run(t, []string{"fix", "--lookup", root}, nil); code != 0 || !strings.Contains(out, "    Not found on MusicBrainz\n") {

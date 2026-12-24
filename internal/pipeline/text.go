@@ -18,6 +18,11 @@ func Plural(n int, word string) string {
 	if n == 1 {
 		return "1 " + word
 	}
+	for _, end := range []string{"s", "x", "ch", "sh"} {
+		if strings.HasSuffix(word, end) {
+			return Count(n) + " " + word + "es" // "2 fixes"
+		}
+	}
 	return Count(n) + " " + word + "s"
 }
 

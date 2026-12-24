@@ -390,7 +390,9 @@ func newReview(f *Fix, lib *library.Library, props []fix.Proposal, prober librar
 		// A check's label is one line: the album, then the fix beside it in words.
 		it.On = widget.NewCheck(pipeline.AlbumName(p.Album, lib.Root), nil)
 		what := p.What
-		if p.Replaces {
+		switch {
+		case p.Unsure: // it says so already
+		case p.Replaces:
 			what += ". This changes tags that are set already: check each one"
 		}
 		parts := container.NewVBox(description(what))
@@ -426,6 +428,12 @@ func newReview(f *Fix, lib *library.Library, props []fix.Proposal, prober librar
 	all := container.NewVBox()
 	for _, k := range kinds {
 		items := byKind[k]
+		// Fixes from a release that may not be the album are ticked one by
+		// one, after a look: not by a kind's box.
+		items = slices.DeleteFunc(slices.Clone(items), func(it *ReviewItem) bool { return it.Proposal.Unsure })
+		if len(items) == 0 {
+			continue
+		}
 		c := widget.NewCheck(fmt.Sprintf("%s (%s)", k.Label(), pipeline.Plural(len(items), "fix")), func(on bool) {
 			r.bulk = true
 			for _, it := range items {

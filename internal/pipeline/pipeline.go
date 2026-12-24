@@ -258,7 +258,8 @@ func (s *Session) Add(ctx context.Context, albums []*library.Album, o AddOptions
 
 	todo, need, there := showPlan(say, d, plan, o.Existing, ui.Terms)
 	if o.Existing == drive.Stop && there > 0 {
-		return fmt.Errorf("%s already on the drive (%s stop): nothing was written", Plural(there, "album folder is"), ui.Terms.existing())
+		return fmt.Errorf("%s %s already on the drive (%s stop): nothing was written", Plural(there, "album folder"),
+			map[bool]string{true: "is", false: "are"}[there == 1], ui.Terms.existing())
 	}
 	if unreadable && d.Profile.IDFile != "" && o.IDFiles != IDNone && len(todo) > 0 {
 		say("\nNo %ss: the %s can't read one written from this computer (it would show as an extra first "+

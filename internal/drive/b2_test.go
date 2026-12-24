@@ -454,3 +454,27 @@ func TestAccentsEitherWay(t *testing.T) {
 		t.Errorf("Find = %q", got)
 	}
 }
+
+// Another album by an artist whose folder is there in the other Unicode form
+// goes in that folder, not a second one beside it (Linux and Windows look
+// names up byte for byte).
+func TestAccentedArtistFolder(t *testing.T) {
+	fakeFAT(t, "msdos", nil)
+	root := t.TempDir()
+	onOwnVolume(t, root)
+	d, err := Open(root, device.B2())
+	if err != nil {
+		t.Fatal(err)
+	}
+	music := filepath.Join(root, "b2Export", "music")
+	if err := os.MkdirAll(filepath.Join(music, "Bjo\u0308rk", "Debut"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := Album{Dir: "Bj\u00f6rk/Post", Files: source(t, "01 Army of Me.flac")}
+	if _, err := d.WriteAlbum(context.Background(), a, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(t, music); len(got) != 1 {
+		t.Errorf("artist folders %q", got)
+	}
+}

@@ -154,7 +154,12 @@ type Match struct {
 	// length both know (most of them) is within a few seconds. A sure match may be used
 	// without asking; others need a person to choose.
 	Sure bool
-	Why  string // what fits, or doesn't
+	// Close: not sure, but the title, artist and tracks per disc agree (only
+	// the lengths don't, as for a vinyl rip): its fixes are offered for a
+	// person to check, never made unseen.
+	Close bool
+	Why   string // what fits, or doesn't
+	near  int    // how many tracks are the same length
 }
 
 // lengthSlack is how far apart a track's lengths may be and still match.
@@ -209,6 +214,8 @@ func Fit(a *library.Album, r Release) Match {
 	if !names {
 		m.Why += fmt.Sprintf(", but it's %s by %s", quote(r.Title), quote(r.Artist))
 	}
+	m.Close = names && !m.Sure
+	m.near = near
 	return m
 }
 
@@ -268,7 +275,16 @@ func Lookup(ctx context.Context, s Service, a *library.Album, limit int) ([]Matc
 			break
 		}
 	}
-	slices.SortStableFunc(out, func(x, y Match) int { return boolInt(y.Sure) - boolInt(x.Sure) })
+	// Sure first, then close (only the lengths off), then by lengths that fit.
+	slices.SortStableFunc(out, func(x, y Match) int {
+		if c := boolInt(y.Sure) - boolInt(x.Sure); c != 0 {
+			return c
+		}
+		if c := boolInt(y.Close) - boolInt(x.Close); c != 0 {
+			return c
+		}
+		return y.near - x.near
+	})
 	return out, nil
 }
 
@@ -303,10 +319,14 @@ func FromRelease(a *library.Album, m Match, cover string) []Proposal {
 	if !tracksFit(a, r) {
 		return nil
 	}
-	fill := Proposal{Album: a, Kind: LookedUp, Source: r.Source, Cover: cover,
-		What: fmt.Sprintf("Fill in what's missing from %s's %s (%s)", r.Source.Label(), quote(r.Title), m.Why)}
-	differ := Proposal{Album: a, Kind: LookedUp, Source: r.Source, Replaces: true,
-		What: fmt.Sprintf("Change what differs to %s's %s (%s)", r.Source.Label(), quote(r.Title), m.Why)}
+	unsure, why := !m.Sure, m.Why
+	if unsure {
+		why += ": it may not be this album, so check each change"
+	}
+	fill := Proposal{Album: a, Kind: LookedUp, Source: r.Source, Cover: cover, Unsure: unsure,
+		What: fmt.Sprintf("Fill in what's missing from %s's %s (%s)", r.Source.Label(), quote(r.Title), why)}
+	differ := Proposal{Album: a, Kind: LookedUp, Source: r.Source, Replaces: true, Unsure: unsure,
+		What: fmt.Sprintf("Change what differs to %s's %s (%s)", r.Source.Label(), quote(r.Title), why)}
 	if cover != "" && slices.ContainsFunc(readable(a), func(t *library.Track) bool { return t.Info.HasCover }) {
 		fill.Cover = "" // it has art already: don't replace it unasked
 		differ.Cover = cover

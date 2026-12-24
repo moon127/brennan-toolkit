@@ -122,6 +122,12 @@ func applyFixes(ctx context.Context, lib *library.Library, props []fix.Proposal,
 		// Unseen, only what fills in empty tags: changing tags that are set
 		// to a release's needs a person to look.
 		n := len(props)
+		props = slices.DeleteFunc(props, func(p fix.Proposal) bool { return p.Unsure })
+		if n -= len(props); n > 0 {
+			say("\n%s from a looked-up release that may not be the album %s left out with --yes: run without --yes to see %s.\n",
+				plural(n, "fix"), map[bool]string{true: "was", false: "were"}[n == 1], map[bool]string{true: "it", false: "them"}[n == 1])
+		}
+		n = len(props)
 		props = slices.DeleteFunc(props, func(p fix.Proposal) bool { return p.Replaces })
 		if n -= len(props); n > 0 {
 			say("\n%s changing tags that are set already, to a looked-up release's, %s left out with --yes: run without --yes to see %s.\n",

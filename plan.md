@@ -1175,6 +1175,9 @@ The questions as first asked:
   BB1. Writing to its NAS share (B2-10, D75) is built, as `--device b2-share` and
   a third player choice in the app, tested on folders made to look like a share;
   not yet on the BB1 itself (L-B6). Shrink and Add say when copies will be bigger than their originals, and Shrink counts AAC left out of FLAC and copy-protected tracks per album (D76). The app remembers the USB drive and the network share apart (D77).
+  **0.3.0** (the B2 family) to be tagged 2026-12-24 (owner: "cut 0.3.0 in time
+  for Christmas"), before L-B6: the owner, the only user so far, tests writing
+  to the share over the next few days.
 - **0.1.0's first tag failed its release**: the macOS tests found a bash-3.2-only
   script bug (D23 amended); its edge macOS job had been cancelled. The owner chose
   to re-tag `v0.1.0` on `main` once the fix is green. `ffmpeg/smoke-test.sh`'s

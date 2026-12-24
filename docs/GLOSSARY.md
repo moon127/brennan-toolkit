@@ -41,10 +41,13 @@ Terms used in these docs, in a line each.
 | **ffmpeg, ffprobe** | Free programs for reading and converting audio. Brennan Toolkit uses ffprobe to read your files and ffmpeg to convert them. |
 | **FAT32** | The file system the JB7 needs on a USB drive. Drives up to 2 TB. |
 | **File system** | The way a drive organises its files. FAT32, exFAT, NTFS and APFS are file systems. |
+| **Fix log** | The folder where `brennan fix` notes what each file's tags were before a run changed them, so `--undo` can put them back. It's in the settings folder. |
 | **FLAC** | A lossless, compressed audio format. Good for keeping your master copies; the JB7 can't play it. |
 | **Format (a drive)** | Set up a drive with a file system. **Formatting erases everything on the drive.** |
 | **`hardfi`** | The folder at the top of a JB7 USB drive. It must be created by the JB7 itself. |
+| **Hard link** | A second name for the same file, in another folder. Changing the file through one name would leave the other with the old copy, so on a Mac or Linux `brennan fix` doesn't change such files. |
 | **Hidden files** | Files a computer leaves on a drive for itself: `.DS_Store` and `._` files from a Mac, `Thumbs.db` from Windows. Their names start with a dot (or Windows hides them), so you don't normally see them. Brennan Toolkit removes them from a JB7 drive. |
+| **ID3** | The tags inside an MP3 file. ID3v2 (versions 2.2 to 2.4) is at the start and holds everything; ID3v1 is a small old tag at the end that only very old players read. |
 | **`id` file** | A small text file in each album folder listing the artist, album, year, genre and track titles. The JB7 reads it to show the album's names (it doesn't show the year or genre). Brennan Toolkit makes it when you add albums from Linux; from a Mac or Windows PC the JB7 can't read one, so none is made. |
 | **JB7 backup** | A USB drive the JB7 has backed music up to: a `hardfi` folder holding a folder per album. |
 | **JSON** | A text format for data that programs read, used by `brennan scan --json`. |
@@ -52,7 +55,6 @@ Terms used in these docs, in a line each.
 | **Lossless** | A format that keeps every bit of the original sound (WAV, FLAC, ALAC). |
 | **Lossy** | A format that saves space by discarding sound you're unlikely to hear (MP3, AAC). |
 | **Link (symlink)** | A small file that points at another, so the program can be run from somewhere else while staying in its own folder. |
-| **Hard link** | A second name for the same file, in another folder. Changing the file through one name would leave the other with the old copy, so `brennan fix` doesn't change such files. |
 | **Long name (LFN)** | The full file or folder name FAT32 stores alongside the 8.3 name. The JB7 only recognises names stored this way. |
 | **`.m4a`** | The file extension Apple uses for both AAC and ALAC audio. |
 | **Master library** | Your music collection on your computer, ideally lossless, from which copies for the JB7 are made. |
@@ -66,12 +68,12 @@ Terms used in these docs, in a line each.
 | **Personal access token** | A long string of letters and digits a website gives you in place of your password, for a program to use. Discogs makes one under **Settings → Developers**. |
 | **PCM** | Plain, uncompressed digital audio: what's inside a WAV file. |
 | **Play order** | The order an album's tracks play in. On the JB7 it comes, as far as we know, from the order the files were copied into the album folder. |
-| **Release (on MusicBrainz)** | On MusicBrainz, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
-| **Release (of Brennan Toolkit)** | A finished version you can download, such as 0.1.0. |
 | **Proposed fix** | A change to an album's tags that `brennan fix` suggests, and makes if you say yes (FLAC and MP3 files). |
+| **Release (on MusicBrainz or Discogs)** | On MusicBrainz or Discogs, one edition of an album: the 2000 UK CD, the 2001 vinyl, a remaster. One album can have dozens. |
+| **Release (of Brennan Toolkit)** | A finished version you can download, such as 0.1.0. |
 | **Restore (on the JB7)** | The JB7 copies music from a USB drive onto its internal disk. |
-| **Run (of fixes)** | One time `brennan fix --apply` changed tags. Each is written down, so `brennan fix --undo` can put it back. |
 | **Rip** | Copy the tracks from an audio CD into files. |
+| **Run (of fixes)** | One time `brennan fix --apply` changed tags. Each is written down, so `brennan fix --undo` can put it back. Each is named by the date and time it started. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |
 | **SSH** | A way to use another computer's terminal over the network, for example a Raspberry Pi with no screen. |
 | **`sudo`** | On a Mac or Linux, runs one command as the system's administrator: it asks for your login password. |
@@ -79,6 +81,7 @@ Terms used in these docs, in a line each.
 | **Tag editor** | A program for changing the tags in music files, such as Mp3tag (Windows, Mac) or Kid3 (Mac, Windows, Linux). The Music app and iTunes can change tags too, with Get Info. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
 | **VinylStudio** | A program for recording vinyl and tapes into music files, one folder per album. |
+| **Vorbis comments** | The tags inside a FLAC file: plain `NAME=value` lines. |
 | **WAV** | Uncompressed audio. The JB7 plays WAV at CD quality, which takes about four times the space of 320k MP3 (about 10 MB a minute). |
 
 ---

@@ -152,7 +152,7 @@ again. To remove them too, delete that folder:
 - Mac: `~/Library/Application Support/Brennan Toolkit`
 - Windows: `%AppData%\Brennan Toolkit` (type it into File Explorer's address
   bar)
-- Linux: `~/.config/Brennan Toolkit`
+- Linux: `~/.config/Brennan Toolkit` (or under `$XDG_CONFIG_HOME`, if that's set)
 
 ## If something goes wrong
 

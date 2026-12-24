@@ -471,7 +471,8 @@ folders at once. In the app, the list shown before **Yes** is the dry run: click
 The app keeps your choices, music folder and drive in a file called
 `settings.json`, in `~/Library/Application Support/Brennan Toolkit` on a Mac,
 `%AppData%\Brennan Toolkit` on Windows, and `~/.config/Brennan Toolkit` on
-Linux. Delete it to go back to the defaults. The command line doesn't use it.
+Linux (or under `$XDG_CONFIG_HOME`, if that's set). Delete it to go back to the
+defaults. `brennan add` doesn't use it.
 
 ### Replace albums already on the drive
 

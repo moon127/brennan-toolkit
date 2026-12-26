@@ -533,6 +533,17 @@ the wrong place in the play order.
 - Very long names are shortened to fit FAT32's limit of 255 characters, the title
   first.
 
+### Add records you recorded with VinylFlow
+
+VinylFlow puts each record in a folder of its own, such as
+`Dido - No Angel`, with tracks named `A1-Here With Me.flac`. For **Your music**,
+choose the folder that holds those album folders (the export folder you set in
+VinylFlow's settings), or one album's folder, and leave **Its folders are** at
+**Work it out for me**. Each album is listed by its artist and title, with no
+**track order unknown** note, and is added in the record's order: side A, then
+side B, and a double LP as one album. Either of VinylFlow's track numbering
+settings works.
+
 ### Play order
 
 Tracks are copied in this order: by disc, then by track number, then by file name.
@@ -549,7 +560,8 @@ from a `VINYLPOSITION` tag or a track number tag such as `A1`, as VinylFlow
 writes them, or from file names that start with one, such as
 `A1-Here With Me.flac`, `A1 - Here With Me.flac` or `A1. Here With Me.flac`
 (read from file names alone, the sides must start at A and go no further than
-L). Tags win over file names. The tracks are added in that order (on a B2, B3,
+L). Parts of a track count too: `B6.1` in a file name, and `B6.1`, `B6-1`,
+`A1a` or `B4-a` in a tag. Tags win over file names. The tracks are added in that order (on a B2, B3,
 B3+ or BB1 their names start `01`, `02`…), and the position is left out of
 titles taken from file names. A double LP stays one album, sides A to D, rather
 than one album for each record (a double CD is still two). A folder called

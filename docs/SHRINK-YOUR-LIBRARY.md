@@ -2,8 +2,8 @@
 
 This page shows you how to make the music on your computer take less space, with
 the Brennan Toolkit app (the **Shrink music** button) or the `brennan shrink`
-command. It's for your own collection, such as a folder of WAVs from VinylStudio
-or a CD ripper, not for a JB7 drive. Not sure which to use? Use the app.
+command. It's for your own collection, such as a folder of WAVs from VinylStudio,
+AIFFs from VinylFlow, or a CD ripper, not for a JB7 drive. Not sure which to use? Use the app.
 
 **You don't need this to use your JB7.** It's only for freeing up space on your
 computer. The JB7 can't play FLAC, but that's fine: when you

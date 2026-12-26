@@ -30,7 +30,7 @@ output, for use in a terminal or in scripts. To get started instead, see
 
 Reads every audio file under `FOLDER` and prints a report. The report covers the
 formats and file types it found, the albums that need a look, and the
-copy-protected (DRM) tracks. `FOLDER` can be a music library, a VinylStudio export,
+copy-protected (DRM) tracks. `FOLDER` can be a music library, a VinylStudio or VinylFlow export,
 any folder of albums, or a USB drive with a JB7 backup. Given a drive (or its
 `hardfi` folder) whose top level holds nothing but `hardfi`, apart from hidden and
 system files, the scan starts in `hardfi/music`. Otherwise it scans the whole

@@ -33,12 +33,12 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 - **Your music folder on your computer**: the one you keep your music in, not a
   JB7 backup, since that's where the fixes go. Not sure where it is? See
   [Check your music library](CHECK-YOUR-LIBRARY.md#before-you-start). It can be
-  an Apple Music or iTunes library, a VinylStudio export, or any folder of albums.
+  an Apple Music or iTunes library, a VinylStudio or VinylFlow export, or any folder of albums.
 - **A way to change tags**, for the fixes Brennan Toolkit can't make: the Music
   app or iTunes, or a [tag editor](GLOSSARY.md) such as Mp3tag (Windows, Mac) or
   Kid3 (Mac, Windows, Linux).
 - **To have fixes made for you** (optional): your music as FLAC, MP3, M4A or AIFF files, in
-  a folder you look after yourself (for example a VinylStudio export). Music you
+  a folder you look after yourself (for example a VinylStudio or VinylFlow export). Music you
   bought or ripped in the Music app or iTunes doesn't count: it's in the Music
   app's own folder, so fix those tags in the Music app. Not sure which you have? Just check your music:
   if it can't make fixes there, it says why.
@@ -330,7 +330,9 @@ its own copy of the tags, so changing the files behind its back would leave it
 showing the old ones. If the Music app only plays the files from a folder of
 yours, you can fix them here, then select those tracks in the Music app and
 choose **Get Info** so it shows the new tags. This section is for FLAC, MP3, M4A and AIFF files in a folder you look
-after yourself, such as a VinylStudio export or a folder of downloads. Not sure
+after yourself, such as a VinylStudio or VinylFlow export or a folder of downloads.
+A record tagged by side, as VinylFlow tags it (`A1`, `A2`…), keeps those tags:
+the fixes never renumber it. Not sure
 which formats you have? [Check your music library](CHECK-YOUR-LIBRARY.md) lists
 them, or look at the end of the file names (`.flac`, `.mp3`, `.m4a`, `.aif` or `.aiff`).
 

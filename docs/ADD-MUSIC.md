@@ -521,7 +521,9 @@ the wrong place in the play order.
   ([why](HOW-THE-JB7-WORKS.md#names)).
 - Letters with accents are written without them, and other special letters are
   spelled out: `Björk` becomes `Bjork`, `Straße` becomes `Strasse`. That's how the
-  JB7's own CD database spells names. Characters with no plain equivalent, such as
+  JB7's own CD database spells names. Symbols are spelled too: `+-=÷×` becomes
+  `+-=-x`, `Live ½` becomes `Live 1-2`, and an album called just `÷` becomes
+  `Divide`. Characters with no plain equivalent, such as
   Japanese, are left out of names (and shown as `?` in the `id` file, from Linux); an album or
   track whose name would be left with nothing isn't added. A name that's simply
   missing from the tags becomes `Unknown Artist`, `Unknown Album` or

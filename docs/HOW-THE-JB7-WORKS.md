@@ -100,7 +100,8 @@ any of them. It only ever removes these hidden files, never your music.
 - The JB7 doesn't accept `_` in names, so Brennan Toolkit replaces it with `-`.
 - The JB7's own CD database uses plain letters only (`Bjork`, `Motorhead`), so
   Brennan Toolkit writes names the same way: accents are left off, and letters
-  like `ß` are spelled out (`ss`).
+  like `ß` are spelled out (`ss`). Symbols are spelled too: `×` becomes `x`, and
+  `÷` becomes `-` (`Divide` when it's the whole name).
 - The JB7 only finds a file by its long name. A computer doesn't store a long name
   for a short name that's all capitals or all small letters, such as `intro.mp3`
   ([why](#why-the-jb7-ignores-computer-made-hardfi-folders)). Brennan Toolkit puts

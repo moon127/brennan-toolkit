@@ -86,6 +86,15 @@ func TestJB7AlbumDir(t *testing.T) {
 		{"decomposed tag", Album{Artist: "Bjo\u0308rk", Title: "Homogenic"}, "Bjork   Homogenic"},
 		{"no ASCII spelling", Album{Artist: "坂本龍一", Title: "Thousand Knives"}, "Unknown Artist   Thousand Knives"},
 		{"leading dots", Album{Artist: "...And You Will Know Us", Title: "Source Tags"}, "And You Will Know Us   Source Tags"},
+		{"a symbol spelled with a slash keeps a mark", Album{Artist: "Ed Sheeran", Title: "+-=÷× (Tour Collection)"},
+			"Ed Sheeran   +-=-x (Tour Collection)"},
+		{"÷ alone is a word", Album{Artist: "Ed Sheeran", Title: " ÷ "}, "Ed Sheeran   Divide"},
+		{"÷ beside an invisible mark", Album{Artist: "Ed Sheeran", Title: "\ufeff÷\u200b"}, "Ed Sheeran   Divide"},
+		{"a full-width slash is the tag's own", Album{Artist: "AC／DC", Title: "X"}, "ACDC   X"},
+		{"a division slash too", Album{Artist: "A", Title: "1∕3 ⅓"}, "A   1-3 1-3"},
+		{"subtract stays itself", Album{Artist: "Ed Sheeran", Title: "-"}, "Ed Sheeran   -"},
+		{"a fraction isn't a number", Album{Artist: "A", Title: "Live ½"}, "A   Live 1-2"},
+		{"a tag's own slash still dropped", Album{Artist: "AC/DC ÷", Title: "1/2"}, "ACDC -   12"},
 	}
 	for _, tt := range tests {
 		if got := JB7().AlbumDir(tt.a); got != tt.want {
@@ -155,6 +164,7 @@ func TestJB7TrackFile(t *testing.T) {
 		{"short digits name gets its number", Track{Title: "1979", Number: 4, Ext: "mp3"}, "04 1979.mp3"},
 		{"mixed case keeps its name", Track{Title: "Hunter", Number: 2, Ext: "mp3"}, "Hunter.mp3"},
 		{"accents in ASCII", Track{Title: "Café Ölé", Ext: "mp3"}, "Cafe Ole.mp3"},
+		{"÷ alone as a track", Track{Title: "÷", Ext: "mp3"}, "Divide.mp3"},
 		{"accent folding can make a short name", Track{Title: "été", Number: 1, Ext: "wav"}, "01 ete.wav"},
 		{"as the JB7 names it", Track{Title: "What Do I Do Now?", Artist: "Sleeper", Compilation: true, Ext: "WAV"},
 			"Sleeper   What Do I Do Now.wav"},
@@ -349,5 +359,27 @@ func TestB2Names(t *testing.T) {
 	}
 	if d := p.AlbumPath(Album{Artist: "A", Title: long, Disc: 3})[1]; !strings.HasSuffix(d, " (Disc 3)") {
 		t.Errorf("the disc was cut: %q", d)
+	}
+}
+
+// The id file keeps "/" as the JB7 does, and spells a lone "÷" as names do.
+func TestInfoLineDivide(t *testing.T) {
+	p := JB7()
+	for in, want := range map[string]string{"÷": "Divide", "+-=÷×": "+-=/x", "Live ½": "Live 1/2", "AC/DC": "AC/DC", "AC∕DC": "AC/DC"} {
+		if got := p.InfoLine(in, "X"); got != want {
+			t.Errorf("InfoLine(%q) = %q, want %q", in, got, want)
+		}
+	}
+	p.ASCIIOnly = false
+	if got := p.InfoLine("÷", "X"); got != "÷" {
+		t.Errorf("without ASCIIOnly: %q", got)
+	}
+}
+
+// The B2 family keeps symbols as they are: names aren't spelled in ASCII.
+func TestB2KeepsSymbols(t *testing.T) {
+	got := B2().AlbumPath(Album{Artist: "Ed Sheeran", Title: "÷"})
+	if len(got) != 2 || got[1] != "÷" {
+		t.Errorf("AlbumPath = %q", got)
 	}
 }

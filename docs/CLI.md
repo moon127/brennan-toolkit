@@ -245,7 +245,9 @@ the error says where each copy is.
 **Names.** Folders are `Artist   Album` (three spaces), or `Various   Album` for a
 compilation. Tracks are `Title.ext`, or `Track Artist   Title.ext` on a
 compilation, or with `--numbered`, `NN Title.ext`. Names are written in plain
-ASCII (`Björk` → `Bjork`); characters with no ASCII spelling are dropped. A track
+ASCII (`Björk` → `Bjork`); characters with no ASCII spelling are dropped. Symbols
+are spelled too, with `-` where the spelling would be `/` (`+-=÷×` → `+-=-x`,
+`½` → `1-2`); a name that is `÷` alone becomes `Divide`. A track
 with no title tag is named from its file name, less any track number and
 JB7-style `Artist   ` prefix. A missing artist, album or title becomes
 `Unknown Artist`, `Unknown Album` or `Unknown Track`. A name that fits DOS's 8.3

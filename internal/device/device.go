@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/moon127/brennan-toolkit/internal/layout"
 )
 
@@ -201,7 +203,7 @@ func (p Profile) MusicPath(root string) string {
 // cleans to nothing, or only dots, becomes the stand-in.
 func (p Profile) part(s, standIn string) string {
 	if p.ASCIIOnly {
-		s = layout.ASCII(layout.FixEncoding(s), "")
+		s = asciiName(s)
 	}
 	var b strings.Builder
 	for _, r := range layout.Clean(s) {
@@ -215,6 +217,21 @@ func (p Profile) part(s, standIn string) string {
 		return c
 	}
 	return standIn
+}
+
+// asciiName spells a name part in plain ASCII for a file name. A "/" in the
+// tag is dropped, as Clean would, but one that comes from spelling a symbol
+// ("÷", the "⁄" in "½") becomes "-", so "+-=÷×" keeps its five marks
+// ("+-=-x") and "½" isn't read as "12". A name that is "÷" alone, such as Ed
+// Sheeran's album, is "Divide": "-" would be taken for his album "-".
+func asciiName(s string) string {
+	s = layout.FixEncoding(s)
+	if layout.Clean(s) == "÷" {
+		return "Divide"
+	}
+	// NFKC first, so a full-width "／" is the tag's own slash too.
+	s = strings.ReplaceAll(norm.NFKC.String(s), "/", "")
+	return strings.ReplaceAll(layout.ASCII(s, ""), "/", "-")
 }
 
 // maxSuffixUnits caps an album suffix such as "[DL]", so it can't crowd out the
@@ -396,6 +413,9 @@ func (p Profile) InfoLine(s, standIn string) string {
 		return unicode.IsSpace(r) || unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
 	}), " ")
 	if p.ASCIIOnly {
+		if s == "÷" {
+			s = "Divide" // as in names (asciiName)
+		}
 		s = strings.TrimSpace(layout.ASCII(s, "?"))
 	}
 	if s == "" {

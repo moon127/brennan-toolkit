@@ -239,7 +239,7 @@ func TestASCII(t *testing.T) {
 	for in, want := range map[string]string{
 		"Björk": "Bjork", "Motörhead": "Motorhead", "Sigur Rós": "Sigur Ros", "Beyoncé": "Beyonce",
 		"Straße": "Strasse", "Røyksopp": "Royksopp", "Œuvre": "OEuvre", "Łódź": "Lodz",
-		"Don’t Stop — “Now”…": `Don't Stop - "Now"...`, "ﬁne": "fine", "Ｗide": "Wide", "x²": "x2",
+		"Don’t Stop — “Now”…": `Don't Stop - "Now"...`, "ﬁne": "fine", "Ｗide": "Wide", "x²": "x2", "Live ½": "Live 1/2", "÷×": "/x",
 		"日本 Mix": "?? Mix", "plain": "plain", "": "",
 	} {
 		if got := ASCII(in, "?"); got != want {

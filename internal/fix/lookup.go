@@ -172,7 +172,7 @@ const lengthSlack = 3 * time.Second
 // Fit judges how well r fits the album.
 func Fit(a *library.Album, r Release) Match {
 	m := Match{Release: r}
-	parts := a.Parts()
+	parts := lookupParts(a, discLengths(r))
 	if parts[0].Disc == 0 && len(r.Discs) != 1 {
 		m.Why = fmt.Sprintf("it has %s", count(len(r.Discs), "disc"))
 		return m
@@ -226,13 +226,46 @@ func Fit(a *library.Album, r Release) Match {
 // tracksFit: the release has a disc for each part of the album, with as many
 // tracks.
 func tracksFit(a *library.Album, r Release) bool {
-	for i, p := range a.Parts() {
+	for i, p := range lookupParts(a, discLengths(r)) {
 		d := discIndex(i, p)
 		if d >= len(r.Discs) || len(r.Discs[d]) != len(p.Tracks) {
 			return false
 		}
 	}
 	return true
+}
+
+// lookupParts is the album's parts, to match against a release with discs
+// of these lengths: a record's album in side order is one part (D78), but a
+// double LP is often listed as two discs, so it's split to fit them when its
+// tracks add up.
+func lookupParts(a *library.Album, discs []int) []library.Part {
+	parts := a.Parts()
+	if len(parts) != 1 || parts[0].Disc != 0 || len(discs) < 2 || slices.ContainsFunc(parts[0].Tracks, func(t *library.Track) bool { return !t.Sided() }) {
+		return parts
+	}
+	tracks, sum := parts[0].Tracks, 0
+	for _, n := range discs {
+		sum += n
+	}
+	if sum != len(tracks) {
+		return parts
+	}
+	split := make([]library.Part, len(discs))
+	for i, n := range discs {
+		split[i] = library.Part{Disc: i + 1, Tracks: tracks[:n]}
+		tracks = tracks[n:]
+	}
+	return split
+}
+
+// discLengths is how many tracks each of the release's discs has.
+func discLengths(r Release) []int {
+	n := make([]int, len(r.Discs))
+	for i, d := range r.Discs {
+		n[i] = len(d)
+	}
+	return n
 }
 
 // discIndex is which of the release's discs part i is: its disc number's, if
@@ -301,7 +334,7 @@ func boolInt(b bool) int {
 
 // discsFit: the tracks per disc could be the album's.
 func discsFit(a *library.Album, discs []int) bool {
-	parts := a.Parts()
+	parts := lookupParts(a, discs)
 	if parts[0].Disc == 0 && len(discs) != 1 {
 		return false
 	}
@@ -339,7 +372,7 @@ func FromRelease(a *library.Album, m Match, cover string) []Proposal {
 	if r.Compilation {
 		albumArtist = library.CompilationArtist
 	}
-	parts := a.Parts()
+	parts := lookupParts(a, discLengths(r))
 	for i, p := range parts {
 		disc := r.Discs[discIndex(i, p)]
 		for j, t := range p.Tracks {
@@ -361,6 +394,10 @@ func FromRelease(a *library.Album, m Match, cover string) []Proposal {
 			}
 			if t.Info.Tags.Genre == "" {
 				want[tagwrite.Genre] = r.Genre
+			}
+			if t.Sided() { // its order is the record's sides, and its tags are left as they are (D78)
+				delete(want, tagwrite.Track)
+				delete(want, tagwrite.Disc)
 			}
 			for _, f := range tagwrite.Fields() {
 				v, ok := want[f]

@@ -75,7 +75,8 @@ four parts, with the albums on the right:
    reads it straight away; a big library takes a minute or two. Leave **Its
    folders are** at **Work it out for me**: it recognises a Music or iTunes
    folder, a VinylStudio folder or a JB7 backup, and otherwise takes the names
-   from the music's tags. Only if the albums come out with the wrong names,
+   from the music's tags (a VinylFlow folder is read that way, as **Any
+   folders**). Only if the albums come out with the wrong names,
    choose another, and click **Look at the music** to read the folder again.
 2. **Albums**: every album that can be added is ticked. Untick the ones you
    don't want, or click **Select none** and tick just a few. Not sure? The
@@ -535,11 +536,26 @@ the wrong place in the play order.
 ### Play order
 
 Tracks are copied in this order: by disc, then by track number, then by file name.
-Tracks with no number go after the numbered ones. An album where some tracks have
-no number is marked **track order unknown** in the app's list of albums, and
-**track order guessed** in the command line's list: it's still added in this
-order, so check how it plays, or fix its track numbers first if the order
-matters.
+Tracks with no number go after the numbered ones.
+
+An album where some tracks have no number is marked **track order unknown** in
+the app's list of albums, and **track order guessed** in the command line's
+list: it's still added in this order, so check how it plays, or fix its track
+numbers first if the order matters.
+
+A record you've recorded plays in the order of its sides, when every track has
+a [side position](GLOSSARY.md) (`A1`, `A2`, `B1`…), no two the same. It's read
+from a `VINYLPOSITION` tag or a track number tag such as `A1`, as VinylFlow
+writes them, or from file names that start with one, such as
+`A1-Here With Me.flac`, `A1 - Here With Me.flac` or `A1. Here With Me.flac`
+(read from file names alone, the sides must start at A and go no further than
+L). Tags win over file names. The tracks are added in that order (on a B2, B3,
+B3+ or BB1 their names start `01`, `02`…), and the position is left out of
+titles taken from file names. A double LP stays one album, sides A to D, rather
+than one album for each record (a double CD is still two). A folder called
+`Artist - Album`, whose tracks have no artist or album tags, takes its artist
+and album from its name, if it's the folder you chose or directly inside it;
+in an artist's folder (`Dido/Dido - No Angel`), the album is `No Angel`.
 
 ### The `id` file
 

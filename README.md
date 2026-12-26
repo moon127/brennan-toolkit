@@ -3,7 +3,7 @@
 # Brennan Toolkit
 
 Get your music onto a **Brennan JB7** in the right format, folder layout and play
-order: from Apple Music/iTunes, VinylStudio or any folder of albums. It can also put
+order: from Apple Music/iTunes, VinylStudio, VinylFlow or any folder of albums. It can also put
 music on Brennan's later **B2, B3, B3+ and BB1** players
 from a USB drive ([how](docs/ADD-MUSIC-B2.md); tested on the BB1) or, new and
 not yet tested, straight over your home network. One download for Windows,

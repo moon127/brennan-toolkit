@@ -5,6 +5,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -115,6 +116,7 @@ type Track struct {
 	Disc     int   // from a disc folder, the tags or a "1-01" prefix; 0 if unknown
 	Number   int   // from the tags or the file name; 0 if unknown
 	numbered bool  // the file name starts with a number
+	sided    bool  // the album is in side order, and the file name may start with its position
 	entry    int   // position in its folder as the file system lists it
 	// Protected: DRM, from the .m4p extension or a protected codec (SC-5).
 	Protected bool
@@ -136,6 +138,10 @@ func (t *Track) Title() string {
 	return title
 }
 
+// Sided reports whether the track's album plays in side order (A1, A2,
+// B1…), its number taken from its side position (D78).
+func (t *Track) Sided() bool { return t.sided }
+
 // Artist is the track's own artist: its tag, or else the "Artist" of a
 // JB7-style "Artist   Title" file name (the JB7 names a compilation's tracks
 // that way, with no tags). Empty if neither says.
@@ -147,9 +153,13 @@ func (t *Track) Artist() string {
 	return artist
 }
 
-// nameParts reads "[D-]NN Artist   Title.ext", or any part of it.
+// nameParts reads "[D-]NN Artist   Title.ext", or any part of it, or a
+// record's "A1-Title.ext".
 func (t *Track) nameParts() (artist, title string) {
 	name := strings.TrimSuffix(t.Name, filepath.Ext(t.Name))
+	if _, rest, ok := layout.NamePosition(name); ok && t.sided {
+		return "", rest
+	}
 	if _, rest, ok := layout.ParseDiscPrefix(name); ok {
 		name = rest
 	}
@@ -637,9 +647,20 @@ func finishAlbum(root string, a *Album, opt Options) {
 		a.Title = name
 		if depth >= 2 {
 			a.Artist = parent
+			// "Dido/Dido - No Angel", as a record program's folders sorted by
+			// artist are: the album is "No Angel" (D78).
+			if t, ok := strings.CutPrefix(name, parent+" - "); ok && strings.TrimSpace(t) != "" {
+				a.Title = strings.TrimSpace(t)
+			}
 		}
 	default:
 		a.Artist, a.Title = tagArtist, tagAlbum
+		// No tags to go by: a folder named "Artist - Album", as VinylFlow
+		// names them, chosen itself or at the top of the folder chosen (D78).
+		if artist, title, ok := strings.Cut(name, " - "); ok && tagArtist == "" && tagAlbum == "" && depth <= 1 &&
+			strings.TrimSpace(artist) != "" && strings.TrimSpace(title) != "" {
+			a.Artist, a.Title = strings.TrimSpace(artist), strings.TrimSpace(title)
+		}
 		if a.Title == "" {
 			a.Title = name
 		}
@@ -664,8 +685,85 @@ func finishAlbum(root string, a *Album, opt Options) {
 			}
 		}
 	}
+	sides(a)
 	a.Small = len(a.Tracks) < opt.MinTracks
 	a.Tracks = a.PlayOrder()
+}
+
+// sides puts an album recorded from a record in the order of its tracks'
+// side positions (A1, A2, B1…), from their tags or, failing those, their file
+// names ("A1-Title.flac", as VinylFlow names them, but not in a JB7 backup):
+// numbered 1 to N in that order, as one album, so a double LP isn't split by
+// record (D78). Only when every track has a position and, read from file
+// names alone, the sides start at A (so "B52 - Song" isn't taken for side
+// B). Two at one place leave the order as it was, unless the album's discs
+// (folders or tags) are records of their own, each with its sides: then it's
+// in side order disc by disc, each disc numbered from 1.
+func sides(a *Album) {
+	pos := make(map[*Track]layout.Position, len(a.Tracks))
+	fromTags, first := true, 0
+	for _, t := range a.Tracks {
+		p, ok := layout.ParsePosition(t.Info.Tags.Position)
+		if !ok {
+			fromTags = false
+			if a.FolderOrder {
+				return
+			}
+			if p, _, ok = layout.NamePosition(strings.TrimSuffix(t.Name, filepath.Ext(t.Name))); !ok {
+				return
+			}
+		}
+		pos[t] = p
+		if first == 0 || p.Side < first {
+			first = p.Side
+		}
+	}
+	if len(pos) == 0 || first != 1 && !fromTags {
+		return
+	}
+	if inOrder(a.Tracks, pos, func(*Track) int { return 0 }) {
+		for _, t := range a.Tracks {
+			t.Disc = a.Disc // one album, the folder's disc if it's one
+		}
+		return
+	}
+	// Two at one place: records of their own, each its disc?
+	if a.Discs() != nil {
+		inOrder(a.Tracks, pos, func(t *Track) int { return max(t.Disc, 1) })
+	}
+}
+
+// inOrder numbers the tracks by disc (as disc gives it), then position, and
+// marks them in side order; one disc keeps the folder's disc. Not when two
+// share a place on a disc.
+func inOrder(tracks []*Track, pos map[*Track]layout.Position, disc func(*Track) int) bool {
+	order := slices.Clone(tracks)
+	slices.SortStableFunc(order, func(x, y *Track) int {
+		if c := cmp.Compare(disc(x), disc(y)); c != 0 {
+			return c
+		}
+		switch px, py := pos[x], pos[y]; {
+		case px.Less(py):
+			return -1
+		case py.Less(px):
+			return 1
+		}
+		return naturalCompare(x.Name, y.Name)
+	})
+	for i := 1; i < len(order); i++ {
+		if disc(order[i]) == disc(order[i-1]) && pos[order[i]] == pos[order[i-1]] {
+			return false // two tracks at one place: not a record's order
+		}
+	}
+	n, last := 0, 0
+	for _, t := range order {
+		if d := disc(t); d != last {
+			n, last = 0, d
+		}
+		n++
+		t.Number, t.sided = n, true
+	}
+	return true
 }
 
 // tagNames: the album artist (or, failing that, the artist) and album most

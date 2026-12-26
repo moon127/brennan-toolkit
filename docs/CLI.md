@@ -130,7 +130,7 @@ seconds and bit rates in bits per second; `0` means not known.
 | `albums[].jb7_folders` | The folder name the album gets on a JB7, one per disc |
 | `albums[].tracks[]` | In play order: disc (none counts as 1), then track number, then file name in natural order ("2" before "10"). Unnumbered tracks come after numbered ones on their disc; in a JB7 backup they keep the folder's own order. A file-name number is 1–3 digits at the start, followed by a space, `.`, `-`, `_` or `)`, optionally after a `1-` disc prefix |
 | `tracks[].title`, `tracks[].artist` | From the tags; otherwise from the file name. `artist` is `""` if neither says |
-| `tracks[].disc`, `tracks[].number` | `0` when not known |
+| `tracks[].disc`, `tracks[].number` | `0` when not known. For a record in side order (`A1`, `A2`, `B1`…), the place in that order, and the disc `0` (or the folder's) |
 | `tracks[].protected` | Copy-protected: an `.m4p` file, or a protected codec |
 | `tracks[].maybe_protected` | An `.m4a` or `.mp4` that couldn't be read: protected or damaged |
 | `tracks[].error` | Only present when the file couldn't be read: ffprobe's message, as text for people, not for matching |

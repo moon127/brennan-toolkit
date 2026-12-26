@@ -273,7 +273,9 @@ func albumArtists(tracks []*library.Track) []string {
 func trackNumbers(tracks []*library.Track) string {
 	missing := countFunc(tracks, func(t *library.Track) bool { return t.Info.Tags.Track == 0 })
 	if missing == len(tracks) {
-		if len(tracks) == 1 {
+		// A record's tracks tagged by side (VinylFlow's "A1"): their order is
+		// known, and the tags are left as they are (D78).
+		if len(tracks) == 1 || !slices.ContainsFunc(tracks, func(t *library.Track) bool { return !t.Sided() }) {
 			return ""
 		}
 		if !slices.ContainsFunc(tracks, func(t *library.Track) bool { return t.Number == 0 }) {

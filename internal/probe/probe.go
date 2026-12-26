@@ -64,6 +64,10 @@ type Tags struct {
 	Year                                     int // 0 when unknown
 	Track, TrackTotal, Disc, DiscTotal       int // 0 when unknown
 	Compilation                              bool
+	// Position is the track's side position on a record ("A1", "B6.1"): from
+	// a VINYLPOSITION tag, or a track number tag that holds one (VinylFlow
+	// writes either). "" when there's none.
+	Position string
 }
 
 // ErrNoAudio means ffprobe read the file but found no audio stream in it.
@@ -240,7 +244,14 @@ func readTags(maps ...map[string]string) Tags {
 	t.Album = get("album")
 	t.Genre = get("genre")
 	t.Year = year(get("date", "year", "originaldate"))
-	t.Track, t.TrackTotal = numberOf(get("track", "tracknumber"))
+	track := get("track", "tracknumber")
+	t.Track, t.TrackTotal = numberOf(track)
+	t.Position = strings.TrimSpace(get("vinylposition"))
+	if t.Position == "" && t.Track == 0 {
+		if p, _, _ := strings.Cut(track, "/"); strings.ContainsAny(p, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+			t.Position = strings.TrimSpace(p) // checked when the album is read
+		}
+	}
 	if n := atoi(get("tracktotal", "totaltracks")); n > 0 {
 		t.TrackTotal = n
 	}

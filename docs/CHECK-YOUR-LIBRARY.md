@@ -30,6 +30,8 @@ Words you don't know are in the [glossary](GLOSSARY.md).
 
   Brennan Toolkit also understands:
   - **VinylStudio**, or any folder where each album is called `Artist   Album`;
+  - **VinylFlow**, and other recordings of records whose tracks are named or
+    tagged by side, such as `A1-Here With Me.flac`: they play in side order;
   - **a JB7 backup**: choose the USB drive itself, or its `hardfi` folder;
   - **any folders of albums**: names are then taken from the tags inside the files.
 - **A terminal window**, for now. Checking is done with the `brennan` command.

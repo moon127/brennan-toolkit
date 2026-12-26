@@ -1,15 +1,18 @@
 package fix
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/moon127/brennan-toolkit/internal/library"
 	"github.com/moon127/brennan-toolkit/internal/probe"
+	"github.com/moon127/brennan-toolkit/internal/tagwrite"
 )
 
 // tr is a track with these tags and a picture; tweak it with the options.
@@ -413,5 +416,99 @@ func TestWildTrackNumber(t *testing.T) {
 	}
 	if missingNumbers([]int{1, 2, 4}) == nil {
 		t.Error("a small gap is lost")
+	}
+}
+
+type sideProber struct{}
+
+func (sideProber) Probe(_ context.Context, path string) (probe.Info, error) {
+	pos, _, _ := strings.Cut(filepath.Base(path), "-")
+	return probe.Info{Codec: "flac", Duration: time.Second, Tags: probe.Tags{Title: "x", Artist: "Moby", Album: "Play", Position: pos}}, nil
+}
+
+// A record's tracks tagged by side (VinylFlow's "A1" in the track tag) have
+// a known order: no track number problem, so nothing proposed (D78).
+func TestTrackNumbersBySide(t *testing.T) {
+	root := t.TempDir()
+	for _, n := range []string{"A1-Honey.flac", "A2-Find.flac", "B1-Porcelain.flac"} {
+		if err := os.MkdirAll(filepath.Join(root, "Moby - Play"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "Moby - Play", n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lib, err := library.Scan(context.Background(), root, library.Options{Prober: sideProber{}})
+	if err != nil || len(lib.Albums) != 1 {
+		t.Fatal(lib, err)
+	}
+	tracks := lib.Albums[0].Tracks
+	if !tracks[0].Sided() || tracks[2].Number != 3 {
+		t.Fatalf("not in side order: %+v", tracks[2])
+	}
+	if got := trackNumbers(tracks); got != "" {
+		t.Errorf("trackNumbers: %q", got)
+	}
+}
+
+// sidedAlbum scans a record's tracks named by side, tagged by prober.
+func sidedAlbum(t *testing.T, p library.Prober, names ...string) *library.Album {
+	t.Helper()
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "Moby - Play"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(root, "Moby - Play", n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lib, err := library.Scan(context.Background(), root, library.Options{Prober: p})
+	if err != nil || len(lib.Albums) != 1 {
+		t.Fatal(lib, err)
+	}
+	return lib.Albums[0]
+}
+
+type untaggedProber struct{}
+
+func (untaggedProber) Probe(context.Context, string) (probe.Info, error) {
+	return probe.Info{Codec: "pcm_s16le", Duration: time.Second}, nil
+}
+
+// A double LP in side order fits a release of two discs; a lookup leaves its
+// track and disc tags as they are, and so does tagging it from its names (D78).
+func TestSidedLookups(t *testing.T) {
+	a := sidedAlbum(t, sideProber{}, "A1-a.flac", "A2-b.flac", "B1-c.flac", "C1-d.flac", "D1-e.flac")
+	if len(a.Parts()) != 1 {
+		t.Fatalf("parts %d", len(a.Parts()))
+	}
+	r := rel("Play", "Moby", []ReleaseTrack{rt("a", 0), rt("b", 0), rt("c", 0)}, []ReleaseTrack{rt("d", 0), rt("e", 0)})
+	if m := Fit(a, r); strings.Contains(m.Why, "disc") || !discsFit(a, []int{3, 2}) || discsFit(a, []int{3, 3}) {
+		t.Errorf("fit: %+v", m)
+	}
+	props := FromRelease(a, Fit(a, r), "")
+	if len(props) == 0 {
+		t.Fatal("nothing proposed")
+	}
+	for _, p := range props {
+		for _, c := range p.Changes {
+			if c.Field == tagwrite.Track || c.Field == tagwrite.Disc {
+				t.Errorf("changes %s: %+v", c.Field, c)
+			}
+		}
+	}
+	u := sidedAlbum(t, untaggedProber{}, "A1-One.wav", "A2-Two.wav", "B1-Three.wav")
+	p, ok := propose(Problem{Album: u, Kind: NoTags}, nil)
+	if !ok {
+		t.Fatal("no proposal")
+	}
+	for _, c := range p.Changes {
+		if c.Field == tagwrite.Track {
+			t.Errorf("track numbered: %+v", c)
+		}
+		if c.Field == tagwrite.Title && strings.Contains(c.New, "1-") {
+			t.Errorf("title %q", c.New)
+		}
 	}
 }

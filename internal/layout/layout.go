@@ -11,6 +11,7 @@
 package layout
 
 import (
+	"cmp"
 	"regexp"
 	"strconv"
 	"strings"
@@ -332,4 +333,78 @@ func ASCII(s, missing string) string {
 		}
 	}
 	return b.String()
+}
+
+// Position is a track's place on a record: its side (1 for A, 2 for B…;
+// Repeat 1 for a double-A single's "AA"), its number on that side, and a part
+// within it ("B6.1", "A1a"), 0 if none.
+type Position struct{ Side, Repeat, Number, Part int }
+
+// Less: in the order the record plays.
+func (p Position) Less(q Position) bool {
+	return cmp.Or(cmp.Compare(p.Side, q.Side), cmp.Compare(p.Repeat, q.Repeat),
+		cmp.Compare(p.Number, q.Number), cmp.Compare(p.Part, q.Part)) < 0
+}
+
+// Positions as Discogs, and so vinyl recording programs (VinylFlow, say),
+// write them: a side's letter, maybe repeated ("AA1"), a number, and a part:
+// "B6.1", "B6-1", "A1a", "B4-a", "B4.a" (VinylFlow's forms). A tag's value may
+// be any of these, any side, or a side alone ("A"). A file name is held to
+// less, as it's also just a name: sides A to L with a number ("A1-Title"),
+// and only a numbered part ("B6.1-Title"), so "A1-1999" is A1's "1999".
+var (
+	tagPosition  = regexp.MustCompile(`^([A-Z]+)(\d{1,2})?(?:[.\-]?([a-z])|[.\-](\d{1,2}))?$`)
+	namePosition = regexp.MustCompile(`^([A-L]+)(\d{1,2})(?:\.(\d{1,2}))?`)
+)
+
+// ParsePosition reads s, all of it, as a side position (a tag's value).
+func ParsePosition(s string) (Position, bool) {
+	s = strings.TrimSpace(s)
+	m := tagPosition.FindStringSubmatch(s)
+	if m == nil {
+		return Position{}, false
+	}
+	p, ok := side(m[1])
+	p.Number, _ = strconv.Atoi(m[2])
+	switch {
+	case m[3] != "":
+		p.Part = int(m[3][0]-'a') + 1
+	case m[4] != "":
+		p.Part, _ = strconv.Atoi(m[4])
+	}
+	return p, ok
+}
+
+// side reads a side's letters: one, maybe repeated ("AB" is no side).
+func side(letters string) (Position, bool) {
+	if strings.Trim(letters, letters[:1]) != "" || len(letters) > 2 {
+		return Position{}, false
+	}
+	return Position{Side: int(letters[0]-'A') + 1, Repeat: len(letters) - 1}, true
+}
+
+// positionSeparator follows a position in a file name: "A1-Title",
+// "A1 - Title", "A1. Title".
+var positionSeparator = regexp.MustCompile(`^(?:\s*-\s*|\.\s+)`)
+
+// NamePosition reads a side position at the start of a file name (without
+// its extension), and the title after it: "A1-Here With Me" is A1 and "Here
+// With Me". ok is false when the name doesn't start that way.
+func NamePosition(stem string) (p Position, title string, ok bool) {
+	m := namePosition.FindStringSubmatchIndex(stem)
+	if m == nil {
+		return Position{}, stem, false
+	}
+	if p, ok = side(stem[m[2]:m[3]]); !ok {
+		return Position{}, stem, false
+	}
+	p.Number, _ = strconv.Atoi(stem[m[4]:m[5]])
+	if m[6] >= 0 {
+		p.Part, _ = strconv.Atoi(stem[m[6]:m[7]])
+	}
+	sep := positionSeparator.FindString(stem[m[1]:])
+	if sep == "" || m[1]+len(sep) == len(stem) {
+		return Position{}, stem, false
+	}
+	return p, stem[m[1]+len(sep):], true
 }

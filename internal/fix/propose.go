@@ -115,7 +115,7 @@ func propose(p Problem, spell map[string]spelling) (Proposal, bool) {
 			}
 			change(t, tagwrite.Album, a.Title)
 			change(t, tagwrite.Title, t.Title())
-			if t.Number > 0 {
+			if t.Number > 0 && !t.Sided() { // a record's side order isn't in its names as numbers (D78)
 				change(t, tagwrite.Track, strconv.Itoa(t.Number))
 			}
 			if t.Disc > 0 {

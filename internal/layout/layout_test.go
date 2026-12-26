@@ -271,3 +271,51 @@ func TestClaimPath(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestParsePosition(t *testing.T) {
+	for in, want := range map[string]Position{
+		"A1": {1, 0, 1, 0}, "B12": {2, 0, 12, 0}, "AA1": {1, 1, 1, 0}, "C3": {3, 0, 3, 0}, "B6.1": {2, 0, 6, 1},
+		"B6-1": {2, 0, 6, 1}, "A1a": {1, 0, 1, 1}, "A1b": {1, 0, 1, 2}, "B4-a": {2, 0, 4, 1}, "B4.a": {2, 0, 4, 1},
+		"A": {1, 0, 0, 0}, "D2": {4, 0, 2, 0}, "L1": {12, 0, 1, 0}, "M1": {13, 0, 1, 0},
+	} {
+		if got, ok := ParsePosition(in); !ok || got != want {
+			t.Errorf("ParsePosition(%q) = %v %v, want %v", in, got, ok, want)
+		}
+	}
+	if got, ok := ParsePosition(" D2 "); !ok || got != (Position{4, 0, 2, 0}) { // a tag's spaces
+		t.Errorf("spaces: %v %v", got, ok)
+	}
+	for _, in := range []string{"", "1", "3/7", "a1", "AB1", "A1 x", "CD1", "DVD1", "A123", "AAA1", "Side A", "1A", "B/2", "A1-1999"} {
+		if got, ok := ParsePosition(in); ok {
+			t.Errorf("ParsePosition(%q) = %v, want none", in, got)
+		}
+	}
+}
+
+func TestNamePosition(t *testing.T) {
+	for in, want := range map[string]struct {
+		p     Position
+		title string
+	}{
+		"A1-Here With Me": {Position{1, 0, 1, 0}, "Here With Me"}, "A1 - Here With Me": {Position{1, 0, 1, 0}, "Here With Me"},
+		"B2. Hunter": {Position{2, 0, 2, 0}, "Hunter"}, "C10-Last": {Position{3, 0, 10, 0}, "Last"},
+		"B6.1-Part One": {Position{2, 0, 6, 1}, "Part One"}, "A1-A Song": {Position{1, 0, 1, 0}, "A Song"},
+		"A1-1999": {Position{1, 0, 1, 0}, "1999"}, "AA1-Flip": {Position{1, 1, 1, 0}, "Flip"},
+		"B6-1-Part": {Position{2, 0, 6, 0}, "1-Part"}, // a hyphenated part only from tags
+	} {
+		if p, title, ok := NamePosition(in); !ok || p != want.p || title != want.title {
+			t.Errorf("NamePosition(%q) = %v %q %v", in, p, title, ok)
+		}
+	}
+	for _, in := range []string{"A Song", "01 Hunter", "A1", "A1-", "Abba - Waterloo", "A1title", "Hunter", "CD1 Track",
+		"B2 Hunter", "A1   Caught In The Middle", "B52s   Love Shack", "A1a-Intro", "M1-Box"} {
+		if p, title, ok := NamePosition(in); ok || title != in {
+			t.Errorf("NamePosition(%q) = %v %q %v, want none", in, p, title, ok)
+		}
+	}
+	if !(Position{1, 0, 2, 0}).Less(Position{2, 0, 1, 0}) || !(Position{1, 0, 1, 0}).Less(Position{1, 0, 2, 0}) ||
+		!(Position{2, 0, 6, 1}).Less(Position{2, 0, 6, 2}) || (Position{2, 0, 1, 0}).Less(Position{1, 0, 9, 0}) ||
+		!(Position{1, 0, 9, 0}).Less(Position{1, 1, 1, 0}) {
+		t.Error("Less")
+	}
+}

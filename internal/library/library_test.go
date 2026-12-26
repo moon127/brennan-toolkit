@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -802,5 +803,116 @@ func TestIsAudioConvertible(t *testing.T) {
 		if IsAudio(name) {
 			t.Errorf("%s scanned", name)
 		}
+	}
+}
+
+// An album recorded from a record plays in side order (A1, A2, B1…), from its
+// tags or file names, as one album: VinylFlow's two numberings, and names alone.
+func TestScanSides(t *testing.T) {
+	root := t.TempDir()
+	tags := func(title, track, pos string, disc int) probe.Info {
+		tg := probe.Tags{Title: title, Artist: "Dido", Album: "No Angel", Position: pos, Disc: disc}
+		if pos == "" {
+			tg.Artist, tg.Album = "Moby", "Play"
+		}
+		tg.Track, _ = strconv.Atoi(track)
+		if tg.Track == 0 && pos == "" {
+			tg.Position = track
+		}
+		return probe.Info{Codec: "flac", Duration: time.Second, Tags: tg}
+	}
+	files(t, root,
+		// VinylFlow, sequential: disc per record, VINYLPOSITION kept
+		"Dido - No Angel/A1-Here With Me.flac", "Dido - No Angel/A2-Hunter.flac", "Dido - No Angel/C1-Thank You.flac",
+		"Dido - No Angel/B1-Isobel.flac", "Dido - No Angel/D1-Slide.flac",
+		// VinylFlow, vinyl: "A1" in the track tag
+		"Moby - Play/A1-Honey.mp3", "Moby - Play/A10-Last On A.mp3", "Moby - Play/B1-Porcelain.mp3", "Moby - Play/A2-Find.mp3",
+		// no tags, names only, and the folder's name
+		"Air - Moon Safari/B1-Kelly.wav", "Air - Moon Safari/A1-La Femme.wav", "Air - Moon Safari/A2 - Sexy Boy.wav",
+		// not a record: no side A, two at one place, or one without
+		"Misc - Songs/B52 - Rock.wav", "Misc - Songs/B53 - Lobster.wav",
+		"Twice - Same/A1-One.wav", "Twice - Same/A1-Two.wav",
+		"Some - None/A1-One.wav", "Some - None/Two.wav",
+	)
+	p := &fakeProber{infos: map[string]probe.Info{
+		"A1-Here With Me.flac": tags("Here With Me", "1", "A1", 1), "A2-Hunter.flac": tags("Hunter", "2", "A2", 1),
+		"B1-Isobel.flac": tags("Isobel", "3", "B1", 1), "C1-Thank You.flac": tags("Thank You", "1", "C1", 2),
+		"D1-Slide.flac": tags("Slide", "2", "D1", 2),
+		"A1-Honey.mp3":  tags("Honey", "A1", "", 0), "A2-Find.mp3": tags("Find", "A2", "", 0),
+		"A10-Last On A.mp3": tags("Last On A", "A10", "", 0), "B1-Porcelain.mp3": tags("Porcelain", "B1", "", 0),
+	}}
+	lib := scan(t, root, p)
+	order := func(title string) string {
+		a := find(lib, title)
+		if a == nil {
+			return "missing"
+		}
+		var s []string
+		for _, t := range a.Tracks {
+			s = append(s, fmt.Sprintf("%d:%d %s", t.Disc, t.Number, t.Title()))
+		}
+		return a.Artist + ": " + strings.Join(s, ", ")
+	}
+	for title, want := range map[string]string{
+		"No Angel":    "Dido: 0:1 Here With Me, 0:2 Hunter, 0:3 Isobel, 0:4 Thank You, 0:5 Slide",
+		"Play":        "Moby: 0:1 Honey, 0:2 Find, 0:3 Last On A, 0:4 Porcelain",
+		"Moon Safari": "Air: 0:1 La Femme, 0:2 Sexy Boy, 0:3 Kelly",
+		"Songs":       "Misc: 0:0 B52 - Rock, 0:0 B53 - Lobster",
+		"Same":        "Twice: 0:0 A1-One, 0:0 A1-Two",
+		"None":        "Some: 0:0 A1-One, 0:0 Two",
+	} {
+		if got := order(title); got != want {
+			t.Errorf("%s: %s, want %s", title, got, want)
+		}
+	}
+	if a := find(lib, "No Angel"); a == nil || len(a.Parts()) != 1 || a.OrderUnknown() {
+		t.Error("a double LP should be one album, in a known order")
+	}
+}
+
+// The review's cases: a JB7 backup's names aren't side positions; records in
+// disc folders, each with sides from A; an artist's folder of "Artist -
+// Album" folders; the album folder chosen itself; tags' wider forms.
+func TestScanSidesMore(t *testing.T) {
+	root := t.TempDir()
+	pos := func(p string) probe.Info {
+		return probe.Info{Codec: "flac", Duration: time.Second, Tags: probe.Tags{Title: p, Artist: "Box", Album: "Wide", Position: p}}
+	}
+	files(t, root,
+		"hardfi/music/Various   Hits/A1   Caught In The Middle.mp3", "hardfi/music/Various   Hits/B52s   Love Shack.mp3",
+		"Box/Set/CD1/B1-Two.wav", "Box/Set/CD1/A1-One.wav", "Box/Set/CD2/A1-Three.wav", "Box/Set/CD2/B1-Four.wav",
+		"Dido/Dido - No Angel/A1-Here With Me.wav", "Dido/Dido - No Angel/B1-Hunter.wav",
+		"Tags/Wide/1.flac", "Tags/Wide/2.flac", "Tags/Wide/3.flac", "Tags/Wide/4.flac", "Tags/Wide/5.flac",
+	)
+	p := &fakeProber{infos: map[string]probe.Info{
+		"1.flac": pos("M1"), "2.flac": pos("AA1"), "3.flac": pos("A1"), "4.flac": pos("B6-2"), "5.flac": pos("B6-1"),
+	}}
+	lib := scan(t, root, p)
+	got := map[string]string{}
+	for _, a := range lib.Albums {
+		var s []string
+		for _, t := range a.Tracks {
+			s = append(s, fmt.Sprintf("%d:%d %s/%s", t.Disc, t.Number, t.Artist(), t.Title()))
+		}
+		if a.FolderOrder {
+			slices.Sort(s) // the folder's own order, whatever it is
+		}
+		got[a.Artist+" | "+a.Title] = strings.Join(s, ", ")
+	}
+	for album, want := range map[string]string{
+		"Various Artists | Hits": "0:0 A1/Caught In The Middle, 0:0 B52s/Love Shack",
+		"Box | Set":              "1:1 /One, 1:2 /Two, 2:1 /Three, 2:2 /Four",
+		"Dido | No Angel":        "0:1 /Here With Me, 0:2 /Hunter",
+		"Box | Wide":             "0:1 Box/A1, 0:2 Box/AA1, 0:3 Box/B6-1, 0:4 Box/B6-2, 0:5 Box/M1",
+	} {
+		if got[album] != want {
+			t.Errorf("%s: %q, want %q (all: %v)", album, got[album], want, got)
+		}
+	}
+	// The album folder chosen itself, untagged: its name.
+	one := filepath.Join(t.TempDir(), "Air - Moon Safari")
+	files(t, one, "A1-La Femme.wav", "A2-Sexy Boy.wav")
+	if lib := scan(t, one, &fakeProber{}); len(lib.Albums) != 1 || lib.Albums[0].Artist != "Air" || lib.Albums[0].Title != "Moon Safari" {
+		t.Errorf("chosen itself: %+v", lib.Albums[0])
 	}
 }

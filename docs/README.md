@@ -1,7 +1,7 @@
 # Brennan Toolkit documentation
 
 Brennan Toolkit gets your music onto a Brennan JB7 in the format, folder layout and
-play order the JB7 needs. It works from Apple Music/iTunes, VinylStudio or any
+play order the JB7 needs. It works from Apple Music/iTunes, VinylStudio, VinylFlow or any
 folder of albums. It can also put music on Brennan's later B2, B3, B3+ and BB1
 players (tested on the BB1): see
 [Put music on your B2, B3, B3+ or BB1](ADD-MUSIC-B2.md).

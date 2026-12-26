@@ -268,3 +268,23 @@ func TestRawTags(t *testing.T) {
 		t.Errorf("rawTags = %v, want %v", got, want)
 	}
 }
+
+// A record's side position: VinylFlow's VINYLPOSITION (ID3's TXXX reaches
+// ffprobe by its name), or a track tag holding one; a number isn't one.
+func TestPosition(t *testing.T) {
+	for _, c := range []struct {
+		tags  map[string]string
+		pos   string
+		track int
+	}{
+		{map[string]string{"VINYLPOSITION": "B2", "track": "5/7"}, "B2", 5},
+		{map[string]string{"track": "A1"}, "A1", 0},
+		{map[string]string{"TRACKNUMBER": "C3/9"}, "C3", 0},
+		{map[string]string{"track": "3"}, "", 3},
+		{map[string]string{"track": "x"}, "", 0},
+	} {
+		if tg := readTags(c.tags); tg.Position != c.pos || tg.Track != c.track {
+			t.Errorf("%v: %+v", c.tags, tg)
+		}
+	}
+}

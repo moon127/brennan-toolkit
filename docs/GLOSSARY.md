@@ -82,11 +82,13 @@ Terms used in these docs, in a line each.
 | **Run (of fixes)** | One go of making tag fixes: each time you click **Make the changes** in the app, or use `brennan fix --apply`. Each is written down, so it can be put back as a whole (**Put back a run…**, or `brennan fix --undo`). Each is named by the date and time it started. |
 | **Sample rate** | How many times a second the sound is measured: 44.1 kHz (44,100) for a CD. |
 | **Settings folder** | Where Brennan Toolkit keeps its settings, its fix log and looked-up cover art: `~/Library/Application Support/Brennan Toolkit` on a Mac, `%AppData%\Brennan Toolkit` on Windows, `~/.config/Brennan Toolkit` (or `$XDG_CONFIG_HOME/Brennan Toolkit`) on Linux. |
+| **Side position** | Where a track is on a record: its side and its place on that side, such as `A1`, `A2`, `B1`, or `C1` on a double LP's second record. Programs that record vinyl, such as VinylFlow, use it in file names and tags. |
 | **SSH** | A way to use another computer's terminal over the network, for example a Raspberry Pi with no screen. |
 | **`sudo`** | On a Mac or Linux, runs one command as the system's administrator: it asks for your login password. |
 | **Tag editor** | A program for changing the tags in music files, such as Mp3tag (Windows, Mac) or Kid3 (Mac, Windows, Linux). The Music app and iTunes can change tags too, with Get Info. |
 | **Tags** | The details stored inside a music file: title, artist, album, track number and so on. You can see them in your music app (in the Music app: select a track, then Get Info). Some files, such as WAV recordings, have few or none. |
 | **Terminal** | A window where you type commands: Terminal on a Mac, Command Prompt or PowerShell on Windows. |
+| **VinylFlow** | A program that splits a recording of a record into tracks, named from Discogs by side, such as `Artist - Album/A1-Title.flac`. |
 | **VinylStudio** | A program for recording vinyl and tapes into music files, one folder per album. |
 | **Vorbis comments** | The tags inside a FLAC file: plain `NAME=value` lines. |
 | **WAV** | Uncompressed audio. The JB7 plays WAV at CD quality, which takes about four times the space of 320k MP3 (about 10 MB a minute). |

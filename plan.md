@@ -1183,6 +1183,7 @@ The questions as first asked:
   features planned, minor releases follow as testing finds things (owner). Recordings of records named or tagged by side (VinylFlow's `A1-Title`) play in side order, a double LP as one album (D78).
   **0.3.1** (VinylFlow's side order, D78, accepted) tagged 2026-12-26 on the plan commit after the owner's testing
   (owner: "lets cut 0.3.1"); `main` is 0.3.2-dev. JB7 names keep a mark for symbols spelled with "/" (`÷` → `-`, a lone `÷` → `Divide`, D79).
+  **0.3.2** (D79) tagged 2026-12-29 (owner: "yes lets push"); `main` then becomes 0.3.3-dev.
 - **0.1.0's first tag failed its release**: the macOS tests found a bash-3.2-only
   script bug (D23 amended); its edge macOS job had been cancelled. The owner chose
   to re-tag `v0.1.0` on `main` once the fix is green. `ffmpeg/smoke-test.sh`'s
